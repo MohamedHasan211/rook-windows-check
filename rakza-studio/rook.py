@@ -387,23 +387,32 @@ def add_claim(title, url, date, quote, claim, test=None):
     return {'ok': True, 'shelf': shelf()}
 
 
-JUDGE_METRICS = ('reach', 'engagement')
+JUDGE_METRICS = ('reach', 'engagement')          # اللي القسم بيحكم عليه
+READING_METRICS = ('reach', 'engagement', 'likes', 'comments', 'shares', 'saves')
 
 
 def piece_readings():
-    """قراية واحدة لكل قطعة لكل منصة: الأرقام اللي اتقريت فعلًا، بتاريخها ومصدرها."""
-    out = []
+    """قراية واحدة لكل قطعة لكل منصة: الأرقام اللي اتقريت فعلًا، بتاريخها ومصدرها.
+
+    قراية تانية لنفس القطعة على نفس المنصة بتحل مكان اللي قبلها، مش بتتضاف عليها،
+    عشان القطعة متتحسبش مرتين في السلسلة.
+    """
+    kept = {}
     for e in read_events():
         if e.get('kind') != 'piece_reading':
             continue
-        vals = {k: e.get(k) for k in JUDGE_METRICS if e.get(k) not in (None, '')}
+        vals = {k: e.get(k) for k in READING_METRICS if e.get(k) not in (None, '')}
         if not vals:
             continue
-        out.append({'pid': e.get('pid'), 'platform': e.get('platform'),
-                    'date': str(e.get('date') or e.get('ts') or '')[:10],
-                    'values': vals, 'source': e.get('source') or '',
-                    'checked': str(e.get('ts') or '')})
-    return out
+        row = {'pid': e.get('pid'), 'platform': e.get('platform'),
+               'date': str(e.get('date') or e.get('ts') or '')[:10],
+               'values': vals, 'source': e.get('source') or '',
+               'checked': str(e.get('ts') or '')}
+        key = (row['pid'], row['platform'])
+        old = kept.get(key)
+        if old is None or (row['date'], row['checked']) >= (old['date'], old['checked']):
+            kept[key] = row
+    return list(kept.values())
 
 
 def judge_records(platform=None):
@@ -468,14 +477,16 @@ def judge_section():
     out['engine_version'] = getattr(eng, 'VERSION', '') if eng else ''
     if eng:
         try:
-            out['judgment'] = eng.judge(recs, settings={'alpha': 0.05, 'power': 0.8})
+            out['judgment'] = eng.judge(recs, settings={'alpha': 0.05, 'power': 0.8},
+                                       metrics=list(JUDGE_METRICS))
         except Exception as e:  # noqa: BLE001
             # رفض المحرك بيتقال بكلام المحرك نفسه، مش بكلامي
             out['refusal'] = str(e)
     return out
 
 
-def add_piece_reading(pid, platform, reach, engagement, source, date):
+def add_piece_reading(pid, platform, reach, engagement, source, date,
+                      likes=None, comments=None, shares=None, saves=None):
     """الأرقام بتتكتب بس لو معاها الصفحة اللي اتقريت منها والتاريخ."""
     pid = str(pid or '').strip()
     platform = str(platform or '').strip()
@@ -489,13 +500,18 @@ def add_piece_reading(pid, platform, reach, engagement, source, date):
     if not re.match(r'^\d{4}-\d{2}-\d{2}$', date):
         return {'ok': False, 'message': 'The date you read it, as YYYY-MM-DD.'}
     vals = {}
-    for k, v in (('reach', reach), ('engagement', engagement)):
+    for k, v in (('reach', reach), ('engagement', engagement),
+                 ('likes', likes), ('comments', comments),
+                 ('shares', shares), ('saves', saves)):
         if v in (None, ''):
             continue
         try:
-            vals[k] = float(v)
+            num = float(v)
         except Exception:  # noqa: BLE001
             return {'ok': False, 'message': 'The %s has to be a number.' % k}
+        if num < 0:
+            return {'ok': False, 'message': 'The %s cannot be below zero.' % k}
+        vals[k] = num
     if not vals:
         return {'ok': False, 'message': 'Put in at least one number, or there is nothing to judge.'}
     log_event(kind='piece_reading', pid=pid, platform=platform, source=source, date=date, **vals)
@@ -3494,7 +3510,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/piece-reading':
             res = add_piece_reading(payload.get('pid'), payload.get('platform'),
                                     payload.get('reach'), payload.get('engagement'),
-                                    payload.get('source'), payload.get('date'))
+                                    payload.get('source'), payload.get('date'),
+                                    likes=payload.get('likes'), comments=payload.get('comments'),
+                                    shares=payload.get('shares'), saves=payload.get('saves'))
             return self._json(res)
 
         if path == '/api/shelf':

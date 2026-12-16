@@ -225,7 +225,8 @@
     <details style="margin-top:10px"><summary>Record a reading for a piece</summary>
       <div class="note" style="margin-top:6px">Open the platform's own page for the piece, and put in
         what it shows, with the page and the date. A number with no page is not a reading, and a piece
-        with no reading says so rather than showing a zero.</div>
+        with no reading says so rather than showing a zero. Reading the same piece again on the
+        same platform replaces the earlier reading rather than adding a second one.</div>
       <label class="fldl" for="jrPid">The piece</label>
       <select id="jrPid"></select>
       <label class="fldl" for="jrPlatform">The platform</label>
@@ -236,6 +237,20 @@
         <div><label class="fldl" for="jrEng">Engagement</label>
           <input type="number" id="jrEng" min="0" step="1" placeholder="likes and comments"></div>
       </div>
+      <details style="margin-top:6px"><summary>More numbers from the same page (optional)</summary>
+        <div class="note" style="margin-top:4px">Only what the page shows. Leave one empty and it
+          stays empty: nothing here is filled in with a zero.</div>
+        <div class="bgrid" style="grid-template-columns:1fr 1fr">
+          <div><label class="fldl" for="jrLikes">Likes</label>
+            <input type="number" id="jrLikes" min="0" step="1" placeholder="optional"></div>
+          <div><label class="fldl" for="jrComments">Comments</label>
+            <input type="number" id="jrComments" min="0" step="1" placeholder="optional"></div>
+          <div><label class="fldl" for="jrShares">Shares</label>
+            <input type="number" id="jrShares" min="0" step="1" placeholder="optional"></div>
+          <div><label class="fldl" for="jrSaves">Saves</label>
+            <input type="number" id="jrSaves" min="0" step="1" placeholder="optional"></div>
+        </div>
+      </details>
       <label class="fldl" for="jrSource">The page you read it on</label>
       <input type="text" id="jrSource" placeholder="https://...">
       <label class="fldl" for="jrDate">The date you read it</label>
@@ -935,6 +950,8 @@ function calcRows(ids, cm){
   }).join('');
 }
 
+const READ_ORDER=['reach','engagement','likes','comments','shares','saves'];
+
 function wireCalcClicks(){
   const head=$('judgeHead');
   if(!head||head.dataset.wired)return;
@@ -1000,8 +1017,8 @@ function paintJudge(){
     const rd=p.read;
     return '<div class="memline"><div class="t" dir="rtl">'+esc(p.topic||p.pid)+'</div>'+
       '<div class="b">'+esc(p.date)+' · '+esc(p.platform||'no platform')+' · '+
-      (rd?('reach '+esc(String(rd.values.reach!=null?rd.values.reach:'-'))+
-           ' · engagement '+esc(String(rd.values.engagement!=null?rd.values.engagement:'-'))+
+      (rd?(READ_ORDER.filter(k=>rd.values[k]!=null)
+             .map(k=>k+' '+esc(String(rd.values[k]))).join(' · ')+
            ' · read '+esc(rd.date)+' · '+esc(rd.source))
          :'no read yet for this piece')+'</div></div>';
   }).join(''):'<div class="note">No published piece in the record yet.</div>';
@@ -1016,7 +1033,8 @@ $('jrSave').onclick=async()=>{
   const b=$('jrSave'); b.disabled=true;
   const r=await api('piece-reading',{pid:$('jrPid').value,platform:$('jrPlatform').value,
     reach:$('jrReach').value,engagement:$('jrEng').value,source:$('jrSource').value,
-    date:$('jrDate').value});
+    date:$('jrDate').value,likes:$('jrLikes').value,comments:$('jrComments').value,
+    shares:$('jrShares').value,saves:$('jrSaves').value});
   b.disabled=false;
   if(r.ok){S.judge=r.section;paintJudge();
     $('jrRes').innerHTML='<div class="msg ok">Recorded. It carries its page and its date.</div>';}
