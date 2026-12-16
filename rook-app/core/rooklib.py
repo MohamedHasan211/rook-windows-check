@@ -1611,15 +1611,29 @@ def check_spec(pid):
 
 
 def spec_check_state(pid):
+    """When this platform's specs were last read, and whether a fresh read is due.
+    A page read today is not due again today: when this app holds no re-check of its own,
+    the read date in the platform file is the date that counts, and it is named."""
     have = (read_json(SPEC_CHECKS, {}) or {}).get(pid) or {}
-    if not have.get('at'):
-        return {'checked': None, 'days': None, 'due': True}
-    try:
-        t = time.mktime(time.strptime(str(have['at']), '%Y-%m-%d %H:%M'))
-        days = int((time.time() - t) / 86400)
-    except Exception:  # noqa: BLE001
-        days = None
-    return {'checked': have.get('at'), 'days': days, 'due': (days is None or days >= 30)}
+    at = have.get('at')
+    src = 'the re-check recorded in this app'
+    if not at:
+        spec = next((x for x in platform_specs() if x['id'] == pid), None) or {}
+        at = spec.get('spec_read') or ''
+        src = 'the read date in the platform file'
+    if not at:
+        return {'checked': None, 'days': None, 'due': True, 'from': 'no read date anywhere'}
+    t = None
+    for fmt, cut in (('%Y-%m-%d %H:%M', 16), ('%Y-%m-%d', 10)):
+        try:
+            t = time.mktime(time.strptime(str(at)[:cut], fmt))
+            break
+        except Exception:  # noqa: BLE001
+            continue
+    if t is None:
+        return {'checked': at, 'days': None, 'due': True, 'from': src}
+    days = int((time.time() - t) / 86400)
+    return {'checked': at, 'days': days, 'due': days >= 30, 'from': src}
 
 
 def save_type_spec(pid, tid, fields=None, types_checked=None, types_source=None):
