@@ -82,12 +82,13 @@ jobs:
           $exe = Join-Path $env:ROOK_STAGE "Rook.exe"
           $out = Join-Path $env:RUNNER_TEMP "rook-smoke.txt"
           $err = Join-Path $env:RUNNER_TEMP "rook-smoke.err.txt"
-          # through cmd with a redirect: an Electron app on Windows is a GUI binary, and
-          # Start-Process -RedirectStandardOutput can leave its console output empty.
-          $cmd = Join-Path $env:SystemRoot "System32\cmd.exe"
+          # launched directly, no shell in between: cmd /c strips the first and last quote of a
+          # command line holding several quotes, which breaks the redirect and leaves the app
+          # never started (exit 1, no output file, no startup.log). A GUI-subsystem binary can
+          # still print nothing, so the app's own --report file is the channel that counts.
           $report = "C:\rook-smoke.txt"
           if (Test-Path $report) { Remove-Item $report -Force -ErrorAction SilentlyContinue }
-          $p = Start-Process -FilePath $cmd -ArgumentList "/c", "`"$exe`" --core-smoke --report `"$report`" > `"$out`" 2>&1" -WorkingDirectory $env:ROOK_STAGE -PassThru -WindowStyle Hidden
+          $p = Start-Process -FilePath $exe -ArgumentList '--core-smoke', '--report', $report -WorkingDirectory $env:ROOK_STAGE -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -WindowStyle Hidden
           $waited = 0
           while (-not $p.HasExited -and $waited -lt 180) { Start-Sleep -Seconds 2; $waited += 2; $p.Refresh() }
           if ($p.HasExited) {
@@ -98,6 +99,8 @@ jobs:
           }
           $smokeExited = $p.HasExited
           $smokeCode = if ($smokeExited) { $p.ExitCode } else { $null }
+          Write-Host "--- files the run wrote ---"
+          Get-ChildItem $env:RUNNER_TEMP -Filter 'rook*' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "$($_.Name) $($_.Length) bytes" }
           Write-Host "--- the app's own report file, verbatim ---"
           if (Test-Path "C:\rook-smoke.txt") { Get-Content "C:\rook-smoke.txt" } else { Write-Host "(no report file at C:\rook-smoke.txt)" }
           Write-Host "--- ROOK-SMOKE output, verbatim ---"

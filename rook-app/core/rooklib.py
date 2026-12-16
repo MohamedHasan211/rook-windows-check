@@ -189,6 +189,16 @@ def state_model():
         if not last or str(e.get('ts')) > str(last):
             last = e.get('ts')
     objections = [e.get('text') for e in read_events() if e.get('kind') == 'objection' and e.get('text')]
+    prs = piece_readings()
+
+    def _latest(metric):
+        rows = [x for x in prs if metric in (x.get('values') or {})]
+        if not rows:
+            return None
+        newest = max(rows, key=lambda x: (x.get('date') or '', x.get('checked') or ''))
+        return {'n': len(rows), 'value': newest['values'][metric],
+                'date': newest.get('date') or ''}
+
     return {
         'has_readings': bool(r),
         'strangers': r.get('strangers'),
@@ -200,9 +210,61 @@ def state_model():
         'per_shape': per_shape,
         'per_topic': per_topic,
         'last_published': last,
-        'reach': None,
-        'engagement': None,
+        'readings_total': len(prs),
+        'reach': _latest('reach'),
+        'engagement': _latest('engagement'),
     }
+
+
+def _fig(v):
+    """A number as it is read off the record: ASCII digits, comma above a thousand."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return str(v)
+    return format(int(f), ',') if f == int(f) else ('%g' % f)
+
+
+def _numbers_note(st):
+    """The one line about published, reach and engagement. A reading that is in the
+    record is named with its count and its newest date; only a metric that no reading
+    carries is called unknown, and then the record is the reason."""
+    n = st.get('published_total') or 0
+    reach = st.get('reach')
+    eng = st.get('engagement')
+    items = [{'what': 'published', 'value': n,
+              'source': 'your record: %d published pieces' % n}]
+    if not reach and not eng:
+        items.append({'what': 'reach and engagement', 'value': 'unknown',
+                      'source': 'your record: no reading carries them yet'})
+        return ('%d published · reach unknown · engagement unknown' % n), _basis(*items)
+    parts = ['%d published' % n]
+    if reach:
+        parts.append('reach in %d readings, newest %s on %s'
+                     % (reach['n'], _fig(reach['value']), reach['date']))
+        items.append({'what': 'reach', 'value': _fig(reach['value']),
+                      'source': 'your record: %d readings carry reach, newest %s'
+                                % (reach['n'], reach['date'])})
+    else:
+        parts.append('reach unknown')
+        items.append({'what': 'reach', 'value': 'unknown',
+                      'source': 'your record: no reading carries reach yet'})
+    if eng:
+        parts.append('engagement in %d readings, newest %s on %s'
+                     % (eng['n'], _fig(eng['value']), eng['date']))
+        items.append({'what': 'engagement', 'value': _fig(eng['value']),
+                      'source': 'your record: %d readings carry engagement, newest %s'
+                                % (eng['n'], eng['date'])})
+    else:
+        parts.append('engagement unknown')
+        items.append({'what': 'engagement', 'value': 'unknown',
+                      'source': 'your record: no reading carries engagement yet'})
+    return ' · '.join(parts), _basis(*items)
+
+
+def _numbers_line(base, st):
+    text, b = _numbers_note(st)
+    _line(base, 'numbers_note', text, b)
 
 
 DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -857,12 +919,7 @@ def decide():
                       'source': 'your record: %d published pieces' % st['published_total']}))
         base.update({'shape': None, 'pillar': None, 'topic': None, 'topic_title': '',
                      'topic_desc': '', 'is_content': False, 'hypothesis_note': ''})
-        _line(base, 'numbers_note', '%d published · reach unknown · engagement unknown'
-              % st['published_total'],
-              _basis({'what': 'published', 'value': st['published_total'],
-                      'source': 'your record: %d published pieces' % st['published_total']},
-                     {'what': 'reach and engagement', 'value': 'unknown',
-                      'source': 'nothing is connected to read them in this build'}))
+        _numbers_line(base, st)
         return base
 
     stage_rule = {'what': 'the rule that sets the stage',
@@ -913,12 +970,7 @@ def decide():
                       'source': 'your record: %d objection lines' % st['objections']}))
         base.update({'shape': None, 'pillar': None, 'topic': None, 'topic_title': '',
                      'topic_desc': '', 'is_content': False})
-        _line(base, 'numbers_note', '%d published · reach unknown · engagement unknown'
-              % st['published_total'],
-              _basis({'what': 'published', 'value': st['published_total'],
-                      'source': 'your record: %d published pieces' % st['published_total']},
-                     {'what': 'reach and engagement', 'value': 'unknown',
-                      'source': 'nothing is connected to read them in this build'}))
+        _numbers_line(base, st)
         return base
 
     if repeats == 0:
@@ -947,12 +999,7 @@ def decide():
                       'source': 'your record: %d objection lines' % st['objections']}))
         base.update({'shape': None, 'pillar': None, 'topic': None, 'topic_title': '',
                      'topic_desc': '', 'is_content': False})
-        _line(base, 'numbers_note', '%d published · reach unknown · engagement unknown'
-              % st['published_total'],
-              _basis({'what': 'published', 'value': st['published_total'],
-                      'source': 'your record: %d published pieces' % st['published_total']},
-                     {'what': 'reach and engagement', 'value': 'unknown',
-                      'source': 'nothing is connected to read them in this build'}))
+        _numbers_line(base, st)
         return base
 
     # المرحلة اتعدّت: الكونتنت بقى شغل اليوم
@@ -1024,14 +1071,16 @@ def decide():
                   'source': 'your record: %d objection lines' % st['objections']},
                  {'what': 'pieces', 'value': st['published_total'],
                   'source': 'your record: %d published pieces' % st['published_total']}))
-    _line(base, 'numbers_note', '%d published · %d in this pillar · reach unknown · engagement unknown'
-          % (st['published_total'], st['per_pillar'].get(pillar, 0)),
-          _basis({'what': 'published', 'value': st['published_total'],
-                  'source': 'your record: %d published pieces' % st['published_total']},
-                 {'what': 'in this pillar', 'value': st['per_pillar'].get(pillar, 0),
-                  'source': 'your record, counted by pillar'},
-                 {'what': 'reach and engagement', 'value': 'unknown',
-                  'source': 'nothing is connected to read them in this build'}))
+    _note_text, _note_basis = _numbers_note(st)
+    _note_items = [{'what': 'published', 'value': st['published_total'],
+                    'source': 'your record: %d published pieces' % st['published_total']},
+                   {'what': 'in this pillar', 'value': st['per_pillar'].get(pillar, 0),
+                    'source': 'your record, counted by pillar'}] + list(_note_basis['items'])[1:]
+    _line(base, 'numbers_note',
+          '%d published · %d in this pillar · %s'
+          % (st['published_total'], st['per_pillar'].get(pillar, 0),
+             _note_text.split(' · ', 1)[1] if ' · ' in _note_text else _note_text),
+          _basis(*_note_items))
     return base
 
 
@@ -1677,55 +1726,62 @@ def piece_brief(pillar=None, topic_id=None, platform=None, format_id=None, lang=
     for bl in fm.get('book_lengths') or []:
         bits.append('The book plans a %s (Ch 171 section 3).' % bl)
     if fm.get('note'):
-        bits.append(fm['note'])
+        # the format's own line carries its page and its read date, like every other figure
+        bits.append('%s (read %s, %s).' % (str(fm['note']).rstrip('.'),
+                                           fm.get('spec_checked') or 'no date',
+                                           fm.get('spec_source') or 'no source'))
     if bits:
         L.append(' '.join(bits))
     organic = [v for v in (spec.get('verified') or []) if 'ads only' not in (v.get('flags') or [])
                and 'api only' not in (v.get('flags') or [])]
-    ads_only = [v for v in (spec.get('verified') or []) if 'ads only' in (v.get('flags') or [])]
-    api_only = [v for v in (spec.get('verified') or []) if 'api only' in (v.get('flags') or [])]
     flds = fm.get('fields') or {}
     tver_all = [dict(k=k, **v) for k, v in flds.items() if v.get('value') and v.get('checked')]
-    tver = [v for v in tver_all if 'ads only' not in (v.get('flags') or [])
-            and 'api only' not in (v.get('flags') or [])]
-    def _dedupe(rows):
-        seen, out = set(), []
+    # A figure is printed once. The same fact reaches this card from the platform file and
+    # from the per-format spec, and a fact published in both the ads guide and the developer
+    # API used to land in two groups. The key is the figure and the page it was read from.
+    _seen = set()
+
+    def _fresh(rows):
+        out = []
         for r in rows:
-            key = (r.get('label'), str(r.get('value')))
-            if key in seen:
+            key = (re.sub(r'\s+', ' ', str(r.get('value') or '')).strip().lower(),
+                   str(r.get('source') or '').strip().lower())
+            if key in _seen:
                 continue
-            seen.add(key)
+            _seen.add(key)
             out.append(r)
         return out
-    ads_only = _dedupe(ads_only + [v for v in tver_all if 'ads only' in (v.get('flags') or [])])
-    api_only = _dedupe(api_only + [v for v in tver_all if 'api only' in (v.get('flags') or [])])
+
+    def _facts(rows):
+        return '; '.join('%s %s (read %s, %s)'
+                         % (v.get('label'), v.get('value'), v.get('checked') or 'no date',
+                            v.get('source') or 'no source') for v in rows)
+
+    _spec_ads = [v for v in (spec.get('verified') or []) if 'ads only' in (v.get('flags') or [])
+                 and 'api only' not in (v.get('flags') or [])]
+    _spec_api = [v for v in (spec.get('verified') or []) if 'api only' in (v.get('flags') or [])]
+    tver = _fresh([v for v in tver_all if 'ads only' not in (v.get('flags') or [])
+                   and 'api only' not in (v.get('flags') or [])])
     if tver:
-        L.append('From %s\'s own page for %s: %s.'
-                 % (spec.get('name'), fm.get('name'),
-                    '; '.join('%s %s (read %s, %s)'
-                              % (v.get('label'), v.get('value'), v.get('checked') or 'no date',
-                                 v.get('source') or 'no source') for v in tver)))
+        L.append('From %s\'s own page for %s: %s.' % (spec.get('name'), fm.get('name'), _facts(tver)))
+    ads_only = _fresh(_spec_ads + [v for v in tver_all if 'ads only' in (v.get('flags') or [])
+                                   and 'api only' not in (v.get('flags') or [])])
+    api_only = _fresh(_spec_api + [v for v in tver_all if 'api only' in (v.get('flags') or [])])
     for label, group in (('Published for ads only, not for organic posts', ads_only),
                          ('Published in the platform\'s developer API, not in its consumer help',
                           api_only)):
         if group:
-            L.append('%s: %s.' % (label, '; '.join(
-                '%s %s (read %s, %s)' % (v.get('label'), v.get('value'),
-                                         v.get('checked') or 'no date',
-                                         v.get('source') or 'no source') for v in group)))
+            L.append('%s: %s.' % (label, _facts(group)))
     tunk = [v.get('label') for k, v in flds.items()
             if not v.get('value') and not (k == 'ratio' and ratio)]
     if tunk:
         L.append('Not verified for this piece yet: %s. Rook does not guess these.'
                  % ', '.join(tunk))
-    ver = organic
+    ver = _fresh(organic)
     if ver:
-        L.append('From %s\'s own page: %s.'
-                 % (spec.get('name'),
-                    '; '.join('%s %s (read %s, %s)'
-                              % (v.get('label'), v.get('value'), v.get('checked') or 'no date',
-                                 v.get('source') or 'no source') for v in ver)))
-    unknown = [v.get('label') for v in (spec.get('fields') or {}).values() if not v.get('value')]
+        L.append('From %s\'s own page: %s.' % (spec.get('name'), _facts(ver)))
+    unknown = [v.get('label') for v in (spec.get('fields') or {}).values()
+               if not v.get('value') and v.get('label') not in tunk]
     if unknown:
         L.append('Not verified yet: %s. Rook does not guess these.'
                  % ', '.join(unknown))
@@ -1944,14 +2000,20 @@ def memory():
 
     # موضوع واقف في الفكرة
     for e in pieces:
+        if e.get('published'):
+            continue
         t = ts(e)
         if not t:
             continue
         later = [x for x in stages if x.get('pid') == e.get('pid')]
         if not later and (now - t) / 86400 >= 7:
             tt = topic_by_id(e.get('topic')) or {}
-            lines.append({'text': '«%s» has sat in idea for %d days.'
-                                  % (tt.get('title') or e.get('topic'), int((now - t) / 86400)),
+            name = tt.get('title') or e.get('topic') or ''
+            if not name:
+                name = 'the piece logged %s' % str(e.get('ts') or '')[:10]
+            lines.append({'text': ('«%s» has sat in idea for %d days.' if not name.startswith('the piece logged')
+                                   else '%s has sat in idea for %d days.')
+                                  % (name, int((now - t) / 86400)),
                           'thin': thin_all, 'basis': 'one piece, %d days' % int((now - t) / 86400),
                           'from': _drawn_from([e], 'the piece event') +
                                   _drawn_from(later, 'stage events for it')})
@@ -3044,7 +3106,7 @@ def digest_text(late=False, at=None):
         slot_line,
         where,
         shape,
-        ('Numbers: %s published · reach unknown' % n['published_total'])
+        ('Numbers: %s' % _numbers_note(state_model())[0])
         if (a.get('numbers_note') or n.get('published_total') is not None) else '',
     ] if ln]
     if late:
