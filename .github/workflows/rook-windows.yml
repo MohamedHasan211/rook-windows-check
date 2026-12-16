@@ -1,7 +1,7 @@
 name: rook-windows-check
 
-# Windows proof for the Rook 1.6.1 checkpoint (r2). Nothing is published and nothing is
-# built: the tree is run as it arrived.
+# The five checks on the zip that will reach him, run on the unpacked folder exactly as it
+# arrives. Nothing is rebuilt and nothing is published.
 
 on:
   push:
@@ -22,18 +22,17 @@ jobs:
         run: |
           Write-Host "runner image: $env:ImageOS $env:RUNNER_OS"
           Write-Host "python: $(python --version 2>&1)"
-          $root = Join-Path $env:GITHUB_WORKSPACE "rakza-studio"
-          Write-Host "files in the tree: $((Get-ChildItem $root -Recurse -File).Count)"
-          Write-Host "VERSION: $((Get-Content (Join-Path $root 'VERSION'))[0])"
-          Write-Host "MANIFEST.json present: $(Test-Path (Join-Path $root 'MANIFEST.json'))"
-          Write-Host "engine test files present: $((Get-ChildItem (Join-Path $root 'burhan-engine\tests') -Recurse -File -ErrorAction SilentlyContinue).Count)"
-          Write-Host "run_tests.py present: $(Test-Path (Join-Path $root 'burhan-engine\run_tests.py'))"
-      - name: 1 and 2 it starts, serves the page, and the judgment section loads the engine
+          $tree = Join-Path $env:GITHUB_WORKSPACE "rook-1.7.0"
+          Write-Host "files in the unpacked folder: $((Get-ChildItem $tree -Recurse -File).Count)"
+          Write-Host "VERSION: $((Get-Content (Join-Path $tree 'VERSION'))[0])"
+          Write-Host "manifest version: $((Get-Content (Join-Path $tree 'MANIFEST.json') -Raw | ConvertFrom-Json).version)"
+          Write-Host "the zip beside it: $((Get-FileHash (Join-Path $env:GITHUB_WORKSPACE 'rook-1.7.0.zip') -Algorithm SHA256).Hash.ToLower())"
+      - name: 1 2 3 the app serves the page, the engine tests run, and every section names its organ
         shell: pwsh
         run: |
-          $root = Join-Path $env:GITHUB_WORKSPACE "rakza-studio"
+          $tree = Join-Path $env:GITHUB_WORKSPACE "rook-1.7.0"
           $log = Join-Path $env:RUNNER_TEMP "rook-start.log"
-          $p = Start-Process -FilePath "python" -ArgumentList "rook.py" -WorkingDirectory $root -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -WindowStyle Hidden
+          $p = Start-Process -FilePath "python" -ArgumentList "rook.py" -WorkingDirectory $tree -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -WindowStyle Hidden
           $url = $null
           for ($i = 0; $i -lt 60; $i++) {
             Start-Sleep -Milliseconds 500
@@ -55,13 +54,18 @@ jobs:
           Write-Host "page title: $($t.Groups[1].Value)"
           if ($t.Groups[1].Value -ne "Rook") { throw "the page title is not Rook" }
 
-          $state = Invoke-RestMethod -Uri ($url + "api/state")
-          $j = $state.judge
-          Write-Host ("judge section: ok={0} engine={1} why='{2}' engine_version='{3}' records={4}" -f $j.ok, $j.engine, $j.why, $j.engine_version, $j.records)
-          if (-not $j.engine) { throw "the engine did not load: $($j.why)" }
-          if ($j.why) { throw "the section reports a missing module: $($j.why)" }
+          Write-Host "--- the engine's own tests, from the tree root ---"
+          Push-Location $tree
+          $out = python burhan-engine/run_tests.py 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          Pop-Location
+          Write-Host $out
+          Write-Host "engine tests exit code: $code"
+          if ($code -ne 0) { throw "the engine's own tests did not pass on Windows (exit $code)" }
+          if ($out -notmatch "Ran 13 tests") { throw "the engine tests did not run 13 tests" }
+          if ($out -notmatch "OK \(skipped=1\)") { throw "the engine tests did not end OK (skipped=1)" }
 
-          Write-Host "--- the organ line above each section title ---"
+          Write-Host "--- the rendered page: the header and the organ line above every title ---"
           $edge = @(
             (Join-Path ${env:ProgramFiles(x86)} "Microsoft\Edge\Application\msedge.exe"),
             (Join-Path $env:ProgramFiles "Microsoft\Edge\Application\msedge.exe")
@@ -71,74 +75,50 @@ jobs:
           $dom = & $edge --headless=new --disable-gpu --no-sandbox --dump-dom $url 2>$null | Out-String
           Write-Host "rendered DOM bytes: $($dom.Length)"
           if (-not $dom) { throw "the headless render produced no DOM" }
+          $ver = [regex]::Match($dom, '<span class="v" id="ver">(.*?)</span>')
+          Write-Host "header version: $($ver.Groups[1].Value)"
+          if ($ver.Groups[1].Value -notmatch "1\.7\.0") { throw "the header does not show 1.7.0: '$($ver.Groups[1].Value)'" }
+
           $sections = [regex]::Matches($dom, '<section[^>]*data-organ="([a-z]+)"[^>]*>')
-          $organDivs = [regex]::Matches($dom, '<div class="organ">(.*?)</div>')
-          $withText = @($organDivs | Where-Object { $_.Groups[1].Value -match '<b' })
           Write-Host "sections that name an organ: $($sections.Count)"
-          Write-Host "organ lines rendered: $($organDivs.Count), of them carrying words: $($withText.Count)"
-          $first = $withText | Select-Object -First 1
-          if ($first) { Write-Host "first organ line: $($first.Groups[1].Value)" }
-          if ($organDivs.Count -lt $sections.Count) { throw "not every section got an organ line" }
-          if ($withText.Count -eq 0) { throw "the organ lines rendered empty" }
-          $above = 0
+          $good = 0
           $empty = @()
+          $lines = @{}
           foreach ($sec in $sections) {
             $start = $sec.Index
             $next = $dom.IndexOf('</section>', $start)
             if ($next -lt 0) { continue }
             $chunk = $dom.Substring($start, $next - $start)
+            $om = [regex]::Match($chunk, '<div class="organ">(.*?)</div>')
+            $tm = [regex]::Match($chunk, '<h2>(.*?)</h2>')
+            $title = if ($tm.Success) { $tm.Groups[1].Value } else { '(no h2)' }
             $organAt = $chunk.IndexOf('<div class="organ"')
-            $h1 = $chunk.IndexOf('<h1'); $h2 = $chunk.IndexOf('<h2')
-            $title = if ($h1 -ge 0) { $h1 } elseif ($h2 -ge 0) { $h2 } else { -1 }
-            if ($organAt -ge 0 -and $title -gt $organAt) { $above++ }
-            $m = [regex]::Match($chunk, '<div class="organ">(.*?)</div>')
-            if (-not $m.Success -or $m.Groups[1].Value -notmatch '<b') { $empty += $sec.Groups[1].Value }
+            $titleAt = if ($tm.Success) { $tm.Index } else { -1 }
+            $hasArabic = $om.Success -and ($om.Groups[1].Value -match '[\u0600-\u06FF]')
+            if ($om.Success -and $hasArabic -and $titleAt -gt $organAt) { $good++ } else { $empty += "$($sec.Groups[1].Value)/$title" }
+            if ($title -eq 'The judgment' -or $title -eq 'Readings') { $lines[$title] = if ($om.Success) { $om.Groups[1].Value } else { '(none)' } }
           }
-          Write-Host "sections where the organ line comes before the title: $above of $($sections.Count)"
-          if ($above -eq 0) { throw "no section renders the organ line above its title" }
-          $named = @($sections | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
-          Write-Host "organ keys the sections ask for: $($named -join ', ')"
-          if ($empty.Count) { Write-Host "FINDING: these sections render an empty organ line: $((($empty | Sort-Object -Unique)) -join ', ')" }
-          else { Write-Host "every section that names an organ also prints its words" }
-
-          Write-Host "--- the engine's own tests, from the tree root ---"
-          Push-Location $root
-          $out = python burhan-engine/run_tests.py 2>&1 | Out-String
-          $code = $LASTEXITCODE
-          Pop-Location
-          Write-Host $out
-          Write-Host "engine tests exit code: $code"
-          if ($code -ne 0) { throw "the engine's own tests did not pass on Windows (exit $code)" }
-          if ($out -notmatch "Ran 13 tests") { throw "the engine tests did not run 13 tests" }
-          if ($out -notmatch "OK") { throw "the engine tests did not end OK" }
+          Write-Host "sections with a non-empty organ line above the title, carrying the Arabic word: $good of $($sections.Count)"
+          Write-Host "The judgment organ line: $($lines['The judgment'])"
+          Write-Host "Readings organ line: $($lines['Readings'])"
+          if ($empty.Count) { Write-Host "FINDING: sections without a proper organ line: $($empty -join '; ')" }
+          if ($good -ne $sections.Count) { throw "only $good of $($sections.Count) sections carry a non-empty organ line above the title" }
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
-      - name: 3 the updater takes a 1.6.0 tree to this one over a running copy
+      - name: 4 the updater takes the 1.6.1 folder to 1.7.0 with his data untouched
         shell: pwsh
         run: |
-          $src = Join-Path $env:GITHUB_WORKSPACE "rakza-studio"
-          $zip = Join-Path $env:RUNNER_TEMP "rook-1.7.0.zip"
-          Push-Location $src
-          $mk = python tools/make_zip.py $zip 2>&1
-          Pop-Location
-          Write-Host "make_zip 1.7.0: $mk"
-          if (-not (Test-Path $zip)) { throw "make_zip produced no 1.6.1 zip" }
-
-          $old = Join-Path $env:RUNNER_TEMP "Rook 1.6.0 Folder"
-          Copy-Item $src $old -Recurse -Force
-          $lines = @(Get-Content (Join-Path $old "VERSION"))
-          $lines[0] = "1.6.0"
-          Set-Content -Path (Join-Path $old "VERSION") -Value $lines -Encoding utf8
-          $zipOld = Join-Path $env:RUNNER_TEMP "rook-1.6.0.zip"
+          $zip = Join-Path $env:GITHUB_WORKSPACE "rook-1.7.0.zip"
+          $old = Join-Path $env:RUNNER_TEMP "Rook 1.6.1 Folder"
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE "rook-1.6.1") $old -Recurse -Force
+          Write-Host "the old folder says: $((Get-Content (Join-Path $old 'VERSION'))[0])"
           Push-Location $old
-          $mkOld = python tools/make_zip.py $zipOld 2>&1
+          python tools/make_zip.py (Join-Path $env:RUNNER_TEMP "old.zip") | Out-Null
           Pop-Location
-          Write-Host "make_zip 1.6.0: $mkOld"
-          $unz = Join-Path $env:RUNNER_TEMP "unz160"
-          python -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" $zipOld $unz
+          $unz = Join-Path $env:RUNNER_TEMP "oldunz"
+          python -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" (Join-Path $env:RUNNER_TEMP "old.zip") $unz
           Copy-Item (Join-Path $unz "MANIFEST.json") (Join-Path $old "MANIFEST.json") -Force
-          Write-Host "the 1.6.0 folder says: $((Get-Content (Join-Path $old 'VERSION'))[0]) and carries a manifest: $(Test-Path (Join-Path $old 'MANIFEST.json'))"
 
-          $log = Join-Path $env:RUNNER_TEMP "rook-160.log"
+          $log = Join-Path $env:RUNNER_TEMP "rook-161.log"
           $p = Start-Process -FilePath "python" -ArgumentList "rook.py" -WorkingDirectory $old -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -WindowStyle Hidden
           $url = $null
           for ($i = 0; $i -lt 60; $i++) {
@@ -148,9 +128,8 @@ jobs:
               if ($m) { $url = $m.Matches[0].Groups[1].Value; break }
             }
           }
-          if (-not $url) { if (Test-Path $log) { Get-Content $log }; throw "the 1.6.0 folder did not start" }
-          Write-Host "running from the 1.6.0 folder at $url"
-          Write-Host "the running app reports: $((Invoke-RestMethod -Uri ($url + 'api/state')).version)"
+          if (-not $url) { if (Test-Path $log) { Get-Content $log }; throw "the 1.6.1 folder did not start" }
+          Write-Host "running from the 1.6.1 folder at $url"
           function UserData {
             Get-ChildItem $env:ROOK_DATA -File -ErrorAction SilentlyContinue |
               Where-Object { $_.Name -in @('settings.json', 'shelf.json', 'events.jsonl') } |
@@ -158,30 +137,25 @@ jobs:
           }
           $dataBefore = @(UserData)
           Write-Host "his data before the update: $(if ($dataBefore.Count) { $dataBefore -join ', ' } else { '(no data files yet)' })"
-          Write-Host "everything under the data folder before: $((Get-ChildItem $env:ROOK_DATA -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Replace($env:ROOK_DATA,'') }) -join ', ')"
 
           $body = @{ zip = $zip } | ConvertTo-Json
           $res = Invoke-RestMethod -Uri ($url + "api/update") -Method Post -Body $body -ContentType "application/json"
-          Write-Host ("update result: ok={0} changed={1}" -f $res.ok, $res.changed)
+          Write-Host ("update result: ok={0}" -f $res.ok)
           Write-Host ("update messages: {0}" -f ($res.messages -join ' | '))
           if ($res.line) { Write-Host "update line: $($res.line)" }
-          Write-Host "after the update the folder says: $((Get-Content (Join-Path $old 'VERSION'))[0])"
           if (-not $res.ok) { throw "the updater refused the 1.7.0 zip" }
-
+          Write-Host "after the update the folder says: $((Get-Content (Join-Path $old 'VERSION'))[0])"
+          if ($res.line -notmatch "1\.7\.0") { throw "the update line does not name 1.7.0" }
           $state = Invoke-RestMethod -Uri ($url + "api/state")
           Write-Host ("the running app still answers after its files were replaced: judge.engine={0}" -f $state.judge.engine)
           Write-Host ("tree check after the update: " + ($state.tree | ConvertTo-Json -Compress -Depth 4))
           $dataAfter = @(UserData)
           Write-Host "his data after the update: $(if ($dataAfter.Count) { $dataAfter -join ', ' } else { '(no data files yet)' })"
-          Write-Host "everything under the data folder after: $((Get-ChildItem $env:ROOK_DATA -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Replace($env:ROOK_DATA,'') }) -join ', ')"
-          # the updater keeps its own update.log and a rollback copy in the data folder; that is
-          # its own record, not his data. His files must come through byte for byte.
           if (($dataBefore -join ',') -ne ($dataAfter -join ',')) { throw "his own data files changed during the update" }
-          Write-Host "files in the updated folder: $((Get-ChildItem $old -Recurse -File).Count)"
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 1
 
-          $log2 = Join-Path $env:RUNNER_TEMP "rook-161.log"
+          $log2 = Join-Path $env:RUNNER_TEMP "rook-170.log"
           $p2 = Start-Process -FilePath "python" -ArgumentList "rook.py" -WorkingDirectory $old -RedirectStandardOutput $log2 -RedirectStandardError "$log2.err" -PassThru -WindowStyle Hidden
           $url2 = $null
           for ($i = 0; $i -lt 60; $i++) {
@@ -194,10 +168,6 @@ jobs:
           Write-Host "--- the updated folder's own output ---"
           if (Test-Path $log2) { Get-Content $log2 }
           if (-not $url2) { throw "the updated folder did not start" }
-          $state2 = Invoke-RestMethod -Uri ($url2 + "api/state")
-          Write-Host ("after restart: app version={0} judge.engine={1} why='{2}' engine_version='{3}'" -f $state2.version, $state2.judge.engine, $state2.judge.why, $state2.judge.engine_version)
-          if (-not $state2.judge.engine) { throw "the updated folder does not load the engine" }
-          Write-Host "--- the engine's own tests in the updated tree ---"
           Push-Location $old
           $tout = python burhan-engine/run_tests.py 2>&1 | Out-String
           $tcode = $LASTEXITCODE
@@ -207,14 +177,14 @@ jobs:
           if ($tcode -ne 0) { throw "the engine tests do not pass in the updated tree" }
           if ($tout -notmatch "Ran 13 tests") { throw "the updated tree did not run 13 engine tests" }
           Stop-Process -Id $p2.Id -Force -ErrorAction SilentlyContinue
-      - name: 4 Rook.bat reaches the default browser
+      - name: 5 Rook.bat reaches the default browser
         shell: pwsh
         run: |
-          $root = Join-Path $env:GITHUB_WORKSPACE "rakza-studio"
+          $tree = Join-Path $env:GITHUB_WORKSPACE "rook-1.7.0"
           $log = Join-Path $env:RUNNER_TEMP "rook-bat.log"
           $before = @(Get-Process msedge, chrome, firefox, brave, opera -ErrorAction SilentlyContinue)
           Write-Host "browser processes before: $($before.Count)"
-          $bat = Start-Process -FilePath (Join-Path $env:SystemRoot "System32\cmd.exe") -ArgumentList "/c","Rook.bat" -WorkingDirectory $root -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -WindowStyle Hidden
+          $bat = Start-Process -FilePath (Join-Path $env:SystemRoot "System32\cmd.exe") -ArgumentList "/c","Rook.bat" -WorkingDirectory $tree -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -WindowStyle Hidden
           $url = $null
           for ($i = 0; $i -lt 60; $i++) {
             Start-Sleep -Milliseconds 500

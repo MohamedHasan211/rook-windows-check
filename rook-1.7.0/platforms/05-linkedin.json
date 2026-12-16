@@ -1,0 +1,313 @@
+{
+ "id": "linkedin",
+ "order": 5,
+ "name": "LinkedIn",
+ "distribution": "Follower feed",
+ "strongest": "Text, documents, short video",
+ "hours": 3,
+ "targeting": "Job title, company, industry",
+ "first_job": "Reaching named business roles",
+ "book": "Ch 235, Diagram 2 (Platform profile matrix)",
+ "ratios": "The book's four defaults: 16 to 9 (1920 by 1080, horizontal), 9 to 16 (1080 by 1920, vertical), 1 to 1 (1080 by 1080, square), 4 to 5 (1080 by 1350, portrait). Ch 171 section 2: each platform publishes its own current specification in its help pages, and those pages override these defaults.",
+ "checked": "2026-12-16",
+ "platform_page": "https://www.linkedin.com/help/linkedin/answer/a528176",
+ "book_name": "",
+ "name_note": "",
+ "fields": {
+  "caption_char_limit": {
+   "label": "Caption or post character limit",
+   "value": 3000,
+   "source": "https://www.linkedin.com/help/linkedin/answer/a528176",
+   "checked": "2026-12-16",
+   "quote": "Posts can contain up to 3,000 characters.",
+   "sources": [
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a528176",
+     "checked": "2026-12-16",
+     "quote": "Posts can contain up to 3,000 characters."
+    }
+   ],
+   "note": "Page states 'Last updated: 2 months ago'.",
+   "flags": []
+  },
+  "caption_recommended_length": {
+   "label": "Recommended caption length",
+   "value": null,
+   "source": "https://www.linkedin.com/help/linkedin/answer/a528176",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a528176",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "No recommended length is published.",
+   "flags": []
+  },
+  "image_aspect_ratio": {
+   "label": "Image ratio",
+   "value": null,
+   "source": "https://www.linkedin.com/help/linkedin/answer/a527229",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a527229",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "Not published in LinkedIn Help. The photo article covers the flow (up to 20 images per post) without ratios or pixel sizes.",
+   "flags": []
+  },
+  "image_pixel_dimensions": {
+   "label": "Image pixel size",
+   "value": null,
+   "source": "https://www.linkedin.com/help/linkedin/answer/a527229",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a527229",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "Not published.",
+   "flags": []
+  },
+  "video_max_duration": {
+   "label": "Longest run time",
+   "value": null,
+   "source": "https://www.linkedin.com/help/linkedin/answer/a7486279",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a7486279",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "Not published. The video article (last updated 2 years ago) describes upload, thumbnail and captions but states no duration or size.",
+   "flags": []
+  },
+  "video_max_file_size": {
+   "label": "Maximum file size",
+   "value": null,
+   "source": "https://www.linkedin.com/help/linkedin/answer/a7486279",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a7486279",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "Not published in LinkedIn Help. A 5 GB figure circulates but appears only in member posts, not official documentation.",
+   "flags": []
+  },
+  "video_aspect_ratio": {
+   "label": "Video ratio",
+   "value": null,
+   "source": "https://www.linkedin.com/help/linkedin/answer/a7486279",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a7486279",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "Not published.",
+   "flags": []
+  },
+  "carousel_max_items": {
+   "label": "Most items in one post",
+   "value": "Not applicable as a carousel; document posts carry up to 300 pages",
+   "source": "https://www.linkedin.com/help/linkedin/answer/a518909/upload-and-share-documents-on-linkedin?lang=en",
+   "checked": "2026-12-16",
+   "quote": "The file size cannot exceed 100MB and 300 pages. The following file types are supported: PPT, PPTX, DOC, DOCX, and PDF.",
+   "sources": [
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a518909/upload-and-share-documents-on-linkedin?lang=en",
+     "checked": "2026-12-16",
+     "quote": "The file size cannot exceed 100MB and 300 pages. The following file types are supported: PPT, PPTX, DOC, DOCX, and PDF."
+    }
+   ],
+   "note": "LinkedIn's slide format is the document post, not a native carousel.",
+   "flags": []
+  },
+  "story_max_duration_per_frame": {
+   "label": "Longest run time per story frame",
+   "value": "Not applicable",
+   "source": "https://www.linkedin.com/help/linkedin/answer/a528176",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a528176",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "LinkedIn has no story or ephemeral format.",
+   "flags": []
+  },
+  "story_frame_count_guidance": {
+   "label": "Story frame count",
+   "value": "Not applicable",
+   "source": "https://www.linkedin.com/help/linkedin/answer/a528176",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a528176",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "",
+   "flags": []
+  },
+  "story_link_sticker": {
+   "label": "A link or sticker on a story",
+   "value": "Not applicable",
+   "source": "https://www.linkedin.com/help/linkedin/answer/a528176",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a528176",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "",
+   "flags": []
+  },
+  "hashtag_guidance": {
+   "label": "Hashtags",
+   "value": null,
+   "source": "https://www.linkedin.com/help/linkedin/answer/a528176",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a528176",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "No hashtag count or recommended-number guidance on the pages read.",
+   "flags": []
+  }
+ },
+ "types": [
+  {
+   "id": "post_text_photo_video_document_poll",
+   "name": "Post (text, photo, video, document, poll)",
+   "specs": "3,000 characters; up to 20 images; documents 100 MB / 300 pages (PPT, PPTX, DOC, DOCX, PDF).",
+   "source": "https://www.linkedin.com/help/linkedin/answer/a528176",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a528176",
+     "checked": "2026-12-16",
+     "quote": ""
+    },
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a527229",
+     "checked": "2026-12-16",
+     "quote": ""
+    },
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a518909/upload-and-share-documents-on-linkedin?lang=en",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "reel",
+   "book_strongest": true,
+   "book_rank": 1,
+   "book_name": "Post (text, photo, video, document, poll)"
+  },
+  {
+   "id": "article",
+   "name": "Article",
+   "specs": "Long-form publishing tool, desktop only, not available in the mobile app. No character limit published.",
+   "source": "https://www.linkedin.com/help/linkedin/answer/a522427/publish-articles-on-linkedin",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a522427/publish-articles-on-linkedin",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": true,
+   "book_rank": 3,
+   "book_name": "Article"
+  },
+  {
+   "id": "newsletter",
+   "name": "Newsletter",
+   "specs": "Available to all members; articles published as newsletter editions. No specs published.",
+   "source": "https://www.linkedin.com/help/linkedin/answer/a522525",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a522525",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "event",
+   "name": "Event",
+   "specs": "Listed type. No publishing specs published.",
+   "source": "https://www.linkedin.com/help/linkedin/answer/a528176",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a528176",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "live",
+   "name": "Live",
+   "specs": "Streamed via supported third-party tools. No specs published on the pages read.",
+   "source": "https://www.linkedin.com/help/linkedin/answer/a7486279",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://www.linkedin.com/help/linkedin/answer/a7486279",
+     "checked": "2026-12-16",
+     "quote": "Currently, it is not possible to directly add or post videos to the immersive video feed."
+    }
+   ],
+   "gate_shape": "reel",
+   "book_strongest": false,
+   "book_rank": null
+  }
+ ],
+ "types_checked": "2026-12-16",
+ "types_source": "social-platform-publishing-specs-2026-12-16-0d3f50b9.json",
+ "spec_read": "2026-12-16",
+ "spec_source": "social-platform-publishing-specs-2026-12-16-0d3f50b9.json"
+}

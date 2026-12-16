@@ -1,0 +1,3636 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Rook — one decision a day, from numbers.
+
+A local web app. Python 3 standard library only, no installs, no account, no internet.
+It does not make content and does not write it: it decides what to make, and why,
+and prints one assignment with the numbers behind it.
+
+    python3 rook.py       (or double-click Rook.bat)
+
+Layout on disk, and the updater keeps them apart:
+    code   studio.py · rook.py · ui/ · seed/ · VERSION · Rook.bat
+    data   ~/Rakza/  (settings.json · events.jsonl · update.log · backups/)
+"""
+import hashlib
+import json
+import os
+import re
+import random
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import traceback
+import urllib.parse
+import urllib.request
+import webbrowser
+import zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import unquote, urlparse
+
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+APP_NAME = 'Rook'
+VERSION_PATH = os.path.join(APP_DIR, 'VERSION')
+UI_PATH = os.path.join(APP_DIR, 'ui', 'rook.html')
+PILLARS_PATH = os.path.join(APP_DIR, 'seed', 'pillars.json')
+BRAND_PATH = os.path.join(APP_DIR, 'seed', 'brand.json')
+BRAND_SRC_JSON = os.path.join(APP_DIR, 'brand-src', 'brand.json')
+
+
+def read_version():
+    try:
+        with open(VERSION_PATH, encoding='utf-8') as f:
+            lines = [ln.strip() for ln in f.read().splitlines() if ln.strip()]
+        return lines[0], (lines[1] if len(lines) > 1 else '')
+    except Exception:  # noqa: BLE001
+        return '0.0.0', ''
+
+
+APP_VERSION, VERSION_NOTE = read_version()
+
+DATA_DIR = os.environ.get('ROOK_DATA') or os.path.join(os.path.expanduser('~'), 'Rook')
+OLD_DATA = os.path.join(os.path.expanduser('~'), 'Rakza')
+try:
+    if not os.path.isdir(DATA_DIR) and os.path.isdir(OLD_DATA):
+        # الترحيل من مجلد 1.0.0. بننسخ مش بننقل، فمفيش حاجة بتضيع لو حصل نص.
+        shutil.copytree(OLD_DATA, DATA_DIR)
+        with open(os.path.join(OLD_DATA, 'MOVED-TO-ROOK.txt'), 'w', encoding='utf-8') as f:
+            f.write('Rook keeps its data in %s now. This folder is a copy from the 1.0.0 install.\n'
+                    % DATA_DIR)
+    os.makedirs(DATA_DIR, exist_ok=True)
+except Exception:  # noqa: BLE001
+    DATA_DIR = os.path.join(tempfile.gettempdir(), 'Rakza')
+    os.makedirs(DATA_DIR, exist_ok=True)
+CONFIG_PATH = os.path.join(DATA_DIR, 'settings.json')
+UPDATE_LOG = os.path.join(DATA_DIR, 'update.log')
+EVENTS = os.path.join(DATA_DIR, 'events.jsonl')
+BACKUPS = os.path.join(DATA_DIR, 'backups')
+EXC_PATH = os.path.join(DATA_DIR, 'exceptions.jsonl')
+EXC_MD = os.path.join(DATA_DIR, 'exceptions-log.md')
+LOCK = threading.Lock()
+CFG_LOCK = threading.Lock()
+
+SHAPES = ['post', 'story', 'reel', 'report']
+_AR = str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789')
+
+
+def ad(x):
+    """أي رقم بيتكتب في الواجهة إنجليزي، حتى لو المعرّف جاي بأرقام عربية."""
+    return str(x).translate(_AR)
+
+
+def say(msg):
+    try:
+        print(msg, flush=True)
+    except Exception:  # noqa: BLE001
+        print(str(msg).encode('ascii', 'replace').decode('ascii'), flush=True)
+
+
+def read_json(path, default=None):
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def write_json(path, data):
+    """كتابة ذرّية: ملف مؤقت، تفريغ على القرص، وبعدين استبدال. مش نص ملف أبدًا."""
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+    try:
+        dfd = os.open(os.path.dirname(path) or '.', os.O_DIRECTORY)
+        try:
+            os.fsync(dfd)
+        finally:
+            os.close(dfd)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def append_line(path, obj):
+    """سطر واحد في سطر واحد: كتابة واحدة على ملف مفتوح بالإضافة، ومفيش تعديل في مكانه."""
+    line = (json.dumps(obj, ensure_ascii=False) + '\n').encode('utf-8')
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    try:
+        os.write(fd, line)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def load_config():
+    return read_json(CONFIG_PATH, {}) or {}
+
+
+def save_config(upd):
+    with CFG_LOCK:
+        cfg = load_config()
+        cfg.update(upd)
+        write_json(CONFIG_PATH, cfg)
+        return cfg
+
+
+# ------------------------------------------------------------------ السجل
+def log_event(**kw):
+    kw['ts'] = time.strftime('%Y-%m-%d %H:%M')
+    try:
+        append_line(EVENTS, kw)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def read_events(limit=5000):
+    out = []
+    try:
+        with open(EVENTS, encoding='utf-8') as f:
+            for ln in f:
+                ln = ln.strip()
+                if not ln:
+                    continue
+                try:
+                    out.append(json.loads(ln))
+                except Exception:  # noqa: BLE001
+                    continue
+    except Exception:  # noqa: BLE001
+        return []
+    return out[-limit:]
+
+
+def pillars_data():
+    return read_json(PILLARS_PATH, {}) or {}
+
+
+# ------------------------------------------------------------------ الحالة
+def last_reading():
+    rs = [e for e in read_events() if e.get('kind') == 'reading']
+    return rs[-1] if rs else None
+
+
+def state_model():
+    """القراءات الخمسة من سجله هو. اللي مش متسجل بيبقى None، ومش صفر."""
+    r = last_reading() or {}
+    ev = [e for e in read_events() if e.get('kind') == 'piece']
+    published = [e for e in ev if e.get('published')]
+    per_pillar, per_shape, per_topic = {}, {}, {}
+    for e in published:
+        per_pillar[e.get('pillar')] = per_pillar.get(e.get('pillar'), 0) + 1
+        per_shape[e.get('shape')] = per_shape.get(e.get('shape'), 0) + 1
+        key = '%s/%s' % (e.get('pillar'), e.get('topic'))
+        per_topic[key] = per_topic.get(key, 0) + 1
+    last = None
+    for e in published:
+        if not last or str(e.get('ts')) > str(last):
+            last = e.get('ts')
+    objections = [e.get('text') for e in read_events() if e.get('kind') == 'objection' and e.get('text')]
+    return {
+        'has_readings': bool(r),
+        'strangers': r.get('strangers'),
+        'repeats': r.get('repeats'),
+        'objections': len(objections),
+        'last_objections': objections[-3:][::-1],
+        'published_total': len(published),
+        'per_pillar': per_pillar,
+        'per_shape': per_shape,
+        'per_topic': per_topic,
+        'last_published': last,
+        'reach': None,
+        'engagement': None,
+    }
+
+
+DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+PIPE = ['idea', 'brief', 'capture', 'edit', 'caption and language check', 'review',
+        'schedule', 'publish check', 'reply']
+# صندوق الوقت بيتحسب على مرحلة البزنس، مش جدول واحد. الأمثلة اللي في الكتاب بس هي اللي متعبّية.
+# مفيش أرقام هنا: الكتاب مبيقولش كام ساعة لكل مرحلة، فالخانة بتفضل فاضية لحد ما هو يملاها.
+BOX_DEFAULTS = {}
+
+
+def month_key(ts=None):
+    t = time.localtime() if ts is None else ts
+    return time.strftime('%Y-%m', t)
+
+
+def months():
+    return load_config().get('months') or {}
+
+
+def current_month():
+    key = month_key()
+    m = months().get(key) or {}
+    return {'key': key, 'theme': m.get('theme') or '',
+            'topics': m.get('topics') or []}
+
+
+def topic_by_id(tid):
+    for m in months().values():
+        for t in m.get('topics') or []:
+            if t.get('id') == tid:
+                return t
+    for p in pillars_data().get('pillars') or []:
+        for t in p.get('topics') or []:
+            if t.get('id') == tid:
+                return {'id': t['id'], 'title': t.get('title', ''), 'pillar': p['id']}
+    return None
+
+
+# Ch 238 §4: الحاجات اللي الكتاب بيقولها عن بلوك الرد، بنصها.
+REPLY_SOURCE = 'book Ch 238 §4'
+REPLY_QUOTE = ('Each publish slot is followed by a reply block, a short fixed period when someone '
+               'answers comments and messages.')
+REPLY_WHY = ('Replies from the first hours often decide whether a conversation starts, and a reply '
+             'block makes sure someone is at the keyboard.')
+REPLY_MISTAKE = 'No reply block. The post goes out and nobody stays to answer.'
+
+
+SHELF_PATH = os.path.join(DATA_DIR, 'shelf.json')
+
+
+API_PATHS = ('/doc/', '/docs/', '/api/', '/documentation/', 'bots/api')
+ADS_PATHS = ('ads-guide', '/business/', 'businesshelp.')
+API_HOSTS = ('developers.', 'core.telegram.org')
+
+
+def url_flags(url):
+    """الراية من اللينك نفسه: صفحة مطوّرين أو إعلانات بتاخد رايتها لوحدها، صفحة مساعدة لأ."""
+    u = str(url or '').lower()
+    host = u.split('//')[-1].split('/')[0] if '//' in u else u.split('/')[0]
+    if any(x in u for x in ADS_PATHS):
+        return ['ads only']
+    if any(host.startswith(h) for h in API_HOSTS) or any(x in u for x in API_PATHS):
+        return ['api only']
+    return []
+
+
+def _shelf_seed():
+    """الرف بيفتح بالحاجة الحقيقية الوحيدة اللي عندنا: صفحات المنصات نفسها، بتاريخها."""
+    out = []
+    for s_ in platform_specs():
+        if not s_.get('spec_source'):
+            continue
+        fields = [f for f in (s_.get('fields') or {}).values()
+                  if f.get('value') not in (None, '') and f.get('quote')]
+        if not fields:
+            continue
+        clean = [f for f in fields if not (f.get('flags') or [])]
+        pick = (clean or sorted(fields, key=lambda f: len(f.get('flags') or [])))[0]
+        url = pick.get('source') or ''
+        flags = list(pick.get('flags') or [])
+        for f in url_flags(url):
+            if f not in flags:
+                flags.append(f)
+        out.append({
+            'id': 'platform-%s' % s_['id'],
+            'kind': 'platform source',
+            'title': '%s, as the platform publishes it' % s_.get('name'),
+            'claim': '',
+            'quote': (pick.get('quote') or pick.get('note') or '')[:400],
+            'url': url,
+            'date': pick.get('checked') or s_.get('spec_read') or '',
+            'flags': flags,
+            'values': len(fields),
+            'test': None,
+            'added': s_.get('spec_read') or '',
+        })
+    return out
+
+
+def judge_claim(c, st=None):
+    """الحكم من سجله هو. مش بيتحدد بإيد، ومش بيتحدد مني."""
+    if c.get('kind') == 'platform source':
+        return ('a dated platform source',
+                'read from the platform\'s own page on %s; it is a fact with a date, not a claim'
+                % (c.get('date') or 'an unrecorded date'))
+    test = c.get('test') or {}
+    st = st or state_model()
+    kind = test.get('kind')
+    if not kind:
+        return ('too early to tell', 'no test in his record can settle this yet')
+    if kind == 'pieces_at_least':
+        n = st.get('published_total') or 0
+        if n >= int(test.get('n') or 0):
+            return ('confirmed', '%d published pieces, and the claim asks for %d'
+                    % (n, int(test.get('n') or 0)))
+        return ('too early to tell', '%d published pieces so far, and the claim asks for %d'
+                % (n, int(test.get('n') or 0)))
+    if kind == 'objection_repeats':
+        counts = {}
+        for e in read_events():
+            if e.get('kind') == 'objection' and e.get('text'):
+                counts[e['text']] = counts.get(e['text'], 0) + 1
+        top = max(counts.values()) if counts else 0
+        if top >= 2:
+            return ('confirmed', 'the same objection has come back %d times' % top)
+        return ('too early to tell', 'no objection has come back twice yet')
+    return ('too early to tell', 'the test %r is not one this build can run' % kind)
+
+
+def shelf():
+    """الرف: ادعاءات بمصدرها ونصها، وحكمها من السجل. اللي سجله ناقضه بيتشال وبيتسجل إنه اتشال."""
+    data = read_json(SHELF_PATH, None)
+    if not isinstance(data, dict) or not data.get('entries'):
+        data = {'entries': _shelf_seed(), 'dropped': [], 'seeded': time.strftime('%Y-%m-%d')}
+        write_json(SHELF_PATH, data)
+    st = state_model()
+    live, dropped = [], list(data.get('dropped') or [])
+    for c in data['entries']:
+        verdict, why = judge_claim(c, st)
+        if verdict == 'contradicted':
+            dropped.append({'id': c.get('id'), 'title': c.get('title'), 'why': why,
+                            'at': time.strftime('%Y-%m-%d %H:%M')})
+            continue
+        row = dict(c)
+        row['verdict'] = verdict
+        row['why'] = why
+        live.append(row)
+    if len(dropped) != len(data.get('dropped') or []):
+        data['dropped'] = dropped
+        data['entries'] = [c for c in data['entries'] if c.get('id') not in
+                           [d['id'] for d in dropped]]
+        write_json(SHELF_PATH, data)
+        log_event(kind='shelf_drop', n=len(dropped))
+    return {'entries': live, 'dropped': dropped,
+            'note': ('Sources, not opinions. A claim enters with the sentence it came from, and its '
+                     'verdict is read from your record, never set by hand. An entry taken from an '
+                     'ads or developer page carries that flag beside its quote.')}
+
+
+def add_claim(title, url, date, quote, claim, test=None):
+    """ادعاء من غير جملة منقولة مبيخشش: النقل بالمعنى هو اللي بيحصل فيه الاختراع."""
+    title = str(title or '').strip()
+    url = str(url or '').strip()
+    date = str(date or '').strip()
+    quote = str(quote or '').strip()
+    if not title or not url or not quote:
+        return {'ok': False, 'message': 'A claim needs a title, the page it came from, and the '
+                                        'sentence you took it from. A paraphrase is not enough.'}
+    if not re.match(r'^\d{4}-\d{2}-\d{2}$', date):
+        return {'ok': False, 'message': 'The date you read it, as YYYY-MM-DD.'}
+    data = read_json(SHELF_PATH, {}) or {'entries': _shelf_seed(), 'dropped': []}
+    entry = {'id': 'claim-%s' % secrets.token_hex(4), 'kind': 'claim', 'title': title,
+             'claim': str(claim or '').strip(), 'quote': quote[:600], 'url': url, 'date': date,
+             'test': test if isinstance(test, dict) else None,
+             'added': time.strftime('%Y-%m-%d %H:%M')}
+    data.setdefault('entries', []).append(entry)
+    write_json(SHELF_PATH, data)
+    log_event(kind='shelf_add', title=title, url=url)
+    return {'ok': True, 'shelf': shelf()}
+
+
+JUDGE_METRICS = ('reach', 'engagement')          # اللي القسم بيحكم عليه
+READING_METRICS = ('reach', 'engagement', 'likes', 'comments', 'shares', 'saves')
+
+
+def piece_readings():
+    """قراية واحدة لكل قطعة لكل منصة: الأرقام اللي اتقريت فعلًا، بتاريخها ومصدرها.
+
+    قراية تانية لنفس القطعة على نفس المنصة بتحل مكان اللي قبلها، مش بتتضاف عليها،
+    عشان القطعة متتحسبش مرتين في السلسلة.
+    """
+    kept = {}
+    for e in read_events():
+        if e.get('kind') != 'piece_reading':
+            continue
+        vals = {k: e.get(k) for k in READING_METRICS if e.get(k) not in (None, '')}
+        if not vals:
+            continue
+        row = {'pid': e.get('pid'), 'platform': e.get('platform'),
+               'date': str(e.get('date') or e.get('ts') or '')[:10],
+               'values': vals, 'source': e.get('source') or '',
+               'checked': str(e.get('ts') or '')}
+        key = (row['pid'], row['platform'])
+        old = kept.get(key)
+        if old is None or (row['date'], row['checked']) >= (old['date'], old['checked']):
+            kept[key] = row
+    return list(kept.values())
+
+
+def judge_records(platform=None):
+    """سجلات المحرك من سجله هو: قطعة واحدة = سطر واحد، والمنصة هي اللي بتنفصل، مش بتتجمع."""
+    pieces = {}
+    for e in read_events():
+        if e.get('kind') == 'piece' and e.get('published') and e.get('pid'):
+            pieces[e['pid']] = {'platform': e.get('platform') or '', 'date': str(e.get('ts') or '')[:10]}
+    recs = []
+    for r in piece_readings():
+        if platform and r['platform'] != platform:
+            continue
+        recs.append({'date': r['date'], 'platform': r['platform'], 'values': r['values'],
+                     'pid': r['pid'], 'source': r['source']})
+    recs.sort(key=lambda x: (x['platform'], x['date']))
+    return recs
+
+
+ENGINE_DIR = os.path.join(APP_DIR, 'burhan-engine')
+if ENGINE_DIR not in sys.path:
+    sys.path.insert(0, ENGINE_DIR)
+
+
+def judge_engine():
+    """المحرك واحد. لو مش في البيلد، القسم بيقول كده ومبيكدبش."""
+    try:
+        import burhan_engine
+        return burhan_engine, ''
+    except Exception as e:  # noqa: BLE001
+        return None, ('The judgment engine is not in this build (%s). Nothing here is '
+                      'guessed in its place.' % type(e).__name__)
+
+
+def judge_section():
+    recs = judge_records()
+    by_platform = {}
+    for r in recs:
+        by_platform.setdefault(r['platform'] or 'unknown', []).append(r)
+    eng, why = judge_engine()
+    out = {'ok': True, 'records': len(recs), 'engine': bool(eng), 'why': why,
+           'platforms': [{'platform': k, 'records': len(v),
+                          'first': v[0]['date'], 'last': v[-1]['date'],
+                          'metrics': sorted({m for r in v for m in r['values']})}
+                         for k, v in sorted(by_platform.items())],
+           'readings': len(piece_readings()), 'pieces': []}
+    reads = {}
+    for r in piece_readings():
+        reads[r['pid']] = r
+    for e in read_events():
+        if e.get('kind') != 'piece' or not e.get('published'):
+            continue
+        t = topic_by_id(e.get('topic')) or {}
+        r = reads.get(e.get('pid'))
+        out['pieces'].append({
+            'pid': e.get('pid'), 'date': str(e.get('ts') or '')[:10],
+            'topic': t.get('title') or e.get('topic') or '',
+            'platform': (r or {}).get('platform') or e.get('platform') or '',
+            'read': ({'values': r['values'], 'source': r['source'], 'date': r['date']} if r else None),
+        })
+    out['pieces'].sort(key=lambda x: x['date'], reverse=True)
+    out['pieces'] = out['pieces'][:20]
+    out['engine_version'] = getattr(eng, 'VERSION', '') if eng else ''
+    if eng:
+        try:
+            out['judgment'] = eng.judge(recs, settings={'alpha': 0.05, 'power': 0.8},
+                                       metrics=list(JUDGE_METRICS))
+        except Exception as e:  # noqa: BLE001
+            # رفض المحرك بيتقال بكلام المحرك نفسه، مش بكلامي
+            out['refusal'] = str(e)
+    return out
+
+
+def add_piece_reading(pid, platform, reach, engagement, source, date,
+                      likes=None, comments=None, shares=None, saves=None):
+    """الأرقام بتتكتب بس لو معاها الصفحة اللي اتقريت منها والتاريخ."""
+    pid = str(pid or '').strip()
+    platform = str(platform or '').strip()
+    source = str(source or '').strip()
+    date = str(date or '').strip() or time.strftime('%Y-%m-%d')
+    if not pid or not platform:
+        return {'ok': False, 'message': 'A reading needs the piece and the platform.'}
+    if not source:
+        return {'ok': False, 'message': 'A reading needs the page it was read from. A number with '
+                                        'no page is not a reading.'}
+    if not re.match(r'^\d{4}-\d{2}-\d{2}$', date):
+        return {'ok': False, 'message': 'The date you read it, as YYYY-MM-DD.'}
+    vals = {}
+    for k, v in (('reach', reach), ('engagement', engagement),
+                 ('likes', likes), ('comments', comments),
+                 ('shares', shares), ('saves', saves)):
+        if v in (None, ''):
+            continue
+        try:
+            num = float(v)
+        except Exception:  # noqa: BLE001
+            return {'ok': False, 'message': 'The %s has to be a number.' % k}
+        if num < 0:
+            return {'ok': False, 'message': 'The %s cannot be below zero.' % k}
+        vals[k] = num
+    if not vals:
+        return {'ok': False, 'message': 'Put in at least one number, or there is nothing to judge.'}
+    log_event(kind='piece_reading', pid=pid, platform=platform, source=source, date=date, **vals)
+    return {'ok': True, 'section': judge_section()}
+
+
+def reply_block_state():
+    """بلوك الرد: بعد النشر على طول، وطوله هو اللي يحدده. الكتاب مبيقولش طول."""
+    ev = read_events()
+    today = time.strftime('%Y-%m-%d')
+    blocks = [e for e in ev if e.get('kind') == 'reply_block']
+    today_blocks = [e for e in blocks if str(e.get('ts') or '').startswith(today)]
+    pub = [e for e in ev if e.get('kind') == 'piece' and e.get('published')
+           and str(e.get('ts') or '').startswith(today)]
+    cfg = load_config()
+    last = blocks[-1] if blocks else None
+    return {'minutes': cfg.get('reply_minutes'), 'today': len(today_blocks),
+            'last_ts': (last or {}).get('ts'), 'last_minutes': (last or {}).get('minutes'),
+            'published_today': len(pub), 'quote': REPLY_QUOTE, 'why': REPLY_WHY,
+            'mistake': REPLY_MISTAKE, 'source': REPLY_SOURCE}
+
+
+def box_for(biz_stage, stage):
+    boxes = (load_config().get('boxes') or {}).get(biz_stage) or BOX_DEFAULTS.get(biz_stage) or {}
+    return boxes.get(stage)
+
+
+def pipeline_state(biz_stage):
+    """القطع في النهر: فين كل واحدة، ومين ماسكها، وقد إيه في نفس المرحلة."""
+    ev = [e for e in read_events() if e.get('kind') in ('piece', 'stage')]
+    pieces = {}
+    order = []
+    for e in ev:
+        pid = e.get('pid')
+        if not pid:
+            continue
+        if pid not in pieces:
+            pieces[pid] = {'pid': pid, 'topic': e.get('topic'), 'format': e.get('format'),
+                           'identity': e.get('identity') or 'personal', 'stage': 'idea',
+                           'entered': e.get('ts')}
+            order.append(pid)
+        if e.get('kind') == 'stage':
+            pieces[pid]['stage'] = e.get('stage')
+            pieces[pid]['entered'] = e.get('ts')
+    out = []
+    now = time.time()
+    for pid in order:
+        pc = pieces[pid]
+        box = box_for(biz_stage, pc['stage'])
+        age_h = None
+        try:
+            age_h = round((now - time.mktime(time.strptime(pc['entered'], '%Y-%m-%d %H:%M'))) / 3600, 1)
+        except Exception:  # noqa: BLE001
+            pass
+        stuck = bool(box is not None and age_h is not None and age_h > box)
+        tt = topic_by_id(pc['topic']) or {}
+        out.append({'pid': pid, 'topic': tt.get('title') or pc['topic'], 'format': pc['format'],
+                    'identity': pc['identity'], 'stage': pc['stage'],
+                    'age_hours': age_h, 'box_hours': box, 'stuck': stuck,
+                    'waiting_on': ('a decision' if pc['stage'] in ('review', 'schedule') else 'work')
+                    if stuck else None})
+    return out
+
+
+def pillar_label(pid):
+    """اسم البيلار في كل حتة: الرقم بس، مكتوب إنجليزي."""
+    return ad(pid)
+
+
+def pillar_ids():
+    return [p['id'] for p in pillars_data().get('pillars') or []]
+
+
+def planned_mix(ids=None):
+    """الخطة: هو اللي كاتباها، وإلا قسمة متساوية كبداية من الأداة نفسها، ومعلّمة إنها كده."""
+    ids = ids or pillar_ids()
+    if not ids:
+        return {}, False
+    pm = load_config().get('planned_mix') or {}
+    given = {}
+    for k, v in pm.items():
+        if k not in ids:
+            continue
+        try:
+            f = float(v)
+        except Exception:  # noqa: BLE001
+            continue
+        if f > 0:
+            given[k] = f
+    total = sum(given.values())
+    if given and total > 0:
+        return {k: round(v / total * 100.0, 1) for k, v in given.items()}, False
+    equal = round(100.0 / len(ids), 1)
+    return {i: equal for i in ids}, True
+
+
+def week_state():
+    """الأسبوع من إعداداته: السعة، والإيقاع، والخطة، والفجوة."""
+    cfg = load_config()
+    cap = cfg.get('capacity_hours')
+    per = cfg.get('hours_per_piece')
+    setup = cfg.get('setup_minutes')
+    buf = cfg.get('buffer_pct')
+    cadence = None
+    arithmetic = ''
+    zeroed = []
+    if cap and per and float(per) > 0:
+        # معادلة الكتاب (Ch 238 §2): ((ساعات × 60 ÷ (1 + البفر)) − الإعداد) ÷ دقايق القطعة
+        hours = float(cap)
+        per_min = float(per) * 60.0
+        setup_min = float(setup) if setup not in (None, '') else 0.0
+        buf_f = (float(buf) / 100.0) if buf not in (None, '') else 0.0
+        if setup in (None, ''):
+            zeroed.append('setup')
+        if buf in (None, ''):
+            zeroed.append('buffer')
+        usable = (hours * 60.0) / (1.0 + buf_f)
+        after = usable - setup_min
+        cadence = int(after // per_min) if after > 0 else 0
+        arithmetic = ('%g hours × 60 ÷ %g = %g minutes · minus %g setup = %g · ÷ %g minutes a '
+                      'piece = %g, so %d a week'
+                      % (hours, 1 + buf_f, usable, setup_min, after, per_min,
+                         (after / per_min) if per_min else 0, cadence))
+    rhythm = cfg.get('rhythm') or []
+    planned = cfg.get('planned_mix') or {}
+    st = state_model()
+    total = st['published_total'] or 0
+    gaps = []
+    for pid, share in planned.items():
+        actual = (st['per_pillar'].get(pid, 0) / total * 100) if total else 0.0
+        gaps.append({'pillar': pid, 'planned': float(share), 'actual': round(actual, 1),
+                     'gap': round(actual - float(share), 1)})
+    today = time.localtime().tm_wday
+    known = pillar_ids()
+    for r in rhythm:
+        t = topic_by_id(r.get('topic')) if r.get('topic') else None
+        r['topic_title'] = (t or {}).get('title', '')
+        pid = (t or {}).get('pillar') or r.get('pillar') or ''
+        r['pillar'] = pid if pid in known else ''
+        r['pillar_label'] = pillar_label(r['pillar']) if r['pillar'] else ''
+    slot = next((r for r in rhythm if r.get('day') == today), None)
+    return {'capacity_hours': cap, 'hours_per_piece': per, 'setup_minutes': setup,
+            'buffer_pct': buf, 'zeroed': zeroed, 'cadence': cadence,
+            'arithmetic': arithmetic, 'rhythm': rhythm, 'planned_mix': planned,
+            'gaps': gaps, 'today_slot': slot, 'days': DAYS,
+            'has_rhythm': bool(rhythm)}
+
+
+def stage_word_for(strangers, repeats):
+    if strangers == 0 or repeats == 0:
+        return 'Launch'
+    return 'Growth'
+
+
+# المصادر الأربعة، بأسمائها. مفيش مصدر تاني، واللي مبيقولش هو من مين مبيظهرش.
+ROLE_BRAND = 'the brand file'
+ROLE_BOOK = 'the book'
+ROLE_PLATFORM = 'the platforms'
+ROLE_RECORD = 'his record'
+ROLE_TOOL = 'this tool'
+ROLES = (ROLE_BRAND, ROLE_BOOK, ROLE_PLATFORM, ROLE_RECORD, ROLE_TOOL)
+
+
+def _role_for(src):
+    """الدور من كلام المصدر نفسه، عشان كل سطر يقول هو جاي من مين."""
+    t = str(src or '')
+    if t.startswith('book ') or 'from the book' in t:
+        return ROLE_BOOK
+    if 'brand.json' in t or 'brand-src' in t:
+        return ROLE_BRAND
+    if t.startswith('platforms/') or 'own page' in t:
+        return ROLE_PLATFORM
+    if 'written for this tool' in t or t.startswith('a rule of this tool') or 'this build' in t:
+        return ROLE_TOOL
+    if 'your record' in t or 'your settings' in t or 'the rhythm you set' in t:
+        return ROLE_RECORD
+    return ''
+
+
+def _basis(*items, **kw):
+    """أساس السطر: كل حاجة بقيمة ومصدرها. اللي مالهاش مصدر بتتشال."""
+    out = []
+    for i in items:
+        if not isinstance(i, dict):
+            continue
+        what = str(i.get('what') or '').strip()
+        src = str(i.get('source') or '').strip()
+        role = str(i.get('role') or '').strip() or _role_for(src)
+        if role not in ROLES:
+            role = ''
+        if not what or not src or not role:
+            continue
+        out.append({'role': role, 'what': what, 'value': i.get('value'), 'source': src})
+    return {'items': out, 'thin': bool(kw.get('thin')), 'warn': str(kw.get('warn') or '')}
+
+
+def _line(base, key, text, basis):
+    """سطر من غير أساس مبيظهرش خالص. اللي مالوش قراية ولا قاعدة ولا سجل رأي، والكارت مش بيشيل آراء."""
+    items = (basis or {}).get('items') or []
+    if not text or not items:
+        base[key] = ''
+        base['trace'][key] = {'items': [], 'thin': False, 'warn': '', 'dropped': True}
+        return ''
+    base[key] = text
+    base['trace'][key] = {'items': items, 'thin': bool((basis or {}).get('thin')),
+                          'warn': (basis or {}).get('warn') or '', 'dropped': False}
+    return text
+
+
+def decide():
+    """القرار من خريطة المرحلة، مش من عدد المنشور. أول فرع حقيقي بيكسب، وكل سطر معاه أساسه."""
+    st = state_model()
+    pillars = pillars_data().get('pillars') or []
+    ids = [p['id'] for p in pillars]
+    names = {p['id']: p.get('title') or '' for p in pillars}
+    mix, mix_is_default = planned_mix(ids)
+    total_pub = st['published_total'] or 0
+    gaps = {}
+    for i in ids:
+        actual = (st['per_pillar'].get(i, 0) / total_pub * 100.0) if total_pub else 0.0
+        gaps[i] = round(actual - mix.get(i, 0.0), 1)
+    strangers = st['strangers']
+    repeats = st['repeats']
+    reading_ev = last_reading() or {}
+    has_reading = strangers is not None and repeats is not None
+    rec_src = ('your record: the reading you entered on %s' % reading_ev.get('ts')
+               if reading_ev else 'your record: no reading entered yet')
+    customers = (strangers or 0) + (repeats or 0)
+    hypothesis = has_reading and customers < 100
+
+    wk = week_state()
+    slot = wk['today_slot']
+    pipe = pipeline_state(stage_word_for(strangers or 0, repeats or 0))
+    base = {
+        'ok': True,
+        'trace': {},
+        'slot': ({'day': DAYS[slot.get('day', 0)] if slot.get('day') is not None else '',
+                  'pillar': slot.get('pillar'), 'format': slot.get('format'),
+                  'time': slot.get('time'), 'reactive': bool(slot.get('reactive')),
+                  'topic_title': slot.get('topic_title') or '',
+                  'pillar_label': slot.get('pillar_label') or '',
+                  'reply': slot.get('reply')} if slot else None),
+        'has_rhythm': wk['has_rhythm'],
+        'mix': ({'planned': mix, 'is_default': mix_is_default, 'gaps': gaps,
+                 'labels': {i: pillar_label(i) for i in ids},
+                 'titles': {i: names.get(i, '') for i in ids}} if ids else {}),
+        'week': {'cadence': wk['cadence'], 'arithmetic': wk['arithmetic'],
+                 'gaps': wk['gaps']},
+        'pipeline': pipe,
+        'month': current_month(),
+        'readings': {'strangers': st['strangers'], 'repeats': st['repeats'],
+                     'objections': st['objections'], 'pieces': st['published_total']},
+        'hypothesis': hypothesis,
+        'has_readings': st['has_readings'],
+        'unknown': ['reach', 'engagement'],
+        'numbers': {
+            'published_total': st['published_total'],
+            'per_pillar': [{'pillar': i, 'title': names.get(i, ''), 'n': st['per_pillar'].get(i, 0)}
+                           for i in ids],
+            'per_shape': [{'shape': sh, 'n': st['per_shape'].get(sh, 0)} for sh in SHAPES],
+            'last_published': st['last_published'],
+        },
+    }
+
+    # ---- بلوك الوقت: من إعداداته هو، والحساب ظاهر
+    if slot:
+        parts = [{'what': 'the rhythm row',
+                  'value': '%s · pillar %s · %s' % (DAYS[slot.get('day', 0)] if slot.get('day') is not None else '',
+                                                    slot.get('pillar_label') or 'none',
+                                                    slot.get('time') or 'no time'),
+                  'source': 'the rhythm you set, in your settings'},
+                 {'what': 'the rhythm itself',
+                  'value': 'a fixed assignment of pillar, format and time slot to the days of '
+                           'the week',
+                  'source': 'book Ch 238 §4'}]
+        if wk.get('arithmetic'):
+            parts.insert(0, {'what': 'the cadence arithmetic', 'value': wk['arithmetic'],
+                             'source': 'book Ch 238 §2: ((weekly hours × 60 ÷ (1 + buffer)) '
+                                       'minus setup) divided by minutes a piece'})
+            parts.insert(0, {'what': 'capacity hours', 'value': wk.get('capacity_hours'),
+                             'source': 'your settings (capacity_hours)'})
+            parts.insert(1, {'what': 'hours a piece', 'value': wk.get('hours_per_piece'),
+                             'source': 'your settings (hours_per_piece)'})
+            parts.insert(2, {'what': 'setup minutes', 'value': wk.get('setup_minutes') or 0,
+                             'source': 'your settings (setup_minutes)%s'
+                                       % (' · not set, counted as zero'
+                                          if 'setup' in (wk.get('zeroed') or []) else '')})
+            parts.insert(3, {'what': 'buffer', 'value': '%s%%' % (wk.get('buffer_pct') or 0),
+                             'source': 'your settings (buffer_pct)%s'
+                                       % (' · not set, counted as zero'
+                                          if 'buffer' in (wk.get('zeroed') or []) else '')})
+        base['trace']['slot'] = {'items': _basis(*parts)['items'], 'thin': False, 'warn': '',
+                                 'dropped': False}
+    else:
+        base['trace']['slot'] = {
+            'items': _basis({'what': 'the rhythm', 'value': 'none set yet',
+                             'source': 'your settings: no rhythm rows yet'})['items'],
+            'thin': False, 'warn': '', 'dropped': False}
+
+    # ---- مفيش قراية: مفيش مرحلة، ومفيش شغل النهارده غير إنه يسجّل القراية
+    if not has_reading:
+        b = _basis(
+            {'what': 'strangers who bought', 'value': 'not recorded', 'source': rec_src},
+            {'what': 'repeat buyers', 'value': 'not recorded', 'source': rec_src},
+            {'what': 'the rule', 'value': 'the stage is read from readings taken from your own '
+                                          'records, not from a feeling',
+             'source': 'book Ch 47 §2'})
+        base['stage'] = 'Not set'
+        _line(base, 'stage', 'Not set', b)
+        _line(base, 'item', 'Record two numbers: how many strangers have bought, and how many of '
+                            'them bought again.', b)
+        _line(base, 'duty', 'Every line on this card is decided from your record. With no reading '
+                            'in it there is no stage to set and no work to choose.', b)
+        _line(base, 'why', 'No reading has been entered yet, so the stage cannot be decided.', b)
+        _line(base, 'reading', 'strangers bought: not recorded · repeat buyers: not recorded · '
+                               'objections recorded: %d · pieces: %d'
+              % (st['objections'], st['published_total']),
+              _basis({'what': 'objections recorded', 'value': st['objections'],
+                      'source': 'your record: %d objection lines' % st['objections']},
+                     {'what': 'pieces', 'value': st['published_total'],
+                      'source': 'your record: %d published pieces' % st['published_total']}))
+        base.update({'shape': None, 'pillar': None, 'topic': None, 'topic_title': '',
+                     'topic_desc': '', 'is_content': False, 'hypothesis_note': ''})
+        _line(base, 'numbers_note', '%d published · reach unknown · engagement unknown'
+              % st['published_total'],
+              _basis({'what': 'published', 'value': st['published_total'],
+                      'source': 'your record: %d published pieces' % st['published_total']},
+                     {'what': 'reach and engagement', 'value': 'unknown',
+                      'source': 'nothing is connected to read them in this build'}))
+        return base
+
+    stage_rule = {'what': 'the rule that sets the stage',
+                  'value': 'people outside your circle must buy again without being chased, '
+                           'or the stage is launch',
+                  'source': 'book Ch 47 §3, the second question of the decision map'}
+    readings_basis = _basis(
+        {'what': 'strangers who bought', 'value': strangers, 'source': rec_src},
+        {'what': 'repeat buyers', 'value': repeats, 'source': rec_src},
+        stage_rule)
+
+    if hypothesis:
+        base['hypothesis_note'] = 'Under a hundred customers the stage is a hypothesis, not a fact.'
+        readings_basis = _basis(
+            {'what': 'strangers who bought', 'value': strangers, 'source': rec_src},
+            {'what': 'repeat buyers', 'value': repeats, 'source': rec_src},
+            stage_rule,
+            {'what': 'customers so far', 'value': customers,
+             'source': 'your record: strangers plus repeat buyers'},
+            {'what': 'the threshold', 'value': 'under a hundred customers',
+             'source': 'book Ch 47 §2'})
+        base['trace']['hypothesis_note'] = {'items': [], 'thin': False, 'warn': '',
+                                            'dropped': True}
+    else:
+        base['hypothesis_note'] = ''
+        base['trace']['hypothesis_note'] = {'items': [], 'thin': False, 'warn': '', 'dropped': True}
+
+    if strangers == 0:
+        base['stage'] = 'Launch'
+        _line(base, 'stage', 'Launch', readings_basis)
+        _line(base, 'item', 'One stranger, one sale, and write down the objection you heard.',
+              _basis({'what': 'strangers who bought', 'value': 0, 'source': rec_src},
+                     stage_rule))
+        _line(base, 'duty', 'Sell it yourself, in person. The objection only shows up in the room.',
+              _basis({'what': 'the work of launch',
+                      'value': 'the beachhead segment, the founding customer offer, interviews '
+                               'and the smoke test',
+                      'source': 'book Ch 47 §3, which sends launch work to chapters 41 and 42'},
+                     {'what': 'strangers who bought', 'value': 0, 'source': rec_src}))
+        _line(base, 'why', 'Nobody outside your circle has bought yet, so the business is at launch.',
+              _basis({'what': 'strangers who bought', 'value': 0, 'source': rec_src},
+                     stage_rule))
+        _line(base, 'reading', 'strangers bought: 0 · repeat buyers: %d · objections recorded: %d'
+              % (repeats, st['objections']),
+              _basis({'what': 'strangers who bought', 'value': 0, 'source': rec_src},
+                     {'what': 'repeat buyers', 'value': repeats, 'source': rec_src},
+                     {'what': 'objections recorded', 'value': st['objections'],
+                      'source': 'your record: %d objection lines' % st['objections']}))
+        base.update({'shape': None, 'pillar': None, 'topic': None, 'topic_title': '',
+                     'topic_desc': '', 'is_content': False})
+        _line(base, 'numbers_note', '%d published · reach unknown · engagement unknown'
+              % st['published_total'],
+              _basis({'what': 'published', 'value': st['published_total'],
+                      'source': 'your record: %d published pieces' % st['published_total']},
+                     {'what': 'reach and engagement', 'value': 'unknown',
+                      'source': 'nothing is connected to read them in this build'}))
+        return base
+
+    if repeats == 0:
+        base['stage'] = 'Launch'
+        _line(base, 'stage', 'Launch', readings_basis)
+        _line(base, 'item', 'Go back to the buyer and get the second sale. Write the objection '
+                            'that stopped it.',
+              _basis({'what': 'strangers who bought', 'value': strangers, 'source': rec_src},
+                     {'what': 'repeat buyers', 'value': 0, 'source': rec_src},
+                     stage_rule))
+        _line(base, 'duty', 'The offer is what is being tested now, not the reach.',
+              _basis({'what': 'repeat buyers', 'value': 0, 'source': rec_src},
+                     {'what': 'the work of launch',
+                      'value': 'the founding customer offer and the interviews',
+                      'source': 'book Ch 47 §3, which sends launch work to chapters 41 and 42'}))
+        _line(base, 'why', 'A stranger bought once and nobody has bought again, so the business '
+                           'is still at launch.',
+              _basis({'what': 'strangers who bought', 'value': strangers, 'source': rec_src},
+                     {'what': 'repeat buyers', 'value': 0, 'source': rec_src},
+                     stage_rule))
+        _line(base, 'reading', 'strangers bought: %d · repeat buyers: 0 · objections recorded: %d'
+              % (strangers, st['objections']),
+              _basis({'what': 'strangers who bought', 'value': strangers, 'source': rec_src},
+                     {'what': 'repeat buyers', 'value': 0, 'source': rec_src},
+                     {'what': 'objections recorded', 'value': st['objections'],
+                      'source': 'your record: %d objection lines' % st['objections']}))
+        base.update({'shape': None, 'pillar': None, 'topic': None, 'topic_title': '',
+                     'topic_desc': '', 'is_content': False})
+        _line(base, 'numbers_note', '%d published · reach unknown · engagement unknown'
+              % st['published_total'],
+              _basis({'what': 'published', 'value': st['published_total'],
+                      'source': 'your record: %d published pieces' % st['published_total']},
+                     {'what': 'reach and engagement', 'value': 'unknown',
+                      'source': 'nothing is connected to read them in this build'}))
+        return base
+
+    # المرحلة اتعدّت: الكونتنت بقى شغل اليوم
+    if not pillars:
+        return {'ok': False, 'why': 'No pillars file next to the app (seed/pillars.json).'}
+    pillar = sorted(ids, key=lambda i: (gaps[i], ids.index(i)))[0]
+    topics = (next((p for p in pillars if p['id'] == pillar), {}) or {}).get('topics') or []
+    if not topics:
+        return {'ok': False, 'why': 'Pillar %s has no topics in the pillars file.' % ad(pillar)}
+    counts = sorted([(st['per_topic'].get('%s/%s' % (pillar, t['id']), 0), n, t)
+                     for n, t in enumerate(topics)], key=lambda x: (x[0], x[1]))
+    used, _, topic = counts[0]
+    mix_txt = ' · '.join('%s %g%%' % (pillar_label(i), mix.get(i, 0.0)) for i in ids)
+    gap_txt = ' · '.join('%s %+.1f' % (pillar_label(i), gaps[i]) for i in ids)
+    pillar_rule = {'what': 'the rule that picks the pillar',
+                   'value': 'the mix gap: the actual share of posts in a pillar minus its planned '
+                            'share. The pillar furthest below its share comes first',
+                   'source': 'book Ch 238 §3'}
+    mix_item = {'role': ROLE_TOOL if mix_is_default else ROLE_RECORD,
+                'what': 'the planned mix', 'value': mix_txt,
+                'source': ('an equal split across the pillars, a starting point set by this tool, '
+                           'not the book, and changeable in Settings' if mix_is_default
+                           else 'your settings (planned_mix)')}
+    gap_item = {'what': 'the mix gap now', 'value': gap_txt,
+                'source': 'your record: %d published pieces, against the planned mix above'
+                          % total_pub}
+    topic_rule = {'what': 'the rule that picks the topic inside the pillar',
+                  'value': 'the topic used least',
+                  'source': 'a rule of this tool, not the book'}
+    per_pillar_txt = ' · '.join('%s %d' % (ad(p['id']), st['per_pillar'].get(p['id'], 0))
+                                for p in pillars)
+    pillar_basis = _basis(mix_item, gap_item, pillar_rule)
+    base.update({
+        'stage': 'Growth',
+        'is_content': True,
+        'pillar': pillar, 'pillar_title': names.get(pillar, ''),
+        'topic': topic['id'], 'topic_title': topic.get('title', ''),
+        'topic_desc': topic.get('desc', ''),
+        'shape': 'post',
+    })
+    _line(base, 'stage', 'Growth', readings_basis)
+    _line(base, 'item', 'Make one piece from pillar %s.' % pillar_label(pillar), pillar_basis)
+    _line(base, 'duty', 'Show the step working, and the outcome it writes down.',
+          _basis({'what': 'the pillar', 'value': names.get(pillar, '') + ' · ' + pillar_label(pillar),
+                  'source': 'the pillars file, seed/pillars.json, imported from the book'},
+                 {'what': "content is the day's work because",
+                  'value': 'a stranger bought again, so the stage moved',
+                  'source': 'book Ch 47 §3'}))
+    _line(base, 'why', 'A stranger has bought again, so the stage moved and content is the day\'s '
+                       'work. Pillar %s is furthest below its planned share: %+.1f points.'
+          % (pillar_label(pillar), gaps[pillar]), pillar_basis)
+    per_topic_txt = ' · '.join('«%s» %d' % (t.get('title') or t['id'],
+                                            st['per_topic'].get('%s/%s' % (pillar, t['id']), 0))
+                               for _n, _i, t in counts)
+    _line(base, 'topic_why', 'Inside pillar %s, this topic has %d published pieces, the fewest.'
+          % (pillar_label(pillar), used),
+          _basis({'what': 'pieces per topic inside %s' % pillar_label(pillar),
+                  'value': per_topic_txt,
+                  'source': 'your record: %d published pieces' % st['published_total']},
+                 {'what': 'the topic list', 'value': 'the topics of this pillar',
+                  'source': 'the pillars file, seed/pillars.json, imported from the book'},
+                 topic_rule))
+    _line(base, 'reading', 'strangers bought: %d · repeat buyers: %d · objections recorded: %d '
+                           '· pieces: %d' % (strangers, repeats, st['objections'],
+                                             st['published_total']),
+          _basis({'what': 'strangers who bought', 'value': strangers, 'source': rec_src},
+                 {'what': 'repeat buyers', 'value': repeats, 'source': rec_src},
+                 {'what': 'objections recorded', 'value': st['objections'],
+                  'source': 'your record: %d objection lines' % st['objections']},
+                 {'what': 'pieces', 'value': st['published_total'],
+                  'source': 'your record: %d published pieces' % st['published_total']}))
+    _line(base, 'numbers_note', '%d published · %d in this pillar · reach unknown · engagement unknown'
+          % (st['published_total'], st['per_pillar'].get(pillar, 0)),
+          _basis({'what': 'published', 'value': st['published_total'],
+                  'source': 'your record: %d published pieces' % st['published_total']},
+                 {'what': 'in this pillar', 'value': st['per_pillar'].get(pillar, 0),
+                  'source': 'your record, counted by pillar'},
+                 {'what': 'reach and engagement', 'value': 'unknown',
+                  'source': 'nothing is connected to read them in this build'}))
+    return base
+
+
+# ------------------------------------------------------------------ البراند
+# القواعد مستوردة من brand.json ودليل الحكم بـ tools/seed_brand.py.
+# مفيش قاعدة مكتوبة هنا بإيد، والفحص بسمّي، مش بيمنع.
+_AR_MARKS = re.compile(r'[\u0610-\u061a\u064b-\u0652\u0670\u0640\u200c]')
+_NUM = re.compile(r'[\u0660-\u06690-9]')
+LINK_RE = re.compile(r'(https?://\S+|www\.\S+|[A-Za-z0-9][A-Za-z0-9-]*\.'
+                     r'(?:com|net|org|eg|io|co|me|shop|store)\b|t\.me/\S+'
+                     r'|@[A-Za-z0-9_]{3,})', re.I)
+CUST_RE = re.compile(r'(عميل|عملاء|نتايج|نتيجة|نتائج)')
+
+
+def nrm(s):
+    """تطبيع عربي للمقارنة: من غير تشكيل ولا علامات، وة=ه وى=ي."""
+    s = _AR_MARKS.sub('', str(s or ''))
+    for a, b in (('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'), ('ى', 'ي'), ('ة', 'ه'),
+                 ('ؤ', 'و'), ('ئ', 'ي')):
+        s = s.replace(a, b)
+    s = re.sub(r'[^\u0600-\u06ff0-9A-Za-z%]+', ' ', s)
+    return re.sub(r'\s+', ' ', s).strip()
+
+
+def overlap(needle, hay):
+    nt = nrm(needle).split()
+    if not nt:
+        return 0.0
+    ht = set(nrm(hay).split())
+    return sum(1 for t in nt if t in ht) / float(len(nt))
+
+
+BRAND_LOOK = ('brand-src/brand.json', 'rakza-brand/brand.json', 'brand.json')
+
+
+def brand_sources():
+    """الأماكن اللي ممكن يكون فيها brand.json أحدث جنب التطبيق."""
+    out = []
+    for rel in BRAND_LOOK:
+        p = os.path.join(APP_DIR, rel)
+        if os.path.isfile(p):
+            d = read_json(p, {}) or {}
+            if d.get('version'):
+                out.append({'where': rel, 'version': str(d['version'])})
+    return out
+
+
+def brand():
+    b = read_json(BRAND_PATH, {}) or {}
+    if not b.get('locked'):
+        return {'ok': False, 'why': 'seed/brand.json is missing or empty. Run tools/seed_brand.py.'}
+    src = read_json(BRAND_SRC_JSON, {}) or {}
+    carried = str((b.get('source') or {}).get('version') or '')
+    moved = str(src.get('version') or '')
+    if moved and carried and moved != carried:
+        b['drift'] = {'carried': carried, 'source': moved}
+    b['ok'] = True
+    return b
+
+
+def off_topic_hits(words):
+    """المواضيع اللي برّه. العلامة بتتاخد من نص البند نفسه، مش من قايمة مخترعة."""
+    w = str(words or '')
+    nw = nrm(w)
+    out = []
+    for o in pillars_data().get('off_topics') or []:
+        what = o.get('what') or ''
+        hit = ''
+        if ('بلاغي' in what or 'أسئلة' in what) and ('؟' in w or '?' in w):
+            hit = 'a question mark'
+        elif 'الإنجليزي' in what and re.search(r'[A-Za-z]{3,}', w):
+            hit = 'Latin letters in the copy'
+        elif 'أسعار' in what and re.search(r'(جنيه|ريال|دولار|درهم|\$)', w):
+            hit = 'a price'
+        elif 'وعود بمدة' in what and re.search(
+                r'[\u0660-\u06690-9]\s*(يوم|أيام|ايام|أسبوع|اسبوع|شهر|سنة|سنه)', w):
+            hit = 'a promise with a duration'
+        elif ('لينك' in what or 'دومين' in what) and LINK_RE.search(w):
+            hit = 'a link or a domain'
+        if not hit:
+            for q in re.findall(r'«([^»]+)»', what):
+                if nrm(q) and nrm(q) in nw:
+                    hit = '«%s»' % q
+                    break
+        if hit:
+            out.append({'what': what, 'why': o.get('why') or '', 'marker': hit})
+    return out
+
+
+def brand_check(words, colors, shape, report):
+    """بيفحص القطعة على القواعد المقفولة. بيرجّع اللي كسره واللي مش قادر يشوفه."""
+    b = brand()
+    if not b.get('ok'):
+        return {'ok': False, 'why': b.get('why'), 'breaks': [], 'unchecked': []}
+    w = str(words or '')
+    nw = nrm(w)
+    breaks, unchecked = [], []
+
+    def brk(rule, line, kind='locked', short=None, rtl=None):
+        row = {'rule': rule, 'line': line, 'kind': kind, 'short': short or line}
+        if rtl:
+            row['rtl'] = rtl
+        breaks.append(row)
+
+    # L1 — الاسم كلمة واحدة
+    if re.search(r'ر[\s\u0640\u200c\-]+ا[\s\u0640\u200c\-]+ك[\s\u0640\u200c\-]+ز[\s\u0640\u200c\-]+ا', w):
+        brk('L1', 'the name is written broken apart')
+
+    # L2 — هندسة المارك: محتاجة الملف أو السطح
+    unchecked.append({'rule': 'L2', 'needs': 'the mark file, or the surface itself'})
+
+    # L3 — الألوان
+    pal = b.get('palette') or []
+    by_id = {c['id']: c['hex'].upper() for c in pal}
+    hexes = set(by_id.values())
+    chosen = [str(c).strip() for c in (colors or []) if str(c or '').strip()]
+    outside = [c for c in chosen if c not in by_id and c.upper() not in hexes]
+    if outside:
+        brk('L3', 'a colour outside the palette: ' + ', '.join(outside[:3]))
+    elif not chosen:
+        unchecked.append({'rule': 'L3', 'needs': 'the colours you used'})
+
+    # L4 — التاجلاين
+    tag = (b.get('tagline') or {}).get('text') or ''
+    ntag = nrm(tag)
+    if ntag:
+        n = nw.count(ntag)
+        if n > 1:
+            brk('L4', 'the tagline is on it %d times' % n)
+        elif n == 0 and overlap(tag, w) >= 0.6:
+            brk('L4', 'the tagline is on it, but not word for word')
+
+    # L5 — الوعد بشرطه
+    conds = ['لو نفذت', 'انك تنفذ', 'لو التزمت', 'بشرط']
+    has_cond = any(nrm(c) in nw for c in conds)
+    if not has_cond:
+        if nrm('مضمون') in nw:
+            brk('L5', '«مضمون» is on it with no condition next to it')
+        else:
+            stmt = ((b.get('promise') or {}).get('statement') or '').split('.')[0]
+            if stmt and overlap(stmt, w) >= 0.6:
+                brk('L5', 'the promise is on it without its condition')
+
+    # الأرقام في الكوبي عربية هندية
+    m = re.search(r'[0-9]+', w)
+    if m:
+        brk('digits', 'Latin digits in the copy: %s' % m.group(0), 'banned')
+
+    # L6 — رقم عميل
+    for m in CUST_RE.finditer(w):
+        seg = w[max(0, m.start() - 30):m.end() + 30].strip()
+        if _NUM.search(seg) or '%' in seg:
+            brk('L6', 'a number sits next to a customer word: «%s»' % seg)
+            break
+
+    # L7 — لينك أو دومين أو هاندل
+    m = LINK_RE.search(w)
+    if m:
+        brk('L7', 'a link, domain or handle is on it: %s' % m.group(0))
+
+    # L8 — الجمهور من المهنة
+    for term in (b.get('audience') or {}).get('excluded_terms') or []:
+        if nrm(term) and nrm(term) in nw:
+            brk('L8', 'the audience is named by the trade: «%s»' % term)
+            break
+
+    # L9 — حقول التقرير
+    if shape == 'report':
+        rep = report or {}
+        missing = [k for k in ('client', 'goal', 'scores', 'report_no', 'date')
+                   if not str(rep.get(k) or '').strip()]
+        if missing:
+            brk('L9', 'the report page is missing: ' + ', '.join(missing))
+    else:
+        unchecked.append({'rule': 'L9', 'needs': 'a report page'})
+
+    # L10 — الهدوم والصورة
+    unchecked.append({'rule': 'L10', 'needs': 'the photo'})
+
+    # الممنوع من brand.json
+    banned = [x for x in (b.get('banned') or {}).get('words') or []
+              if nrm(x) and nrm(x) in nw]
+    banned = [x for x in banned
+              if not any(x != y and nrm(x) in nrm(y) for y in banned)]
+    if banned:
+        brk('banned', 'a banned word: ' + ', '.join('«%s»' % x for x in banned[:3]), 'banned')
+
+    # هاشتاج: مفيش هاشتاجات في البراند
+    m = re.search(r'#[\w\u0600-\u06ff]{1,}', w)
+    if m:
+        brk('hashtags', 'a hashtag is on it: %s' % m.group(0), 'banned')
+
+    # اللي برّه
+    for o in off_topic_hits(w):
+        brk('out', 'on the topics-out list: %s' % o['marker'], 'out',
+            short='on the topics-out list: %s' % o['marker'], rtl=o['what'])
+
+    # الموجّهة، اللي بتتحسب من الأرقام
+    sent_max = int(((b.get('voice') or {}).get('sentence') or {}).get('max_words') or 0)
+    if sent_max and w.strip():
+        for s in re.split(r'[.!؟?\n]+', w):
+            n = len(nrm(s).split())
+            if n > sent_max:
+                brk('G6', 'a sentence runs to %d words; brand.json caps it at %d (the book '
+                          'flags at 30)' % (n, sent_max), 'guided')
+                break
+    cmax = int(((b.get('color_rules') or {}).get('max_colors') or 0) or 0)
+    if cmax and len(chosen) > cmax:
+        brk('G2', '%d colours on one surface; the range is up to %d' % (len(chosen), cmax),
+            'guided')
+
+    order = {'locked': 0, 'banned': 1, 'out': 2, 'guided': 3}
+    breaks.sort(key=lambda x: order.get(x.get('kind'), 9))
+    return {'ok': True, 'breaks': breaks, 'unchecked': unchecked,
+            'brand_version': (b.get('source') or {}).get('version')}
+
+
+def brand_state():
+    b = brand()
+    if not b.get('ok'):
+        return b
+    carried = str((b.get('source') or {}).get('version') or '')
+    newer = None
+    for src in brand_sources():
+        if parse_version(src['version']) > parse_version(carried):
+            if not newer or parse_version(src['version']) > parse_version(newer['version']):
+                newer = src
+    return {'ok': True,
+            'version': carried,
+            'imported_at': (b.get('source') or {}).get('seeded_at') or '',
+            'source_sha': (b.get('source') or {}).get('sha_brand') or '',
+            'newer': newer,
+            'looked_in': [x['where'] for x in brand_sources()],
+            'updated': (b.get('source') or {}).get('updated') or '',
+            'counts': b.get('counts') or {},
+            'tagline': (b.get('tagline') or {}).get('text') or '',
+            'palette': [{'id': c['id'], 'hex': c['hex'], 'role': c.get('role', '')}
+                        for c in b.get('palette') or []],
+            'locked': [{'id': r['id'], 'text': r['text']} for r in b.get('locked') or []],
+            'contact': (b.get('copy_assets') or {}).get('contact'),
+            'off_topics': len(pillars_data().get('off_topics') or []),
+            'drift': b.get('drift')}
+
+
+# ------------------------------------------------------------------ البرومبت
+# البرومبت بالإنجليزي، والكوبي عربي. كل سطر متغيّر بيتقرا من البيانات،
+# والإنجليزي في السطور العربية مكتوب إنه ترجمة، والنص العربي هو الأصل.
+RENDERINGS_PATH = os.path.join(APP_DIR, 'seed', 'renderings.json')
+PLATFORM_DIR = os.path.join(APP_DIR, 'platforms')
+PLATFORM_SAVE = os.path.join(DATA_DIR, 'platforms.json')
+BRIEF_RULES = (
+    ('L1', 'The name «%s» is one connected word.'),
+    ('L4', 'The tagline «%s» word for word, once per surface, never as a title.'),
+    ('L7', 'No link, domain or handle anywhere on the surface.'),
+    ('L5', 'Never «مضمون» on its own: the promise always carries its condition.'),
+    ('digits', 'Numbers in the copy are Arabic-Indic: ٠١٢٣٤٥٦٧٨٩.'),
+    ('out', 'No foreign terms in the copy.'),
+)
+
+
+def ard(x):
+    return str(x).translate(_AR_D)
+
+
+def _tpl(b, tid):
+    for t in b.get('templates') or []:
+        if t.get('id') == tid:
+            return t
+    return {}
+
+
+def _wrap(items, width=84):
+    out, line = [], ''
+    for x in items:
+        piece = (x if not line else ' · ' + x)
+        if len(line) + len(piece) > width and line:
+            out.append(line)
+            line = x
+        else:
+            line += piece
+    if line:
+        out.append(line)
+    return out
+
+
+# الحقول اللي بتتغير من صفحة المنصة، لكل نوع بوست لوحده.
+TYPE_FIELDS = (
+    ('ratio', 'Ratio'),
+    ('duration', 'Longest run time'),
+    ('items', 'Most items in one post'),
+    ('link', 'A link in the copy'),
+    ('sticker', 'Stickers or captions'),
+)
+
+
+def _blank_fields(pairs):
+    return {k: {'label': lab, 'value': None, 'source': '', 'checked': None} for k, lab in pairs}
+
+
+def platform_specs():
+    """كل منصة في ملف لوحدها، وتاريخ آخر قراية بيظهر على الشاشة."""
+    saved = read_json(PLATFORM_SAVE, {}) or {}
+    out = []
+    try:
+        names = sorted(os.listdir(PLATFORM_DIR))   # 01-facebook.json … keep the book's order
+    except Exception:  # noqa: BLE001
+        names = []
+    for n in names:
+        if not n.endswith('.json'):
+            continue
+        s = read_json(os.path.join(PLATFORM_DIR, n), None)
+        if not s or not s.get('id'):
+            continue
+        s['file'] = n
+        ov = saved.get(s['id']) or {}
+        if ov.get('checked'):
+            s['checked'] = ov['checked']
+        if ov.get('platform_page'):
+            s['platform_page'] = ov['platform_page']
+        for k, v in (ov.get('fields') or {}).items():
+            if k in (s.get('fields') or {}):
+                s['fields'][k].update({kk: vv for kk, vv in v.items() if vv})
+        if (s.get('types') or []) and not (s.get('formats') or []):
+            core = s.get('fields') or {}
+            def from_core(key, label, *names):
+                for n in names:
+                    f = core.get(n) or {}
+                    if f.get('value') not in (None, ''):
+                        return {'label': label, 'value': f.get('value'), 'source': f.get('source') or '',
+                                'checked': f.get('checked'), 'note': f.get('note') or '',
+                                'flags': f.get('flags') or []}
+                for n in names:
+                    f = core.get(n) or {}
+                    if f.get('note'):
+                        return {'label': label, 'value': None, 'source': f.get('source') or '',
+                                'checked': f.get('checked'), 'note': f.get('note') or '',
+                                'flags': f.get('flags') or []}
+                return {'label': label, 'value': None, 'source': '', 'checked': None,
+                        'note': '', 'flags': []}
+            made = []
+            for t in s['types']:
+                vid = t.get('gate_shape') == 'reel'
+                made.append({
+                    'id': t['id'], 'name': t['name'], 'note': t.get('specs') or '',
+                    'gate_shape': t.get('gate_shape') or 'post',
+                    'book_strongest': bool(t.get('book_strongest')),
+                    'book_rank': t.get('book_rank'), 'book_name': t.get('book_name') or t['name'],
+                    'ratio': None, 'book_lengths': [], 'mistakes': [],
+                    'spec_source': t.get('source') or '', 'spec_checked': t.get('checked'),
+                    'fields': {},
+                })
+                nm = t['name'].lower()
+                moving = t.get('gate_shape') == 'reel' or 'video' in nm or 'reel' in nm
+                order = (('video_aspect_ratio', 'image_aspect_ratio') if moving
+                         else ('image_aspect_ratio', 'video_aspect_ratio'))
+                made[-1]['fields'] = {
+                    'ratio': from_core('ratio', 'Ratio', *order),
+                    'duration': from_core('duration', 'Longest run time', 'video_max_duration',
+                                          'story_max_duration_per_frame'),
+                    'items': from_core('items', 'Most items in one post', 'carousel_max_items'),
+                    'link': from_core('link', 'A link or sticker', 'story_link_sticker'),
+                    'sticker': from_core('sticker', 'Story frame count',
+                                         'story_frame_count_guidance'),
+                }
+            s['formats'] = made
+        types_saved = ov.get('types') or {}
+        for fm in (s.get('formats') or []):
+            flds = fm.get('fields')
+            if not isinstance(flds, dict) or not flds:
+                flds = _blank_fields(TYPE_FIELDS)
+            else:
+                for k, lab in TYPE_FIELDS:
+                    flds.setdefault(k, {'label': lab, 'value': None, 'source': '', 'checked': None})
+            bk = fm.get('ratio') or {}
+            if bk.get('value') and not (flds.get('ratio') or {}).get('value'):
+                flds['ratio'] = {'label': (flds.get('ratio') or {}).get('label') or 'Ratio',
+                                 'value': bk['value'], 'source': bk.get('source') or '',
+                                 'checked': None}
+            for k, v in ((types_saved.get(fm.get('id')) or {}).get('fields') or {}).items():
+                if k in flds:
+                    flds[k].update({kk: vv for kk, vv in v.items() if vv})
+            fm['fields'] = flds
+            fm['ratio_target'] = (flds.get('ratio') or {}).get('value')
+            fm['verified'] = [dict(k=k, **v) for k, v in flds.items() if v.get('value')]
+            fm['unknown'] = [v.get('label') for k, v in flds.items() if not v.get('value')]
+            fm.setdefault('book_strongest', False)
+        s['formats'] = sorted((s.get('formats') or []),
+                              key=lambda f: (0 if f.get('book_strongest') else 1,
+                                             f.get('book_rank') or 99,
+                                             str(f.get('name') or '')))
+        s['types_count'] = len(s['formats'])
+        s['types_checked'] = ov.get('types_checked') or s.get('types_checked') or ''
+        s['types_source'] = ov.get('types_source') or s.get('types_source') or ''
+        s['verified'] = [dict(k=k, **v) for k, v in (s.get('fields') or {}).items() if v.get('value')]
+        days = [str(v.get('checked')) for v in (s.get('fields') or {}).values()
+                if v.get('value') and v.get('checked')]
+        if s.get('checked'):
+            days.append(str(s['checked']))
+        s['last_read'] = max(days) if days else None
+        s['age_days'] = None
+        if s.get('last_read'):
+            try:
+                t = time.mktime(time.strptime(str(s['last_read']), '%Y-%m-%d'))
+                s['age_days'] = int((time.time() - t) / 86400)
+            except Exception:  # noqa: BLE001
+                pass
+        out.append(s)
+    return out
+
+
+def save_platform_spec(pid, checked=None, platform_page=None, fields=None):
+    saved = read_json(PLATFORM_SAVE, {}) or {}
+    cur = saved.get(pid) or {}
+    if checked:
+        cur['checked'] = str(checked)
+    if platform_page is not None:
+        cur['platform_page'] = str(platform_page).strip()
+    if fields:
+        have = cur.get('fields') or {}
+        for k, v in fields.items():
+            if v and (v.get('value') or v.get('source') or v.get('checked')):
+                have[k] = v
+        cur['fields'] = have
+    saved[pid] = cur
+    write_json(PLATFORM_SAVE, saved)
+    log_event(kind='platform_spec', platform=pid, checked=cur.get('checked') or '')
+    return platform_specs()
+
+
+SPEC_CHECKS = os.path.join(DATA_DIR, 'spec-checks.json')
+
+
+def _fetch(url, timeout=20):
+    """بنسحب صفحة المنصة نفسها وبس. مفيش أي حاجة تانية بتتقري من النت."""
+    req = urllib.request.Request(url, headers={'User-Agent': 'Rook/1.6 (+local)'})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read(2 * 1024 * 1024)
+            status = getattr(r, 'status', 200)
+            ctype = r.headers.get('content-type') or ''
+    except Exception as e:  # noqa: BLE001
+        return {'ok': False, 'why': '%s' % type(e).__name__, 'status': None}
+    try:
+        text = raw.decode('utf-8', 'replace')
+    except Exception:  # noqa: BLE001
+        text = ''
+    text = re.sub(r'<script[\s\S]*?</script>|<style[\s\S]*?</style>', ' ', text)
+    text = re.sub(r'<[^>]+>', ' ', text)
+    text = re.sub(r'\s+', ' ', text).strip()
+    return {'ok': True, 'status': status, 'ctype': ctype, 'bytes': len(raw),
+            'sha': hashlib.sha256(text.encode('utf-8')).hexdigest()[:16], 'text': text}
+
+
+def _numbers_in(value):
+    v = str(value or '')
+    out = [n.strip('.,') for n in re.findall(r'\d[\d,\.]*', v)]
+    out += [m for m in re.findall(r'\d{1,2}\s*:\s*\d{1,2}', v)]
+    seen, keep = set(), []
+    for n in out:
+        if n and n not in seen:
+            seen.add(n)
+            keep.append(n)
+    return keep
+
+
+def check_spec(pid):
+    """بيقرا صفحات المنصة ويقارن. مش بيكتب أي رقم، ومبيكتبش حاجة لو الصفحة مقروتش."""
+    specs = platform_specs()
+    spec = next((s for s in specs if s['id'] == pid), None)
+    if not spec:
+        return {'ok': False, 'why': 'Unknown platform.'}
+    have = read_json(SPEC_CHECKS, {}) or {}
+    prev = have.get(pid) or {}
+    urls = []
+    for f in (spec.get('fields') or {}).values():
+        for src in ([f.get('source')] if f.get('source') else []):
+            if src not in urls:
+                urls.append(src)
+    if not urls:
+        return {'ok': False, 'why': 'This platform has no page recorded yet, so there is nothing to '
+                                    'check. Fill in a value with its page first.'}
+    out = {'ok': True, 'platform': spec['name'], 'at': time.strftime('%Y-%m-%d %H:%M'),
+           'pages': [], 'fields': [], 'changed': 0, 'unread': 0}
+    texts = {}
+    for u in urls:
+        got = _fetch(u)
+        if not got.get('ok'):
+            out['unread'] += 1
+            out['pages'].append({'url': u, 'ok': False, 'why': got.get('why')})
+            continue
+        texts[u] = got['text']
+        before = (prev.get('pages') or {}).get(u) or {}
+        moved = bool(before.get('sha')) and before.get('sha') != got['sha']
+        out['pages'].append({'url': u, 'ok': True, 'status': got['status'], 'bytes': got['bytes'],
+                             'sha': got['sha'], 'changed': moved,
+                             'first_seen': before.get('first_seen') or out['at']})
+        if moved:
+            out['changed'] += 1
+    for key, f in (spec.get('fields') or {}).items():
+        if f.get('value') in (None, '') or not f.get('source'):
+            continue
+        text = texts.get(f['source'])
+        nums = _numbers_in(f['value'])
+        if text is None:
+            verdict = 'could not read the page'
+        elif not nums:
+            verdict = 'no number in the stored value to look for'
+        elif all(len(n.replace(' ', '')) <= 1 for n in nums):
+            verdict = ('the stored value is a single digit, too short to search a page for. '
+                       'Check it yourself.')
+        else:
+            flat = text.replace(',', '')
+            found = [n for n in nums if n.replace(',', '').replace(' ', '') in flat
+                     or re.sub(r'\s+', '', n) in flat]
+            verdict = ('the page still carries ' + ', '.join(found)) if found else \
+                      ('the page no longer carries ' + ', '.join(nums) +
+                       '. The value is unchanged until you confirm it.')
+        out['fields'].append({'key': key, 'label': f.get('label'), 'value': f.get('value'),
+                              'source': f.get('source'), 'verdict': verdict})
+    have[pid] = {'at': out['at'],
+                 'pages': {p['url']: {'sha': p.get('sha'), 'first_seen': p.get('first_seen')}
+                           for p in out['pages'] if p.get('ok')}}
+    write_json(SPEC_CHECKS, have)
+    log_event(kind='spec_check', platform=pid, pages=len(urls), changed=out['changed'],
+              unread=out['unread'])
+    out['last_at'] = out['at']
+    return out
+
+
+def spec_check_state(pid):
+    have = (read_json(SPEC_CHECKS, {}) or {}).get(pid) or {}
+    if not have.get('at'):
+        return {'checked': None, 'days': None, 'due': True}
+    try:
+        t = time.mktime(time.strptime(str(have['at']), '%Y-%m-%d %H:%M'))
+        days = int((time.time() - t) / 86400)
+    except Exception:  # noqa: BLE001
+        days = None
+    return {'checked': have.get('at'), 'days': days, 'due': (days is None or days >= 30)}
+
+
+def save_type_spec(pid, tid, fields=None, types_checked=None, types_source=None):
+    saved = read_json(PLATFORM_SAVE, {}) or {}
+    cur = saved.get(pid) or {}
+    types = cur.get('types') or {}
+    if tid:
+        one = types.get(tid) or {}
+        have = one.get('fields') or {}
+        for k, v in (fields or {}).items():
+            if v and (v.get('value') or v.get('source') or v.get('checked')):
+                have[k] = v
+        one['fields'] = have
+        types[tid] = one
+        cur['types'] = types
+    if types_checked:
+        cur['types_checked'] = str(types_checked)
+    if types_source is not None:
+        cur['types_source'] = str(types_source).strip()
+    saved[pid] = cur
+    write_json(PLATFORM_SAVE, saved)
+    log_event(kind='type_spec', platform=pid, type=tid or '', checked=cur.get('types_checked') or '')
+    return platform_specs()
+
+
+def piece_brief(pillar=None, topic_id=None, platform=None, format_id=None):
+    """البريَيف اللي بياخده معاه. إنجليزي، والكوبي عربي، وكل رقم متشيك أو غايب."""
+    b = brand()
+    if not b.get('ok'):
+        return {'ok': False, 'why': b.get('why') or 'No brand file next to the app.'}
+    pillars = pillars_data().get('pillars') or []
+    if not pillars:
+        return {'ok': False, 'why': 'No pillars file next to the app (seed/pillars.json).'}
+    r = read_json(RENDERINGS_PATH, {}) or {}
+    specs = platform_specs()
+    if not specs:
+        return {'ok': False, 'why': 'No platform file next to the app (platforms/).'}
+    spec = next((s for s in specs if s['id'] == platform), None) or specs[0]
+    fm = next((f for f in spec.get('formats') or [] if f['id'] == format_id), None)
+    if not fm and spec.get('formats'):
+        fm = spec['formats'][0]
+    if not fm:
+        return {'ok': False, 'why': 'Platform %s has no formats.' % spec.get('id')}
+    shape = fm.get('gate_shape') or 'post'
+    p = next((x for x in pillars if x['id'] == pillar), None) or pillars[0]
+    topics = p.get('topics') or []
+    if not topics:
+        return {'ok': False, 'why': 'Pillar %s has no topics in the pillars file.' % ad(p['id'])}
+    t = next((x for x in topics if x['id'] == topic_id), None) or topics[0]
+
+    name_ar = (b.get('identity') or {}).get('name_ar') or 'راكزا'
+    name_en = ((b.get('identity') or {}).get('name_latin') or 'rakza').title()
+    aud_en = r.get('audience_definition') or ''
+    tag = (b.get('tagline') or {}).get('text') or ''
+    p_en = (r.get('pillars') or {}).get(p['id']) or ''
+    tt = (r.get('topics') or {}).get(t['id']) or {}
+    t_en, d_en = tt.get('title') or '', tt.get('desc') or ''
+    terms = (b.get('audience') or {}).get('excluded_terms') or []
+    pal = b.get('palette') or []
+    words = (b.get('banned') or {}).get('words') or []
+    outs = [o.get('what') or '' for o in pillars_data().get('off_topics') or []]
+
+    L = ['ROOK - BRIEF FOR ONE PIECE', '']
+    L.append('Brand: %s. Platform: %s. Format: %s.' % (name_en, spec.get('name'), fm.get('name')))
+    L.append('Pillar: %s%s' % (p_en, ('  (Arabic: «%s»)' % p['title']) if p_en else ''))
+    L.append('Topic: %s%s' % (t_en, ('  (Arabic: «%s»)' % t['title']) if t_en else ''))
+    L.append('')
+    L.append('Lines in English are renderings of the Arabic originals. The Arabic is the original.')
+    L.append('')
+    L.append('AUDIENCE')
+    if aud_en:
+        L.append(aud_en)
+    if terms:
+        L.append('Never by trade: %s.' % ' · '.join('«%s»' % x for x in terms[:3]))
+    L.append('')
+    L.append('WHAT THE PIECE HAS TO SAY')
+    if d_en:
+        L.append(d_en)
+    L.append('Arabic original, from the pillars file: «%s»' % (t.get('desc') or t.get('title') or ''))
+    L.append('')
+    L.append('SHAPE AND LENGTH')
+    ratio = (fm.get('ratio') or {}).get('value')
+    bits = []
+    if ratio:
+        bits.append('Ratio %s (book default, Ch 171 section 2).' % ratio)
+    for bl in fm.get('book_lengths') or []:
+        bits.append('The book plans a %s (Ch 171 section 3).' % bl)
+    if fm.get('note'):
+        bits.append(fm['note'])
+    if bits:
+        L.append(' '.join(bits))
+    organic = [v for v in (spec.get('verified') or []) if 'ads only' not in (v.get('flags') or [])
+               and 'api only' not in (v.get('flags') or [])]
+    ads_only = [v for v in (spec.get('verified') or []) if 'ads only' in (v.get('flags') or [])]
+    api_only = [v for v in (spec.get('verified') or []) if 'api only' in (v.get('flags') or [])]
+    flds = fm.get('fields') or {}
+    tver_all = [dict(k=k, **v) for k, v in flds.items() if v.get('value') and v.get('checked')]
+    tver = [v for v in tver_all if 'ads only' not in (v.get('flags') or [])
+            and 'api only' not in (v.get('flags') or [])]
+    def _dedupe(rows):
+        seen, out = set(), []
+        for r in rows:
+            key = (r.get('label'), str(r.get('value')))
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(r)
+        return out
+    ads_only = _dedupe(ads_only + [v for v in tver_all if 'ads only' in (v.get('flags') or [])])
+    api_only = _dedupe(api_only + [v for v in tver_all if 'api only' in (v.get('flags') or [])])
+    if tver:
+        L.append('From %s\'s own page for %s: %s.'
+                 % (spec.get('name'), fm.get('name'),
+                    '; '.join('%s %s (read %s, %s)'
+                              % (v.get('label'), v.get('value'), v.get('checked') or 'no date',
+                                 v.get('source') or 'no source') for v in tver)))
+    for label, group in (('Published for ads only, not for organic posts', ads_only),
+                         ('Published in the platform\'s developer API, not in its consumer help',
+                          api_only)):
+        if group:
+            L.append('%s: %s.' % (label, '; '.join(
+                '%s %s (read %s, %s)' % (v.get('label'), v.get('value'),
+                                         v.get('checked') or 'no date',
+                                         v.get('source') or 'no source') for v in group)))
+    tunk = [v.get('label') for k, v in flds.items()
+            if not v.get('value') and not (k == 'ratio' and ratio)]
+    if tunk:
+        L.append('Not verified for this piece yet: %s. Rook does not guess these.'
+                 % ', '.join(tunk))
+    ver = organic
+    if ver:
+        L.append('From %s\'s own page: %s.'
+                 % (spec.get('name'),
+                    '; '.join('%s %s (read %s, %s)'
+                              % (v.get('label'), v.get('value'), v.get('checked') or 'no date',
+                                 v.get('source') or 'no source') for v in ver)))
+    unknown = [v.get('label') for v in (spec.get('fields') or {}).values() if not v.get('value')]
+    if unknown:
+        L.append('Not verified yet: %s. Rook does not guess these.'
+                 % ', '.join(unknown))
+    L.append('')
+    L.append('LANGUAGE')
+    L.append('The copy is Arabic, written in Egyptian Arabic, for an Arabic audience. '
+             'No Latin words inside the copy.')
+    L.append('')
+    L.append('HASHTAGS')
+    L.append('None. The copy carries no hashtags at all.')
+    L.append('')
+    L.append('RULES IT MUST MEET')
+    for rid, text in BRIEF_RULES:
+        if '%s' in text:
+            text = text % (tag if rid == 'L4' else name_ar)
+        L.append('- ' + text)
+    L.append('')
+    L.append('COLOURS, BY NAME ONLY')
+    L.append(' · '.join('%s %s' % (c['id'], c['hex']) for c in pal
+                        if c['id'] not in ('app_bg', 'app_panel', 'teal_deep')))
+    L.append('One dominant ground, at most three colours, orange is one element, no gradients.')
+    L.append('')
+    L.append('NEVER')
+    L.append('- No customer number and no result that is not real.')
+    if words:
+        wl = _wrap(words)
+        L.append('- None of these Arabic words: ' + wl[0])
+        for extra in wl[1:]:
+            L.append('  ' + extra)
+    if outs:
+        L.append('- None of these subjects (Arabic, the topics-out list):')
+        for x in outs:
+            L.append('  - ' + x)
+    L += ['', 'One idea only.']
+    text = '\n'.join(L)
+    bsrc = b.get('source') or {}
+    files = [
+        {'role': ROLE_BRAND, 'what': 'the fence', 'value': 'brand.json %s' % (bsrc.get('version') or 'no version'),
+         'source': 'brand-src/brand.json, imported into seed/brand.json by tools/seed_brand.py%s'
+                   % ((' · sha %s' % bsrc['sha_brand']) if bsrc.get('sha_brand') else '')},
+        {'role': ROLE_BOOK, 'what': 'the method',
+         'value': '%d pillars · this topic: «%s»' % (len(pillars), t.get('title') or ''),
+         'source': 'the book, through seed/pillars.json'},
+        {'role': ROLE_PLATFORM, 'what': 'the moving numbers',
+         'value': '%s · %s' % (spec.get('name'), fm.get('name')),
+         'source': 'platforms/%s%s' % (spec.get('file') or (spec.get('id') + '.json'),
+                                       (' · read %s' % spec['last_read']) if spec.get('last_read')
+                                       else ' · not read yet')},
+        {'role': ROLE_TOOL, 'what': 'the English lines, which are not a source',
+         'value': '%d topic renderings' % len(r.get('topics') or {}),
+         'source': "seed/renderings.json — written for this tool, not the book's words"},
+    ]
+    return {'ok': True, 'text': text, 'platform': spec['id'], 'format': fm['id'],
+            'shape': shape, 'pillar': p['id'], 'topic': t['id'], 'files': files,
+            'brand_version': (b.get('source') or {}).get('version')}
+
+
+# ------------------------------------------------------------------ الاستثناءات
+def exceptions_list():
+    out = []
+    try:
+        with open(EXC_PATH, encoding='utf-8') as f:
+            for ln in f:
+                ln = ln.strip()
+                if not ln:
+                    continue
+                try:
+                    out.append(json.loads(ln))
+                except Exception:  # noqa: BLE001
+                    continue
+    except Exception:  # noqa: BLE001
+        return []
+    return out
+
+
+def write_exc_md(rows):
+    """نفس شكل سجل الدليل، وبيتكتب من السجل نفسه، فمفيش نسختين بيختلفوا."""
+    head = ('# سجل الاستثناءات — راكزا\n\n'
+            '**Rook بيكتب الصف هنا لما تحتفظ بالكسر وتكتب السبب.** '
+            'قاعدة الدليل: الاستثناء بيتكتب، مش بيتقال.\n\n'
+            '| التاريخ | السطح | رقم القاعدة | الاستثناء | السبب | مين وافق | مراجعة |\n'
+            '|---|---|---|---|---|---|---|\n')
+    body = ''
+    for r in rows:
+        body += '| %s | %s | %s | %s | %s | %s | %s |\n' % (
+            r.get('date', ''), r.get('surface', ''), r.get('rule', ''),
+            r.get('what', ''), r.get('reason', ''), r.get('by', ''), r.get('review', ''))
+    tail = ('\n**تلات استثناءات على نفس القاعدة = القاعدة بتتصلح، مش الاستثناء الرابع '
+            'بيترفض.**\n')
+    try:
+        with open(EXC_MD, 'w', encoding='utf-8') as f:
+            f.write(head + body + tail)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def add_exception(rule, surface, what, reason):
+    row = {'ts': time.strftime('%Y-%m-%d %H:%M'),
+           'date': time.strftime('%Y-%m-%d'),
+           'review': time.strftime('%Y-%m-%d', time.localtime(time.time() + 30 * 86400)),
+           'rule': rule, 'surface': surface, 'what': what, 'reason': reason, 'by': 'owner'}
+    try:
+        append_line(EXC_PATH, row)
+    except Exception:  # noqa: BLE001
+        pass
+    log_event(kind='exception', rule=rule, surface=surface, reason=reason)
+    write_exc_md(exceptions_list())
+    return row
+
+
+def audit(days=7):
+    """بدل ورقة الفحص: بيقرا اللي اتنشر ويقول اللي برّه. ولو مفيش حاجة، بيسكت."""
+    ev = [e for e in read_events() if e.get('kind') == 'piece']
+    now = time.time()
+
+    def t(e):
+        try:
+            return time.mktime(time.strptime(e.get('ts'), '%Y-%m-%d %H:%M'))
+        except Exception:  # noqa: BLE001
+            return None
+
+    pub = [e for e in ev if (t(e) or 0) >= now - days * 86400 and e.get('published')]
+    if not brand().get('ok'):
+        return {'days': days, 'pieces': len(pub), 'unchecked': [], 'exceptions': {},
+                'fix_rule': [],
+                'lines': [{'text': 'No brand file to check against, so nothing was checked. '
+                                   'Run tools/seed_brand.py.', 'quiet': True}]}
+    order = {'locked': 0, 'banned': 1, 'out': 2, 'guided': 3}
+    per_rule, unchecked = {}, {}
+    for e in pub:
+        for f in e.get('flags') or []:
+            r = f.get('rule')
+            d = per_rule.setdefault(r, {'rule': r, 'n': 0,
+                                        'line': f.get('short') or f.get('line') or '',
+                                        'kind': f.get('kind') or 'locked'})
+            d['n'] += 1
+        for u in e.get('unchecked') or []:
+            k = u.get('rule')
+            d = unchecked.setdefault(k, {'rule': k, 'n': 0, 'needs': u.get('needs') or ''})
+            d['n'] += 1
+    exc = {}
+    for r in exceptions_list():
+        exc[r.get('rule')] = exc.get(r.get('rule'), 0) + 1
+    lines = []
+    if not pub:
+        lines.append({'text': 'No published piece in the last %d days, so there is nothing to '
+                              'audit.' % days, 'quiet': True})
+    elif not per_rule:
+        lines.append({'text': 'Nothing fell outside the locked rules it could read in the last '
+                              '%d days.' % days, 'quiet': True})
+    else:
+        for r in sorted(per_rule.values(), key=lambda x: (order.get(x['kind'], 9), -x['n'])):
+            label = {'out': 'topics-out', 'banned': 'banned',
+                     'digits': 'digits'}.get(r['rule'], r['rule'])
+            lines.append({'text': '%s · %d of %d pieces: %s'
+                                  % (label, r['n'], len(pub), r['line']),
+                          'quiet': False})
+    return {'days': days, 'pieces': len(pub), 'lines': lines,
+            'unchecked': [unchecked[k] for k in
+                          sorted(unchecked,
+                                 key=lambda k: (k[:1], int(re.sub(r'\D', '', k) or 0)))],
+            'exceptions': exc,
+            'fix_rule': [k for k, n in exc.items() if n >= 3]}
+
+
+# ------------------------------------------------------------------ الذاكرة
+def _drawn_from(evs, what):
+    """السجل اللي اتسحبت منه الجملة: كام حدث، وإمتى."""
+    stamps = sorted(str(e.get('ts') or '') for e in evs if e.get('ts'))
+    one = {'role': ROLE_RECORD, 'what': what, 'n': len(evs),
+           'when': (stamps[0] if len(stamps) == 1 else
+                    ('%s to %s' % (stamps[0], stamps[-1]) if stamps else ''))}
+    return [one]
+
+
+def memory():
+    """اللي السجل بيقدر يقوله بجد. ولو السجل رفيع، بيقول إنه رفيع."""
+    ev = read_events()
+    pieces = [e for e in ev if e.get('kind') == 'piece']
+    readings = [e for e in ev if e.get('kind') == 'reading']
+    objections = [e for e in ev if e.get('kind') == 'objection' and e.get('text')]
+    stages = [e for e in ev if e.get('kind') == 'stage']
+    if not ev:
+        return {'lines': [], 'span_days': 0, 'thin': True,
+                'note': 'The record is empty. Nothing true can be said about a pattern yet.'}
+
+    def ts(e):
+        try:
+            return time.mktime(time.strptime(e.get('ts'), '%Y-%m-%d %H:%M'))
+        except Exception:  # noqa: BLE001
+            return None
+
+    stamps = [ts(e) for e in ev if ts(e)]
+    span_days = int((max(stamps) - min(stamps)) / 86400) if len(stamps) > 1 else 0
+    now = time.time()
+    lines = []
+    thin_all = span_days < 21
+
+    # اللي بيتجنبه: عمود من غير قطع
+    ids = [p['id'] for p in pillars_data().get('pillars') or []]
+    per = {}
+    for e in pieces:
+        per[e.get('pillar')] = per.get(e.get('pillar'), 0) + 1
+    empty = [pid for pid in ids if per.get(pid, 0) == 0]
+    if empty and span_days >= 7:
+        if len(empty) == 1:
+            said = 'Pillar %s has had no piece' % ad(empty[0])
+        elif len(empty) == len(ids):
+            said = 'No pillar has had a piece'
+        else:
+            said = 'Pillars %s and %s have had no piece' % (
+                ', '.join(ad(x) for x in empty[:-1]), ad(empty[-1]))
+        lines.append({'text': '%s in %d days of record.' % (said, span_days),
+                      'thin': thin_all, 'basis': '%d days of record' % span_days,
+                      'from': _drawn_from(pieces, 'published piece events')})
+
+    # موضوع واقف في الفكرة
+    for e in pieces:
+        t = ts(e)
+        if not t:
+            continue
+        later = [x for x in stages if x.get('pid') == e.get('pid')]
+        if not later and (now - t) / 86400 >= 7:
+            tt = topic_by_id(e.get('topic')) or {}
+            lines.append({'text': '«%s» has sat in idea for %d days.'
+                                  % (tt.get('title') or e.get('topic'), int((now - t) / 86400)),
+                          'thin': thin_all, 'basis': 'one piece, %d days' % int((now - t) / 86400),
+                          'from': _drawn_from([e], 'the piece event') +
+                                  _drawn_from(later, 'stage events for it')})
+
+    # اللي بيسمعه متكرر
+    counts = {}
+    for o in objections:
+        counts[o['text']] = counts.get(o['text'], 0) + 1
+    for text, n in sorted(counts.items(), key=lambda kv: -kv[1]):
+        if n >= 2:
+            how = 'twice' if n == 2 else ('%d times' % n)
+            lines.append({'text': 'You have heard the same objection %s: «%s»' % (how, text),
+                          'thin': thin_all, 'basis': '%d recorded objections' % len(objections),
+                          'from': _drawn_from([o for o in objections if o.get('text') == text],
+                                              'objection lines with that text')})
+
+    # اللي قال إنه هيعمله ولم يعمله: شرائح عدّت من غير قطعة
+    wk = week_state()
+    rhythm = [r for r in wk.get('rhythm') or [] if r.get('topic')]
+    if rhythm and span_days >= 7:
+        days_with_piece = set()
+        for e in pieces:
+            t = ts(e)
+            if t:
+                days_with_piece.add(time.strftime('%Y-%m-%d', time.localtime(t)))
+        missed = 0
+        for i in range(min(span_days, 28)):
+            d = time.localtime(now - i * 86400)
+            wd = d.tm_wday
+            if any(r.get('day') == wd for r in rhythm) and time.strftime('%Y-%m-%d', d) not in days_with_piece:
+                missed += 1
+        if missed:
+            lines.append({'text': '%d scheduled days in the last %d passed with nothing logged.'
+                                  % (missed, min(span_days, 28)),
+                          'thin': thin_all, 'basis': '%d days of record' % span_days,
+                          'from': [{'what': 'rhythm rows', 'n': len(rhythm),
+                                    'when': 'from your settings'},
+                                   {'what': 'days with a logged piece', 'n': len(days_with_piece),
+                                    'when': '%d days of record' % span_days}]})
+
+    note = ''
+    if not lines:
+        note = ('The record is %d days old. Nothing repeats yet, and I will not call a first '
+                'occurrence a pattern.' % span_days)
+    return {'lines': lines[:4], 'span_days': span_days, 'thin': thin_all, 'note': note,
+            'counts': {'pieces': len(pieces), 'readings': len(readings),
+                       'objections': len(objections)}}
+
+
+# ------------------------------------------------------------------ الحفظ
+# نسخة كل يوم في مكانين، وفحص للسجل عند كل تشغيل. السجل نفسه ملفات بالإضافة.
+BACKUP_DIR = os.path.join(os.path.expanduser('~'), 'Rook-backups')
+BACKUP_KEEP = 14
+
+
+def second_backup_dir():
+    """النسخة التانية في مجلد تاني. لو اتحدد مسار في الإعدادات، هو اللي يمشي."""
+    d = str(load_config().get('backup_dir') or '').strip()
+    return os.path.expanduser(d) if d else os.path.join(APP_DIR, 'backups')
+
+
+def data_files():
+    return [p for p in (CONFIG_PATH, EVENTS, EXC_PATH) if os.path.isfile(p)]
+
+
+def backups_in(d):
+    out = []
+    try:
+        for n in os.listdir(d):
+            if n.startswith('rook-') and n.endswith('.zip'):
+                p = os.path.join(d, n)
+                out.append((os.path.getmtime(p), p))
+    except Exception:  # noqa: BLE001
+        return []
+    return sorted(out, reverse=True)
+
+
+def newest_backup():
+    """أحدث نسخة، ولو الاتنين موجودين بنفس الاسم، اللي في مجلد النسخ هو اللي يتعرض."""
+    cands = []
+    for i, d in enumerate((BACKUP_DIR, second_backup_dir())):
+        for m, p in backups_in(d):
+            cands.append((os.path.basename(p), -i, m, p))
+    if not cands:
+        return None
+    cands.sort(reverse=True)
+    return (cands[0][2], cands[0][3])
+
+
+def prune(d, keep=BACKUP_KEEP):
+    for _, p in backups_in(d)[keep:]:
+        try:
+            os.remove(p)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def backup_now(force=False):
+    """نسخة اليوم: zip في مجلد النسخ، ونسخة تانية في مجلد تاني. القديم بيتشال بعد 14."""
+    files = data_files()
+    if not files:
+        return {'ok': False, 'why': 'Nothing to back up yet.'}
+    try:
+        os.makedirs(BACKUP_DIR, exist_ok=True)
+    except Exception as e:  # noqa: BLE001
+        return {'ok': False, 'why': 'No backup folder: %s' % e}
+    dst = os.path.join(BACKUP_DIR, 'rook-%s.zip' % time.strftime('%Y-%m-%d'))
+    if os.path.exists(dst) and not force:
+        # نسخة اليوم بتتحدث لو السجل اتغير بعدها، فمش نسخة من أول الصبح وبس
+        newest_data = max(os.path.getmtime(x) for x in files)
+        if os.path.getmtime(dst) >= newest_data:
+            return {'ok': True, 'path': dst, 'skipped': True}
+    tmp = dst + '.tmp'
+    try:
+        with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as z:
+            for p in files:
+                z.write(p, os.path.basename(p))
+        os.replace(tmp, dst)
+    except Exception as e:  # noqa: BLE001
+        try:
+            os.remove(tmp)
+        except Exception:  # noqa: BLE001
+            pass
+        return {'ok': False, 'why': 'The backup did not finish: %s' % e}
+    second = second_backup_dir()
+    copied = ''
+    if os.path.abspath(second) != os.path.abspath(BACKUP_DIR):
+        try:
+            os.makedirs(second, exist_ok=True)
+            target = os.path.join(second, os.path.basename(dst))
+            shutil.copy2(dst, target)
+            copied = target
+        except Exception:  # noqa: BLE001
+            copied = ''
+    prune(BACKUP_DIR)
+    if copied:
+        prune(second)
+    return {'ok': True, 'path': dst, 'second': copied, 'files': len(files)}
+
+
+def backup_watch():
+    while True:
+        try:
+            backup_now()
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(1800)
+
+
+def data_health():
+    """بيفحص السجل عند كل تشغيل، ويقول اللي لقاه ومكان النسخة. مش بيفتح فاضي."""
+    h = {'ok': True, 'missing': False, 'findings': [], 'data_dir': DATA_DIR,
+         'events_path': EVENTS, 'settings_path': CONFIG_PATH,
+         'events': 0, 'unreadable': 0, 'bytes': 0,
+         'backup_dir': BACKUP_DIR, 'second': second_backup_dir(), 'newest': None}
+    nb = newest_backup()
+    if nb:
+        h['newest'] = {'path': nb[1],
+                       'when': time.strftime('%Y-%m-%d %H:%M', time.localtime(nb[0]))}
+
+    def where_backup():
+        if h['newest']:
+            return 'The newest backup is %s from %s.' % (h['newest']['path'], h['newest']['when'])
+        return 'There is no backup yet, so nothing can be put back.'
+
+    if os.path.isfile(CONFIG_PATH) and read_json(CONFIG_PATH, None) is None:
+        h['ok'] = False
+        h['findings'].append({'level': 'bad', 'text':
+            'settings.json cannot be read. It is untouched at %s. %s'
+            % (CONFIG_PATH, where_backup())})
+    if not os.path.isfile(EVENTS):
+        if h['newest']:
+            # كان فيه سجل، ومش موجود، وفيه نسخة: ده مش تشغيل جديد، ده حاجة ضاعت
+            h['ok'] = False
+            h['missing'] = True
+            h['findings'].append({'level': 'bad', 'text':
+                'The record file is not there: %s. Nothing has been created in its place. %s'
+                % (EVENTS, where_backup())})
+        return h
+    try:
+        h['bytes'] = os.path.getsize(EVENTS)
+        with open(EVENTS, encoding='utf-8', errors='replace') as f:
+            for ln in f:
+                ln = ln.strip()
+                if not ln:
+                    continue
+                h['events'] += 1
+                try:
+                    json.loads(ln)
+                except Exception:  # noqa: BLE001
+                    h['unreadable'] += 1
+    except Exception as e:  # noqa: BLE001
+        h['ok'] = False
+        h['findings'].append({'level': 'bad', 'text':
+            'The record at %s could not be read: %s. %s' % (EVENTS, e, where_backup())})
+        return h
+    if h['unreadable']:
+        h['ok'] = False
+        h['findings'].append({'level': 'bad', 'text':
+            ('%d of %d lines in the record cannot be read, so one write was cut short. '
+             'The file is untouched at %s and every other line still counts. %s'
+             % (h['unreadable'], h['events'], EVENTS, where_backup()))})
+    return h
+
+
+def restore_from_backup(path=None):
+    """بيرجّع نسخة فوق البيانات، وبيحتفظ بالحالي جنبه قبل ما يلمسه."""
+    src = path or ((newest_backup() or (None, None))[1])
+    if not src or not os.path.isfile(src):
+        return {'ok': False, 'why': 'No backup file to restore from.'}
+    stamp = time.strftime('%Y%m%d-%H%M%S')
+    kept = []
+    for p in data_files():
+        try:
+            dst = p + '.before-restore-' + stamp
+            shutil.copy2(p, dst)
+            kept.append(dst)
+        except Exception:  # noqa: BLE001
+            pass
+    names = (os.path.basename(CONFIG_PATH), os.path.basename(EVENTS),
+             os.path.basename(EXC_PATH))
+    try:
+        with zipfile.ZipFile(src) as z:
+            for n in z.namelist():
+                base = os.path.basename(n)
+                if base not in names:
+                    continue
+                target = os.path.join(DATA_DIR, base)
+                tmp = target + '.tmp'
+                with open(tmp, 'wb') as f:
+                    f.write(z.read(n))
+                    f.flush()
+                    os.fsync(f.fileno())
+                os.replace(tmp, target)
+    except Exception as e:  # noqa: BLE001
+        return {'ok': False, 'why': 'The restore stopped: %s' % e}
+    log_event(kind='restore', source=src)
+    return {'ok': True, 'from': src, 'kept': kept}
+
+
+# ------------------------------------------------------------------ الواقع
+# الطبقة التالتة: قراية اللي حصل من الحسابات. الشكل بس: مفيش اتصال، ومفيش ادعاء.
+PLATFORMS = (
+    {'id': 'instagram', 'name': 'Instagram',
+     'needs': 'a signed-in browser session',
+     'steps': ['Pick the account the pieces go out from.',
+               'It has to be a professional account: the counts only exist there.',
+               'Keep the login ready. The read needs a session Rook is signed into, '
+               'and this build has none.']},
+    {'id': 'facebook', 'name': 'Facebook page',
+     'needs': 'a signed-in browser session',
+     'steps': ['The pieces go out from a Page, not a personal profile.',
+               'The counts live in the Page insights.',
+               'Keep the login ready. The read needs a session Rook is signed into, '
+               'and this build has none.']},
+    {'id': 'tiktok', 'name': 'TikTok',
+     'needs': 'a signed-in browser session',
+     'steps': ['Pick the account the pieces go out from.',
+               'The counts live in the account analytics.',
+               'Keep the login ready. The read needs a session Rook is signed into, '
+               'and this build has none.']},
+)
+READ_SCOPE = ('It reads two things and nothing else: the counts that move the stage, and '
+              'whether each published piece got any response at all.')
+
+
+def read_window(cfg=None):
+    cfg = cfg if cfg is not None else load_config()
+    return {'start': str(cfg.get('read_start') or '06:00'),
+            'end': str(cfg.get('read_end') or '09:00')}
+
+
+def pick_read_time(cfg=None, day_offset=0):
+    """دقيقة عشوائية جوّه الشباك، كل يوم حاجة تانية، مش معاد ثابت."""
+    w = read_window(cfg)
+    try:
+        sh, sm = [int(x) for x in w['start'].split(':')]
+        eh, em = [int(x) for x in w['end'].split(':')]
+    except Exception:  # noqa: BLE001
+        sh, sm, eh, em = 6, 0, 9, 0
+    lo, hi = sh * 60 + sm, eh * 60 + em
+    if hi <= lo:
+        hi = lo + 60
+    m = random.randint(lo, hi - 1)
+    base = time.time() + day_offset * 86400
+    t = time.localtime(base)
+    ts = time.mktime((t.tm_year, t.tm_mon, t.tm_mday, m // 60, m % 60, 0, 0, 0, -1))
+    return time.strftime('%Y-%m-%d %H:%M', time.localtime(ts))
+
+
+def reality_state():
+    cfg = load_config()
+    saved = cfg.get('platforms') or {}
+    rows = []
+    for p in PLATFORMS:
+        s = saved.get(p['id']) or {}
+        rows.append({'id': p['id'], 'name': p['name'], 'steps': list(p['steps']),
+                     'can_read': False, 'needs': p['needs'],
+                     'on': bool(s.get('on')), 'account': s.get('account') or '',
+                     'confirmed_at': s.get('confirmed_at') or '',
+                     'last_read': s.get('last_read') or '',
+                     'last_result': s.get('last_result') or ''})
+    return {'rows': rows, 'window': read_window(cfg),
+            'next_read': cfg.get('next_read') or '',
+            'last_read': cfg.get('read_last') or '',
+            'scope': READ_SCOPE,
+            'any_on': any(r['on'] for r in rows)}
+
+
+def set_platform(pid, on=None, account=None):
+    cfg = load_config()
+    saved = cfg.get('platforms') or {}
+    cur = saved.get(pid) or {}
+    if on is not None:
+        cur['on'] = bool(on)
+    if account is not None:
+        cur['account'] = str(account).strip()
+        cur['confirmed_at'] = time.strftime('%Y-%m-%d %H:%M') if str(account).strip() else ''
+    saved[pid] = cur
+    cfg['platforms'] = saved
+    save_config(cfg)
+    log_event(kind='platform', platform=pid, on=cur.get('on'),
+              account=cur.get('account') or '')
+    return reality_state()
+
+
+def do_read(force=False):
+    """القراية: بتسجّل اللي حصل. طالما مفيش اتصال، بتقول إنها مقراتش، ومش بتخترع رقم."""
+    cfg = load_config()
+    rows = reality_state()['rows']
+    on = [r for r in rows if r['on']]
+    when = time.strftime('%Y-%m-%d %H:%M')
+    if not on:
+        cfg['read_last'] = '%s · nothing was on, so nothing was read' % when
+        cfg['next_read'] = pick_read_time(cfg, 1)
+        save_config(cfg)
+        log_event(kind='read', result='nothing on', platforms=[])
+        return {'ok': True, 'read': [], 'line': cfg['read_last']}
+    results = []
+    saved = cfg.get('platforms') or {}
+    for r in on:
+        cur = saved.get(r['id']) or {}
+        cur['last_read'] = when
+        cur['last_result'] = 'not read: no signed-in session in this build'
+        saved[r['id']] = cur
+        results.append({'id': r['id'], 'result': cur['last_result']})
+    cfg['platforms'] = saved
+    cfg['read_last'] = ('%s · %d on, none read: this build has no signed-in session'
+                        % (when, len(on)))
+    cfg['next_read'] = pick_read_time(cfg, 1)
+    save_config(cfg)
+    log_event(kind='read', result='not readable', platforms=[x['id'] for x in on])
+    return {'ok': True, 'read': results, 'line': cfg['read_last']}
+
+
+def read_watch():
+    while True:
+        try:
+            cfg = load_config()
+            nxt = str(cfg.get('next_read') or '')
+            if not nxt:
+                save_config({'next_read': pick_read_time(cfg)})
+            elif time.strftime('%Y-%m-%d %H:%M') >= nxt:
+                do_read()
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(60)
+
+
+# ------------------------------------------------------------------ البوابة
+# فحص قبل النشر، من قائمة الفحص في الكتاب (Ch 238) زايد اللي البوابة تقدر تشوفه.
+# مفيش pass غير لما الفحص يشتغل فعلًا ويعدّي. اللي مشافهوش بيتكتب إنه مشافهوش.
+VERDICTS = ('pass', 'outside', 'could not', 'you', 'n/a')
+
+
+def _png_info(data):
+    import struct
+    if data[:8] != b'\x89PNG\r\n\x1a\n':
+        return None
+    pos, w, h, depth, ctype, inter = 8, 0, 0, 0, 0, 0
+    idat = b''
+    while pos + 8 <= len(data):
+        ln = struct.unpack('>I', data[pos:pos + 4])[0]
+        typ = data[pos + 4:pos + 8]
+        chunk = data[pos + 8:pos + 8 + ln]
+        if typ == b'IHDR':
+            w, h, depth, ctype, _c, _f, inter = struct.unpack('>IIBBBBB', chunk[:13])
+        elif typ == b'IDAT':
+            idat += chunk
+        elif typ == b'IEND':
+            break
+        pos += 12 + ln
+    return {'w': w, 'h': h, 'depth': depth, 'ctype': ctype, 'interlace': inter, 'idat': idat}
+
+
+def _png_colours(info, limit=2400000):
+    import zlib
+    if not info or info['depth'] != 8 or info['interlace'] or info['ctype'] not in (2, 6):
+        return None
+    ch = 3 if info['ctype'] == 2 else 4
+    w, h = info['w'], info['h']
+    if w * h > limit:
+        return None
+    try:
+        raw = zlib.decompress(info['idat'])
+    except Exception:  # noqa: BLE001
+        return None
+    stride = w * ch
+    prev = bytearray(stride)
+    counts = {}
+    pos = 0
+    for _y in range(h):
+        if pos >= len(raw):
+            break
+        f = raw[pos]
+        line = bytearray(raw[pos + 1:pos + 1 + stride])
+        pos += 1 + stride
+        if len(line) < stride:
+            break
+        for i in range(stride):
+            a = line[i - ch] if i >= ch else 0
+            bb = prev[i]
+            c = prev[i - ch] if i >= ch else 0
+            x = line[i]
+            if f == 1:
+                x = (x + a) & 0xFF
+            elif f == 2:
+                x = (x + bb) & 0xFF
+            elif f == 3:
+                x = (x + ((a + bb) >> 1)) & 0xFF
+            elif f == 4:
+                p = a + bb - c
+                pa, pb, pc = abs(p - a), abs(p - bb), abs(p - c)
+                pr = a if (pa <= pb and pa <= pc) else (bb if pb <= pc else c)
+                x = (x + pr) & 0xFF
+            line[i] = x
+        prev = line
+        for i in range(0, stride, ch):
+            key = (line[i], line[i + 1], line[i + 2])
+            counts[key] = counts.get(key, 0) + 1
+    total = sum(counts.values()) or 1
+    top = sorted(counts.items(), key=lambda kv: -kv[1])[:8]
+    return [{'hex': '#%02X%02X%02X' % k, 'share': round(v * 100.0 / total, 1)} for k, v in top]
+
+
+def _jpeg_size(data):
+    if data[:2] != b'\xff\xd8':
+        return None
+    i = 2
+    while i + 9 < len(data):
+        if data[i] != 0xFF:
+            i += 1
+            continue
+        m = data[i + 1]
+        if m in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB):
+            h = (data[i + 5] << 8) + data[i + 6]
+            w = (data[i + 7] << 8) + data[i + 8]
+            return {'w': w, 'h': h}
+        ln = (data[i + 2] << 8) + data[i + 3]
+        i += 2 + ln
+    return None
+
+
+def _mp4_info(data):
+    import struct
+    if len(data) < 32 or data[4:8] != b'ftyp':
+        return None
+    dur, w, h = None, None, None
+    i = data.find(b'mvhd')
+    if i > 0:
+        ver = data[i + 4]
+        try:
+            if ver == 0:
+                ts, du = struct.unpack('>II', data[i + 16:i + 24])
+            else:
+                ts = struct.unpack('>I', data[i + 24:i + 28])[0]
+                du = struct.unpack('>Q', data[i + 28:i + 36])[0]
+            dur = round(du / float(ts), 2) if ts else None
+        except Exception:  # noqa: BLE001
+            pass
+    j = data.find(b'tkhd')
+    if j > 0:
+        try:
+            ver = data[j + 4]
+            off = j + (80 if ver == 0 else 88)
+            w = struct.unpack('>I', data[off:off + 4])[0] >> 16
+            h = struct.unpack('>I', data[off + 4:off + 8])[0] >> 16
+        except Exception:  # noqa: BLE001
+            pass
+    return {'duration': dur, 'w': w, 'h': h}
+
+
+def _pdf_info(data):
+    if b'%PDF' not in data[:1024]:
+        return None
+    pages = len(re.findall(rb'/Type\s*/Page[^s]', data))
+    m = re.search(rb'/MediaBox\s*\[\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)', data)
+    box = None
+    if m:
+        x0, y0, x1, y1 = [float(x) for x in m.groups()]
+        box = (round(x1 - x0), round(y1 - y0))
+    return {'pages': pages, 'box': box}
+
+
+def _ratio_label(w, h):
+    if not w or not h:
+        return ''
+    import math
+    g = math.gcd(int(w), int(h)) or 1
+    return '%d:%d' % (w // g, h // g)
+
+
+def _nearest_palette(hexes, pal):
+    def rgb(x):
+        return tuple(int(x.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4))
+    out = []
+    for item in hexes:
+        c = rgb(item['hex'])
+        best, dist = None, 1e9
+        for p in pal:
+            q = rgb(p['hex'])
+            d = sum((a - b) ** 2 for a, b in zip(c, q)) ** 0.5
+            if d < dist:
+                best, dist = p, d
+        out.append({'hex': item['hex'], 'share': item['share'],
+                    'nearest': best['id'] if best else '', 'distance': round(dist, 1)})
+    return out
+
+
+# سطر واحد جنب كل كسر: اللي يعمله، مش بس اللي غلط.
+COPY_FIX = {
+    'L1': 'Write the name as one word, the way brand.json writes it.',
+    'L3': 'Name a colour that is in the palette, or leave the colour out.',
+    'L4': 'Write the tagline exactly as brand.json has it, once.',
+    'L5': 'Put the promise\'s condition next to it, or take the promise out.',
+    'L6': 'Take the number out, or take the customer word out of that line.',
+    'L7': 'Take the link, domain or handle out of the copy.',
+    'L8': 'Name the audience the way brand.json names them, not by their trade.',
+    'L9': 'Add the report page, or take the claim out.',
+    'banned': 'Replace that word with your own wording, then run this again.',
+    'digits': 'Write that number in Arabic digits, or take the number out.',
+    'hashtags': 'Take the hashtag out. The copy carries none.',
+    'out': 'That one is on the topics-out list; pick another topic.',
+    'G6': 'Cut that sentence down to the cap brand.json sets, then run this again.',
+    'G2': 'Cut the surface back to the colours brand.json allows.',
+    'any': 'Change that line so it stays inside the rule, then run this again.',
+}
+
+
+def gate_report(path=None, platform=None, format_id=None, text=''):
+    """كل سطر: الفحص، اللي اتشاف، والحكم. pass معناها إن الفحص اشتغل وعدّى."""
+    specs = platform_specs()
+    spec = next((s for s in specs if s['id'] == platform), None) or (specs[0] if specs else None)
+    fm = None
+    if spec:
+        fm = next((f for f in spec.get('formats') or [] if f['id'] == format_id), None) \
+            or (spec.get('formats') or [None])[0]
+    b = brand()
+    rows = []
+
+    def row(name, found, verdict, source='', fix=''):
+        if verdict not in VERDICTS:
+            raise ValueError('verdict %r is not one of %s' % (verdict, VERDICTS))
+        if verdict in ('pass', 'n/a') and fix:
+            raise ValueError('a row that passed or did not apply cannot carry a fix: %r' % name)
+        rows.append({'check': name, 'found': found, 'verdict': verdict, 'source': source,
+                     'fix': fix})
+
+    # ---- قائمة الفحص من الكتاب (Ch 238 §8)
+    row('The post is live', 'Only you can see that on the platform.', 'you', 'book Ch 238 §8')
+    if text:
+        if LINK_RE.search(text):
+            row('The link works', 'The copy carries a link, and L7 keeps links off the surface. '
+                'Rook cannot open a page from here.', 'you', 'book Ch 238 §8',
+                'Take the link out of the copy, or open it yourself and confirm where it lands.')
+        else:
+            row('The link works', 'There is no link in the copy, so there is nothing to open.',
+                'n/a', 'book Ch 238 §8')
+    else:
+        row('The link works', 'No copy was given, so I did not look for a link.', 'could not',
+            'book Ch 238 §8', 'Paste the copy you wrote, then run this again.')
+    if text:
+        latin = re.findall(r'[A-Za-z]{2,}', text)
+        if latin:
+            row('The text direction is right', 'Latin words sit inside the Arabic: %s'
+                % ', '.join(sorted(set(latin))[:4]), 'outside', 'book Ch 238 §8',
+                'Write those words in Arabic, or move them out of the copy.')
+        else:
+            row('The text direction is right', 'No Latin run inside the copy.', 'pass',
+                'book Ch 238 §8')
+    else:
+        row('The text direction is right', 'No copy was given, so I did not look.',
+            'could not', 'book Ch 238 §8', 'Paste the copy you wrote, then run this again.')
+    row('The account and time zone', 'This machine is %s. Rook cannot see which account will '
+        'publish.' % time.strftime('%Z'), 'you', 'book Ch 238 §8',
+        'Check the account and the time on the platform before you press publish.')
+    row('The tracked address opens the right page', 'Rook cannot open a page from here. This one '
+        'is yours to confirm.', 'could not', 'book Ch 238 §8',
+        'Open the tracked address yourself and confirm it lands on the page you meant.')
+
+    # ---- اللي البوابة تقدر تشوفه في الملف
+    if path and os.path.isfile(path):
+        try:
+            size = os.path.getsize(path)
+            with open(path, 'rb') as f:
+                head = f.read(4096)
+                f.seek(0)
+                data = f.read(min(size, 8 * 1024 * 1024))
+        except Exception as e:  # noqa: BLE001
+            row('The file', 'Could not be read: %s' % e, 'could not', '',
+                'Check the file opens on this machine, then run this again.')
+            return {'ok': True, 'rows': rows, 'file': path, 'head': 'The file could not be read.',
+                    'outside': 0, 'could_not': 1, 'yours': 0, 'na': 0}
+        kind = ('png' if head[:8] == b'\x89PNG\r\n\x1a\n' else
+                'jpeg' if head[:2] == b'\xff\xd8' else
+                'mp4' if head[4:8] == b'ftyp' else
+                'pdf' if b'%PDF' in head[:1024] else 'other')
+        row('The file', '%s, %s bytes.' % (kind.upper(), format(size, ',')), 'pass')
+        want = ((fm or {}).get('ratio_target')
+                or ((fm or {}).get('ratio') or {}).get('value'))
+        if not re.match(r'^\d{1,2}:\d{1,2}$', str(want or '')):
+            want = None          # جملة مش نسبة: مش هدف يتقاس عليه
+        if kind == 'png':
+            info = _png_info(data)
+            if info and info['w']:
+                got = _ratio_label(info['w'], info['h'])
+                if want:
+                    same = got == want
+                    row('The size and ratio', '%d by %d, ratio %s. The book default for %s is %s.'
+                        % (info['w'], info['h'], got, (fm or {}).get('name') or 'this piece', want),
+                        'pass' if same else 'outside', 'book Ch 171 §2',
+                        '' if same else
+                        'Recut it at %s, or pick a piece for this platform that fits %s.'
+                        % (want, got))
+                else:
+                    row('The size and ratio', '%d by %d, ratio %s. The book sets no ratio for this '
+                        'piece, so there was nothing to compare it to.'
+                        % (info['w'], info['h'], got), 'n/a', 'book Ch 171 §2')
+                cols = _png_colours(info)
+                if cols:
+                    pal = (b.get('palette') or []) if b.get('ok') else []
+                    near = _nearest_palette(cols, pal) if pal else []
+                    off = [x for x in near if x['distance'] > 12 and x['share'] >= 2]
+                    line = ' · '.join(
+                        '%s %s%% (%s)' % (x['hex'], x['share'],
+                                          ('palette %s' % x['nearest']) if x['distance'] <= 12
+                                          else 'no palette colour, nearest %s is %s off'
+                                               % (x['nearest'], x['distance']))
+                        for x in near[:4])
+                    row('The colours', line, 'outside' if off else 'pass', 'brand.json palette',
+                        'Repaint the off-palette parts with a colour from brand.json, then run it '
+                        'again.' if off else '')
+                else:
+                    row('The colours', 'This PNG type cannot be decoded here, so I did not count '
+                        'them.', 'could not', 'brand.json palette')
+            else:
+                row('The size and ratio', 'The PNG header could not be read.', 'could not')
+            row('The text on the surface', 'Reading text out of a picture needs OCR, which Rook '
+                'does not carry.', 'could not', 'L1, L4',
+                'Read the text on the picture yourself before you publish.')
+            row('The mark', 'The mark is drawn inside the file; Rook cannot measure its geometry '
+                'or clear space.', 'could not', 'L2',
+                'Check the mark and its clear space yourself before you publish.')
+        elif kind == 'jpeg':
+            j = _jpeg_size(data)
+            if j and want:
+                got = _ratio_label(j['w'], j['h'])
+                same = got == want
+                row('The size and ratio', '%d by %d, ratio %s. The book default for %s is %s.'
+                    % (j['w'], j['h'], got, (fm or {}).get('name') or 'this piece', want),
+                    'pass' if same else 'outside', 'book Ch 171 §2',
+                    '' if same else
+                    'Recut it at %s, or pick a piece for this platform that fits %s.'
+                    % (want, got))
+            elif j:
+                row('The size and ratio', '%d by %d, ratio %s. The book sets no ratio for this '
+                    'piece, so there was nothing to compare it to.'
+                    % (j['w'], j['h'], _ratio_label(j['w'], j['h'])), 'n/a', 'book Ch 171 §2')
+            else:
+                row('The size and ratio', 'The JPEG header could not be read.', 'could not')
+            row('The colours', 'Counting colours in a JPEG means decoding it, which Rook does not '
+                'carry. I did not look.', 'could not', 'brand.json palette',
+                'Export a PNG if you want the colours counted, or check them yourself.')
+            row('The text on the surface', 'Reading text out of a picture needs OCR.', 'could not',
+                'L1, L4', 'Read the text on the picture yourself before you publish.')
+        elif kind == 'mp4':
+            m = _mp4_info(data)
+            if m and m.get('w') and want:
+                got = _ratio_label(m['w'], m['h'])
+                same = got == want
+                row('The size and ratio', '%d by %d, ratio %s, %s seconds. The book default for %s '
+                    'is %s.' % (m['w'], m['h'], got, m.get('duration'),
+                                (fm or {}).get('name') or 'this piece', want),
+                    'pass' if same else 'outside', 'book Ch 171 §2',
+                    '' if same else
+                    'Recut it at %s, or pick a piece for this platform that fits %s.'
+                    % (want, got))
+            elif m and m.get('w'):
+                row('The size and ratio', '%d by %d, ratio %s, %s seconds. The book sets no ratio '
+                    'for this piece.' % (m['w'], m['h'], _ratio_label(m['w'], m['h']),
+                                         m.get('duration')), 'n/a', 'book Ch 171 §2')
+            else:
+                row('The size and ratio', 'The video header could not be read.', 'could not')
+            row('What is in the video', 'Watching it, reading its captions or hearing its sound is '
+                'beyond this build. I did not look.', 'could not', 'L1, L4, G6',
+                'Watch it once yourself before you publish.')
+            row('The colours', 'A video is decoded frame by frame; Rook does not carry that.',
+                'could not', 'brand.json palette',
+                'Check the colours yourself, or run the gate on a still from it.')
+        elif kind == 'pdf':
+            d = _pdf_info(data)
+            if d:
+                row('The pages', '%d pages, page size %s.' % (d['pages'], d['box'] or 'not read'),
+                    'pass')
+            else:
+                row('The pages', 'The PDF structure could not be read.', 'could not')
+            row('The typography', 'Reading the fonts and sizes inside a PDF is beyond this build.',
+                'could not', 'brand.json type',
+                'Check the fonts and sizes yourself before you publish.')
+            row('The colours', 'Not extracted from a PDF here.', 'could not', 'brand.json palette',
+                'Check the colours yourself, or run the gate on an exported picture.')
+        else:
+            row('The file', 'This type is not one Rook can measure.', 'could not')
+    elif text:
+        pass
+    else:
+        row('What you made', 'Nothing was given, so nothing was checked.', 'could not', '',
+            'Give the gate the copy or the file, then run this again.')
+
+    if text:
+        chk = brand_check(text, [], (fm or {}).get('gate_shape') or 'post', None)
+        if chk.get('ok'):
+            if chk['breaks']:
+                for x in chk['breaks'][:5]:
+                    row('The copy: %s' % x['rule'], x['line'], 'outside', 'brand gate',
+                        COPY_FIX.get(x['rule'], COPY_FIX['any']))
+            else:
+                row('The copy', 'Nothing outside the rules it could read.', 'pass', 'brand gate')
+            un = [u['rule'] for u in chk['unchecked']]
+            if un:
+                row('The copy, unchecked', 'Not read: %s.' % ', '.join(un), 'could not',
+                    'brand gate',
+                    'Check those rules yourself before you publish; the gate does not read them.')
+
+    outside = [r for r in rows if r['verdict'] == 'outside']
+    could = [r for r in rows if r['verdict'] == 'could not']
+    you = [r for r in rows if r['verdict'] == 'you']
+    na = [r for r in rows if r['verdict'] == 'n/a']
+    if outside:
+        head = '%d failed. It does not pass as it stands.' % len(outside)
+    elif could or you:
+        head = ('Nothing I could see is outside. %d checks did not run and %d are yours to '
+                'confirm, so this is not a pass.' % (len(could), len(you)))
+    else:
+        head = ('Every check that applied ran and passed. %d did not apply.' % len(na))
+    return {'ok': True, 'rows': rows, 'head': head, 'file': path or '',
+            'outside': len(outside), 'could_not': len(could), 'yours': len(you), 'na': len(na)}
+
+
+# ------------------------------------------------------------------ التحديث
+APP_PARTS = ('rook.py', 'studio.py', 'VERSION', 'ui', 'seed', 'tools', 'brand-src',
+             'platforms', 'README.md', 'NOTES.md', 'JOB.md', 'Rook.bat', 'start.sh', '.gitignore')
+
+
+def parse_version(text):
+    """أرقام كأرقام، مش نص: 1.10.0 أحدث من 1.2.0. ومتساوية الطول دايمًا."""
+    nums = [int(n) for n in re.findall(r'\d+', str(text or ''))][:3]
+    while len(nums) < 3:
+        nums.append(0)
+    return tuple(nums)
+
+
+def update_log_lines(limit=12):
+    try:
+        with open(UPDATE_LOG, encoding='utf-8') as f:
+            return [ln.rstrip('\n') for ln in f if ln.strip()][-limit:]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+MANIFEST_PATH = os.path.join(APP_DIR, 'MANIFEST.json')
+
+
+def verify_tree():
+    """الملفات اللي في الفولدر زي ما الزيب سابها؟ لو مش زي بعضها، ده نصّ تحديث."""
+    if not os.path.isfile(MANIFEST_PATH):
+        return {'ok': None, 'why': 'This copy carries no manifest, so the folder cannot be checked.'}
+    man = read_json(MANIFEST_PATH, None)
+    if not isinstance(man, dict) or not isinstance(man.get('files'), dict):
+        return {'ok': False, 'bad': ['MANIFEST.json is unreadable'], 'version': None}
+    bad, gone = [], []
+    for rel, want in man['files'].items():
+        p = os.path.join(APP_DIR, rel.replace('/', os.sep))
+        if not os.path.isfile(p):
+            gone.append(rel)
+            continue
+        h = hashlib.sha256(open(p, 'rb').read()).hexdigest()
+        if h != want:
+            bad.append(rel)
+    return {'ok': not bad and not gone, 'bad': sorted(bad)[:12], 'gone': sorted(gone)[:12],
+            'version': man.get('version'), 'built': man.get('built')}
+
+
+TREE_STATE = {'ok': None}
+
+
+def tree_state(refresh=False):
+    if refresh or TREE_STATE.get('ok') is None:
+        try:
+            TREE_STATE.clear()
+            TREE_STATE.update(verify_tree())
+        except Exception as e:  # noqa: BLE001
+            TREE_STATE.clear()
+            TREE_STATE.update({'ok': None, 'why': 'The folder check did not finish (%s).'
+                                                      % type(e).__name__})
+    return TREE_STATE
+
+
+UPDATE_DIR = os.path.join(DATA_DIR, 'updates')
+UPDATE_MARK = os.path.join(UPDATE_DIR, 'in-progress.json')
+
+
+def _copy_tree(src_root, dst_root, parts):
+    """ينسخ جزء جزء، وكل ملف بيوصل كامل أو مبيوصلش: كتابة في .new وبعدها replace."""
+    for name in parts:
+        src = os.path.join(src_root, name)
+        dst = os.path.join(dst_root, name)
+        if not os.path.exists(src):
+            continue
+        if os.path.isdir(src):
+            for dirpath, _dirs, files in os.walk(src):
+                rel = os.path.relpath(dirpath, src)
+                target = dst if rel == '.' else os.path.join(dst, rel)
+                os.makedirs(target, exist_ok=True)
+                for fn in files:
+                    s1 = os.path.join(dirpath, fn)
+                    d1 = os.path.join(target, fn)
+                    tmp = d1 + '.new'
+                    shutil.copy2(s1, tmp)
+                    os.replace(tmp, d1)
+        else:
+            os.makedirs(os.path.dirname(dst) or '.', exist_ok=True)
+            tmp = dst + '.new'
+            shutil.copy2(src, tmp)
+            os.replace(tmp, dst)
+
+
+def _sweep_new_files():
+    """أي .new اتقطع في نصه بيتشال. الملف الأصلي فضل زي ما هو."""
+    gone = 0
+    for dirpath, _dirs, files in os.walk(APP_DIR):
+        for fn in files:
+            if fn.endswith('.new'):
+                try:
+                    os.remove(os.path.join(dirpath, fn))
+                    gone += 1
+                except Exception:  # noqa: BLE001
+                    pass
+    return gone
+
+
+def repair_update_if_needed():
+    """التحديث اللي اتقطع: الكود القديم يرجع مكانه قبل ما أي حاجة تانية تشتغل."""
+    _sweep_new_files()
+    if not os.path.isfile(UPDATE_MARK):
+        return {'repaired': False}
+    st = read_json(UPDATE_MARK, {}) or {}
+    roll = st.get('rollback') or ''
+    parts = st.get('parts') or list(APP_PARTS)
+    out = {'repaired': True, 'from': st.get('from'), 'to': st.get('to')}
+    if roll and os.path.isdir(roll):
+        try:
+            _copy_tree(roll, APP_DIR, parts)
+            out['restored'] = True
+        except Exception as e:  # noqa: BLE001
+            out['restored'] = False
+            out['error'] = str(e)
+    else:
+        out['restored'] = False
+        out['error'] = 'no copy of the previous build'
+    try:
+        os.remove(UPDATE_MARK)
+    except Exception:  # noqa: BLE001
+        pass
+    _sweep_new_files()
+    line = '%s · the update to %s did not finish. %s' % (
+        time.strftime('%Y-%m-%d %H:%M'), out.get('to') or 'the new build',
+        'The previous build is back in place.' if out.get('restored')
+        else 'The previous build could not be put back automatically (%s).' % out.get('error'))
+    try:
+        with open(UPDATE_LOG, 'a', encoding='utf-8') as f:
+            f.write(line + '\n')
+    except Exception:  # noqa: BLE001
+        pass
+    log_event(kind='update_repaired', **{'from': out.get('from') or '', 'to': out.get('to') or ''})
+    out['line'] = line
+    return out
+
+
+def do_update(zip_path):
+    """نسخة أحدث: فحص، نسخة من الكود الحالي، تبديل ملف ملف، وتحقق. البيانات برّه خالص."""
+    res = {'ok': False, 'messages': []}
+    if not zip_path or not os.path.isfile(zip_path):
+        res['messages'].append('No file at that path.')
+        return res
+    tmp = tempfile.mkdtemp(prefix='rook-update-')
+    try:
+        with zipfile.ZipFile(zip_path) as z:
+            z.extractall(tmp)
+    except Exception as e:  # noqa: BLE001
+        res['messages'].append('That file is not a zip Rook can read. (%s)' % e)
+        return res
+    root = tmp
+    entries = [e for e in os.listdir(tmp) if not e.startswith('__MACOSX')]
+    if len(entries) == 1 and os.path.isdir(os.path.join(tmp, entries[0])):
+        root = os.path.join(tmp, entries[0])
+    for need in ('rook.py', 'VERSION', os.path.join('ui', 'rook.html')):
+        if not os.path.isfile(os.path.join(root, need)):
+            res['messages'].append('That zip is not Rook: %s is not in it. Nothing was changed.'
+                                   % need.replace(os.sep, '/'))
+            return res
+    new_ver, new_note = '0', ''
+    vp = os.path.join(root, 'VERSION')
+    with open(vp, encoding='utf-8') as f:
+        lines = [ln.strip() for ln in f.read().splitlines() if ln.strip()]
+    new_ver = lines[0] if lines else '0'
+    new_note = lines[1] if len(lines) > 1 else ''
+    if parse_version(new_ver) <= parse_version(APP_VERSION):
+        res['messages'].append('That is version %s, and this is %s. Nothing newer to install.'
+                               % (new_ver, APP_VERSION))
+        return res
+    try:
+        with open(os.path.join(root, 'rook.py'), encoding='utf-8') as f:
+            compile(f.read(), 'rook.py', 'exec')
+    except Exception as e:  # noqa: BLE001
+        res['messages'].append('The new build does not compile, so nothing was changed. (%s)'
+                               % type(e).__name__)
+        return res
+    stamp = time.strftime('%Y%m%d-%H%M%S')
+    stage = os.path.join(UPDATE_DIR, 'staging-' + stamp)
+    roll = os.path.join(UPDATE_DIR, 'rollback-' + stamp)
+    try:
+        os.makedirs(UPDATE_DIR, exist_ok=True)
+        pack_parts = [n for n in os.listdir(root) if not n.startswith('__MACOSX')]
+        os.makedirs(stage, exist_ok=True)
+        _copy_tree(root, stage, pack_parts)
+        _copy_tree(APP_DIR, roll, APP_PARTS)
+    except Exception as e:  # noqa: BLE001
+        res['messages'].append('The update stopped before touching anything: %s' % e)
+        return res
+    write_json(UPDATE_MARK, {'from': APP_VERSION, 'to': new_ver, 'rollback': roll,
+                             'stage': stage, 'parts': list(APP_PARTS), 'at': stamp})
+    try:
+        # المانيفست آخر حاجة: لغاية ما يوصل، الفولدر ما بيدّعيش إنه النسخة الجديدة
+        body = [n for n in pack_parts if n != 'MANIFEST.json']
+        _copy_tree(stage, APP_DIR, body)
+        with open(VERSION_PATH, encoding='utf-8') as f:
+            got = (f.read().splitlines() or [''])[0].strip()
+        if parse_version(got) != parse_version(new_ver):
+            raise RuntimeError('the folder says %s after the copy' % (got or 'nothing'))
+        if 'MANIFEST.json' in pack_parts:
+            _copy_tree(stage, APP_DIR, ['MANIFEST.json'])
+            chk = verify_tree()
+            if chk.get('ok') is False:
+                raise RuntimeError('the files do not match the manifest: %s'
+                                   % ', '.join((chk.get('bad') or []) + (chk.get('gone') or [])))
+    except Exception as e:  # noqa: BLE001
+        back = True
+        try:
+            _copy_tree(roll, APP_DIR, APP_PARTS)
+            _sweep_new_files()
+        except Exception:  # noqa: BLE001
+            back = False
+        try:
+            os.remove(UPDATE_MARK)
+        except Exception:  # noqa: BLE001
+            pass
+        res['messages'].append('The update stopped while copying (%s). %s'
+                               % (e, 'The previous build is back in place.' if back
+                                  else 'The previous build could not be put back; the copy is in %s.'
+                                  % roll))
+        return res
+    try:
+        os.remove(UPDATE_MARK)
+    except Exception:  # noqa: BLE001
+        pass
+    line = '%s · %s → %s · %s' % (time.strftime('%Y-%m-%d %H:%M'), APP_VERSION, new_ver,
+                                  (new_note or 'no note').strip())
+    try:
+        with open(UPDATE_LOG, 'a', encoding='utf-8') as f:
+            f.write(line + '\n')
+    except Exception:  # noqa: BLE001
+        pass
+    _keep_rollbacks()
+    tree_state(refresh=True)
+    res.update({'ok': True, 'from': APP_VERSION, 'to': new_ver, 'note': new_note,
+                'backup': roll, 'line': line})
+    return res
+
+
+def restore_code():
+    """يرجّع آخر نسخة كود اتسابت. البيانات مش بتتلمس."""
+    try:
+        names = sorted(n for n in os.listdir(UPDATE_DIR) if n.startswith('rollback-'))
+    except Exception:  # noqa: BLE001
+        names = []
+    if not names:
+        return {'ok': False, 'message': 'There is no copy of a previous build to put back.'}
+    src = os.path.join(UPDATE_DIR, names[-1])
+    try:
+        _copy_tree(src, APP_DIR, APP_PARTS)
+        _sweep_new_files()
+    except Exception as e:  # noqa: BLE001
+        return {'ok': False, 'message': 'Putting the previous build back stopped: %s' % e}
+    with open(os.path.join(src, 'VERSION'), encoding='utf-8') as f:
+        got = (f.read().splitlines() or [''])[0].strip()
+    line = '%s · the folder was put back to %s from %s' % (time.strftime('%Y-%m-%d %H:%M'), got, names[-1])
+    try:
+        with open(UPDATE_LOG, 'a', encoding='utf-8') as f:
+            f.write(line + '\n')
+    except Exception:  # noqa: BLE001
+        pass
+    log_event(kind='code_restored', version=got)
+    return {'ok': True, 'message': line, 'version': got}
+
+
+def _keep_rollbacks(keep=4):
+    """نسخ الكود القديم اللي التحديث سابها: آخر أربعة وبس."""
+    try:
+        names = sorted(n for n in os.listdir(UPDATE_DIR) if n.startswith('rollback-'))
+        for n in names[:-keep]:
+            shutil.rmtree(os.path.join(UPDATE_DIR, n), ignore_errors=True)
+        names = sorted(n for n in os.listdir(UPDATE_DIR) if n.startswith('staging-'))
+        for n in names:
+            shutil.rmtree(os.path.join(UPDATE_DIR, n), ignore_errors=True)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def restart_app():
+    try:
+        subprocess.Popen([sys.executable, os.path.join(APP_DIR, 'rook.py')], cwd=APP_DIR)
+    except Exception:  # noqa: BLE001
+        return False
+    time.sleep(0.8)
+    os._exit(0)
+
+
+# ------------------------------------------------------------------ رسالة الصبح
+TG_API = 'https://api.telegram.org/bot%s/%s'
+
+
+def tg_call(token, method, params=None):
+    """نداء تليجرام. أي رسالة خطأ بترجع من غير التوكن ومن غير اللينك."""
+    data = urllib.parse.urlencode(params or {}).encode()
+    req = urllib.request.Request(TG_API % (token, method), data=data)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            body = json.loads(r.read().decode('utf-8'))
+        if not body.get('ok'):
+            return {'ok': False, 'message': 'Telegram said: %s' % (body.get('description') or 'no reason')}
+        return {'ok': True, 'result': body.get('result')}
+    except Exception as e:  # noqa: BLE001
+        return {'ok': False, 'message': 'Could not reach Telegram (%s).' % type(e).__name__}
+
+
+def digest_text(late=False, at=None):
+    """أربع سطور، بنفس كلام الشاشة."""
+    a = decide()
+    if not a.get('ok'):
+        return 'Rook has no decision today: %s' % a.get('why', '')
+    n = a['numbers']
+    if a.get('is_content'):
+        where = 'Pillar %s · %s' % (ad(a['pillar']), a['topic_title'])
+        shape = 'Shape: %s' % a['shape']
+    else:
+        where = 'Pillar: none. This is not a piece.'
+        shape = 'Shape: none'
+    sl = a.get('slot') or {}
+    if sl.get('reactive'):
+        slot_line = 'Slot: reactive, kept empty until the week needs it.'
+    elif sl:
+        slot_line = 'Slot: %s · pillar %s · %s' % (sl.get('time') or '', ad(sl.get('pillar') or ''),
+                                                   sl.get('format') or '')
+    else:
+        slot_line = 'Slot: none set for today.'
+    lines = [ln for ln in [
+        ('Today: %s' % a['item']) if a.get('item') else '',
+        ('Stage: %s · %s' % (a['stage'], a['reading'])) if (a.get('stage') and a.get('reading')) else '',
+        slot_line,
+        where,
+        shape,
+        ('Numbers: %s published · reach unknown' % n['published_total'])
+        if (a.get('numbers_note') or n.get('published_total') is not None) else '',
+    ] if ln]
+    if late:
+        lines.append('Sent late: the laptop was off at %s.' % (at or 'the set time'))
+    return '\n'.join(lines)
+
+
+def send_digest(cfg, late=False):
+    token = cfg.get('tg_token')
+    chat = cfg.get('tg_chat')
+    if not token or not chat:
+        return {'ok': False, 'message': 'No bot connected.'}
+    res = tg_call(token, 'sendMessage', {'chat_id': chat, 'text': digest_text(late, cfg.get('tg_time'))})
+    if res.get('ok'):
+        save_config({'tg_last': time.strftime('%Y-%m-%d')})
+        log_event(kind='digest', late=late)
+    return res
+
+
+def digest_due(cfg):
+    """(مستحق؟، متأخر؟) — لو الوقت فات واللابتوب كان مقفول، تتبعت متأخرة."""
+    t = (cfg.get('tg_time') or '').strip()
+    if not cfg.get('tg_token') or not cfg.get('tg_chat') or not t:
+        return None
+    m = re.match(r'^(\d{1,2}):(\d{2})$', t)
+    if not m:
+        return None
+    hh, mm = int(m.group(1)), int(m.group(2))
+    now = time.localtime()
+    today = time.strftime('%Y-%m-%d')
+    if cfg.get('tg_last') == today:
+        return None
+    minutes_now = now.tm_hour * 60 + now.tm_min
+    due_at = hh * 60 + mm
+    if minutes_now < due_at:
+        return None
+    return {'late': minutes_now > due_at + 5}
+
+
+def digest_watch():
+    while True:
+        try:
+            cfg = load_config()
+            d = digest_due(cfg)
+            if d:
+                res = send_digest(cfg, late=d['late'])
+                say('[digest] %s' % ('sent' if res.get('ok') else res.get('message')))
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(30)
+
+
+# ------------------------------------------------------------------ الشبكة
+def lan_ip():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(('8.8.8.8', 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:  # noqa: BLE001
+        try:
+            return socket.gethostbyname(socket.gethostname())
+        except Exception:  # noqa: BLE001
+            return None
+
+
+# ------------------------------------------------------------------ الحالة للصفحة
+def telegram_state():
+    cfg = load_config()
+    return {'has_token': bool(cfg.get('tg_token')),
+            'connected': bool(cfg.get('tg_token') and cfg.get('tg_chat')),
+            'chat_id': str(cfg.get('tg_chat') or ''),
+            'time': cfg.get('tg_time') or '',
+            'last_sent': cfg.get('tg_last') or '',
+            'preview': digest_text(False)}
+
+
+def build_state(token, port):
+    ip = lan_ip()
+    a = decide()
+    brief = piece_brief(a.get('pillar') if a.get('is_content') else None,
+                        a.get('topic') if a.get('is_content') else None)
+    return {
+        'app': {'name': APP_NAME, 'version': APP_VERSION, 'note': VERSION_NOTE,
+                'dir': APP_DIR, 'data': DATA_DIR},
+        'phone': {'url': ('http://%s:%d/t/%s/' % (ip, port, token)) if ip else '',
+                  'same_wifi': True},
+        'assignment': a,
+        'brief': brief,
+        'memory': memory(),
+        'brand': brand_state(),
+        'audit': audit(),
+        'reality': reality_state(),
+        'platforms': platform_specs(),
+        'health': data_health(),
+        'backup': {'dir': BACKUP_DIR, 'second': second_backup_dir(),
+                   'newest': data_health().get('newest')},
+        'week': week_state(),
+        'state': state_model(),
+        'shapes': SHAPES,
+        'pillars': pillars_data(),
+        'anchor': load_config().get('anchor') or '',
+        'month': current_month(),
+        'months': months(),
+        'pipe_stages': PIPE,
+        'boxes': (load_config().get('boxes') or {}),
+        'update': {'log': update_log_lines(), 'log_path': UPDATE_LOG},
+        'tree': tree_state(),
+        'spec_checks': {s['id']: spec_check_state(s['id']) for s in platform_specs()},
+        'shelf': shelf(),
+        'judge': judge_section(),
+        'reply_block': reply_block_state(),
+        'telegram': telegram_state(),
+    }
+
+
+# ------------------------------------------------------------------ السيرفر
+class Handler(BaseHTTPRequestHandler):
+    token = ''
+    port = 0
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def _send(self, code, body, ctype='application/json; charset=utf-8'):
+        if isinstance(body, str):
+            body = body.encode('utf-8')
+        self.send_response(code)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _json(self, obj, code=200):
+        self._send(code, json.dumps(obj, ensure_ascii=False), 'application/json; charset=utf-8')
+
+    def _path(self):
+        path = unquote(urlparse(self.path).path)
+        if not path.startswith('/t/%s' % self.token):
+            self._send(403, 'forbidden', 'text/plain; charset=utf-8')
+            return None
+        return path[len('/t/%s' % self.token):] or '/'
+
+    def do_GET(self):
+        path = self._path()
+        if path is None:
+            return
+        if path in ('/', '/index.html'):
+            try:
+                with open(UI_PATH, encoding='utf-8') as f:
+                    html = f.read()
+            except Exception as e:  # noqa: BLE001
+                html = ('<!doctype html><meta charset="utf-8"><title>Rook</title>'
+                        '<body style="font-family:sans-serif;padding:40px">'
+                        '<h1>Rook</h1><p>ui/rook.html is missing: %s</p></body>' % e)
+            return self._send(200, html, 'text/html; charset=utf-8')
+        if path == '/api/state':
+            return self._json(build_state(self.token, self.port))
+        if path == '/favicon.ico':
+            return self._send(204, b'', 'image/x-icon')
+        if path.startswith('/fonts/'):
+            name = os.path.basename(path)
+            full = os.path.join(APP_DIR, 'ui', 'fonts', name)
+            if os.path.isfile(full) and name.split('.')[-1] in ('woff2', 'txt'):
+                ctype = ('font/woff2' if name.endswith('.woff2') else 'text/plain; charset=utf-8')
+                with open(full, 'rb') as f:
+                    return self._send(200, f.read(), ctype)
+            return self._send(404, 'not found', 'text/plain; charset=utf-8')
+        self._send(404, 'not found', 'text/plain; charset=utf-8')
+
+    def do_POST(self):
+        path = self._path()
+        if path is None:
+            return
+        try:
+            n = int(self.headers.get('Content-Length') or 0)
+            payload = json.loads(self.rfile.read(n).decode('utf-8') or '{}')
+        except Exception:  # noqa: BLE001
+            return self._json({'ok': False, 'messages': ['Unreadable request.']}, 400)
+
+        if path == '/api/piece':
+            pillar = (payload.get('pillar') or '').strip()
+            topic = (payload.get('topic') or '').strip()
+            shape = (payload.get('shape') or 'post').strip()
+            if not pillar or not topic:
+                return self._json({'ok': False, 'messages': ['Pick a pillar and a topic.']})
+            if shape not in SHAPES:
+                return self._json({'ok': False, 'messages': ['Unknown shape: %s' % shape]})
+            pid = (payload.get('pid') or '').strip() or ('p%s%s' % (time.strftime('%y%m%d%H%M%S'),
+                                                                   secrets.token_hex(2)))
+            # الفحص بسمّي اللي برّه وبيسجّله مع القطعة. مش بيرفض، ومش بيمنع اللوج.
+            chk = brand_check(payload.get('words'), payload.get('colors'), shape,
+                              payload.get('report'))
+            log_event(kind='piece', pid=pid, pillar=pillar, topic=topic, shape=shape,
+                      identity=(payload.get('identity') or 'personal'),
+                      published=bool(payload.get('published')),
+                      flags=chk.get('breaks') or [], unchecked=chk.get('unchecked') or [])
+            return self._json({'ok': True, 'pid': pid, 'check': chk, 'audit': audit(),
+                               'assignment': decide(), 'state': state_model()})
+
+        if path == '/api/platform':
+            pid = (payload.get('id') or '').strip()
+            if pid not in [p['id'] for p in PLATFORMS]:
+                return self._json({'ok': False, 'messages': ['Unknown platform.']})
+            act = (payload.get('action') or '').strip()
+            if act == 'toggle':
+                st = set_platform(pid, on=bool(payload.get('on')))
+            elif act == 'account':
+                st = set_platform(pid, account=payload.get('account') or '')
+            else:
+                return self._json({'ok': False, 'messages': ['Unknown action.']})
+            return self._json({'ok': True, 'reality': st})
+
+        if path == '/api/read-window':
+            cfg = load_config()
+            for k, key in (('start', 'read_start'), ('end', 'read_end')):
+                v = str(payload.get(k) or '').strip()
+                if v:
+                    if not re.match(r'^\d{1,2}:\d{2}$', v):
+                        return self._json({'ok': False,
+                                           'messages': ['The window is a time, like 06:00.']})
+                    cfg[key] = v
+            cfg['next_read'] = pick_read_time(cfg)
+            save_config(cfg)
+            return self._json({'ok': True, 'reality': reality_state()})
+
+        if path == '/api/read-now':
+            return self._json({'ok': True, 'read': do_read(True), 'reality': reality_state()})
+
+        if path == '/api/brief':
+            return self._json(piece_brief((payload.get('pillar') or '').strip() or None,
+                                          (payload.get('topic') or '').strip() or None,
+                                          (payload.get('platform') or '').strip() or None,
+                                          (payload.get('format') or '').strip() or None))
+
+        if path == '/api/gate':
+            res = gate_report((payload.get('path') or '').strip() or None,
+                              (payload.get('platform') or '').strip() or None,
+                              (payload.get('format') or '').strip() or None,
+                              payload.get('text') or '')
+            return self._json(res)
+
+        if path == '/api/pick-file':
+            code = ('import tkinter as tk\n'
+                    'from tkinter import filedialog\n'
+                    'r=tk.Tk(); r.withdraw(); r.attributes("-topmost", True)\n'
+                    'p=filedialog.askopenfilename(title="Choose what you made")\n'
+                    'print(p or "")\n')
+            try:
+                pr = subprocess.run([sys.executable, '-c', code], capture_output=True,
+                                    text=True, timeout=300)
+                chosen = (pr.stdout or '').strip()
+                return self._json({'ok': bool(chosen), 'path': chosen})
+            except Exception:  # noqa: BLE001
+                return self._json({'ok': False, 'message': 'No file picker on this machine. '
+                                                          'Type the path instead.'})
+
+        if path == '/api/platform-spec':
+            pid = (payload.get('id') or '').strip()
+            raw = payload.get('fields')
+            if not isinstance(raw, dict):
+                raw = {}
+            page = str(payload.get('platform_page') or '').strip()
+            day = str(payload.get('checked') or '').strip()
+            clean, refused, bad_date = {}, [], []
+            for k, v in raw.items():
+                if not isinstance(v, dict):
+                    continue
+                val = str(v.get('value') or '').strip()
+                if not val:
+                    continue
+                src = str(v.get('source') or '').strip() or page
+                chk = str(v.get('checked') or '').strip() or day
+                if not src:
+                    refused.append(k)
+                    continue
+                try:
+                    time.strptime(chk, '%Y-%m-%d')
+                except Exception:  # noqa: BLE001
+                    bad_date.append(k)
+                    continue
+                clean[k] = {'value': val, 'source': src, 'checked': chk}
+            specs = save_platform_spec(pid, checked=day, platform_page=page, fields=clean)
+            msgs = []
+            if refused:
+                msgs.append('Not saved: %s has no page. A number with no page behind it is not saved.'
+                            % ', '.join(sorted(refused)))
+            if bad_date:
+                msgs.append('Not saved: %s needs the date you read the page, as YYYY-MM-DD.'
+                            % ', '.join(sorted(bad_date)))
+            return self._json({'ok': not msgs, 'specs': specs, 'messages': msgs})
+
+        if path == '/api/type-spec':
+            pid = (payload.get('id') or '').strip()
+            tid = (payload.get('type') or '').strip()
+            raw = payload.get('fields')
+            if not isinstance(raw, dict):
+                raw = {}
+            page = str(payload.get('source') or '').strip()
+            day = str(payload.get('checked') or '').strip()
+            clean, refused, bad_date = {}, [], []
+            for k, v in raw.items():
+                if not isinstance(v, dict):
+                    continue
+                val = str(v.get('value') or '').strip()
+                if not val:
+                    continue
+                src = str(v.get('source') or '').strip() or page
+                if src.startswith('book:'):
+                    continue          # الكتاب مش صفحة منصة، ومش بيتحفظ كقراية
+                chk = str(v.get('checked') or '').strip() or day
+                if not src:
+                    refused.append(k)
+                    continue
+                try:
+                    time.strptime(chk, '%Y-%m-%d')
+                except Exception:  # noqa: BLE001
+                    bad_date.append(k)
+                    continue
+                clean[k] = {'value': val, 'source': src, 'checked': chk}
+            specs = save_type_spec(pid, tid, fields=clean,
+                                   types_checked=(day if payload.get('list') else None),
+                                   types_source=(page if payload.get('list') else None))
+            msgs = []
+            if refused:
+                msgs.append('Not saved: %s has no page. A number with no page behind it is not saved.'
+                            % ', '.join(sorted(refused)))
+            if bad_date:
+                msgs.append('Not saved: %s needs the date you read the page, as YYYY-MM-DD.'
+                            % ', '.join(sorted(bad_date)))
+            return self._json({'ok': not msgs, 'specs': specs, 'messages': msgs})
+
+        if path == '/api/exception':
+            rule = (payload.get('rule') or '').strip()
+            reason = (payload.get('reason') or '').strip()
+            if not rule:
+                return self._json({'ok': False, 'messages': ['No rule to keep.']})
+            if not reason:
+                return self._json({'ok': False,
+                                   'messages': ['Write the reason in one line, then keep it.']})
+            row = add_exception(rule, (payload.get('surface') or '').strip(),
+                                (payload.get('what') or '').strip(), reason)
+            return self._json({'ok': True, 'row': row, 'audit': audit()})
+
+        if path == '/api/telegram':
+            cfg = load_config()
+            tok = (payload.get('token') or '').strip()
+            if tok:
+                cfg['tg_token'] = tok
+                cfg.pop('tg_chat', None)          # توكن جديد = ربط جديد
+            if payload.get('time'):
+                cfg['tg_time'] = payload['time'].strip()
+            if payload.get('chat_id'):
+                cfg['tg_chat'] = payload['chat_id'].strip()
+            save_config(cfg)
+            if payload.get('action') == 'connect':
+                tok = load_config().get('tg_token')
+                if not tok:
+                    return self._json({'ok': False, 'message': 'Paste the bot token first.'})
+                upd = tg_call(tok, 'getUpdates', {'limit': 20})
+                if not upd.get('ok'):
+                    return self._json({'ok': False, 'message': upd.get('message')})
+                chat = None
+                for u in reversed(upd.get('result') or []):
+                    msg = u.get('message') or u.get('channel_post') or {}
+                    if msg.get('chat', {}).get('id'):
+                        chat = msg['chat']['id']
+                        break
+                if chat is None:
+                    return self._json({'ok': False, 'message':
+                                       'No chat yet. Open your bot in Telegram, send it any message, then press Connect again.'})
+                save_config({'tg_chat': chat})
+                res = send_digest(load_config(), late=False)
+                return self._json({'ok': bool(res.get('ok')),
+                                   'message': 'Connected. A test message is on its way.' if res.get('ok')
+                                   else res.get('message'),
+                                   'state': telegram_state()})
+            if payload.get('action') == 'send':
+                res = send_digest(load_config(), late=False)
+                return self._json({'ok': bool(res.get('ok')),
+                                   'message': res.get('message') or 'Sent.',
+                                   'state': telegram_state()})
+            return self._json({'ok': True, 'state': telegram_state()})
+
+        if path == '/api/month':
+            cfg = load_config()
+            key = (payload.get('key') or month_key()).strip()
+            ms = cfg.get('months') or {}
+            m = ms.get(key) or {}
+            if 'theme' in payload:
+                m['theme'] = (payload.get('theme') or '').strip()
+            if 'anchor' in payload:
+                cfg['anchor'] = (payload.get('anchor') or '').strip()
+            if 'topics' in payload and isinstance(payload['topics'], list):
+                rows = []
+                for t in payload['topics'][:40]:
+                    title = (t.get('title') or '').strip()
+                    if not title:
+                        continue
+                    rows.append({'id': t.get('id') or ('m%s-%d' % (key.replace('-', ''), len(rows) + 1)),
+                                 'title': title, 'pillar': (t.get('pillar') or '').strip()})
+                m['topics'] = rows
+            ms[key] = m
+            cfg['months'] = ms
+            save_config(cfg)
+            return self._json({'ok': True, 'month': current_month(),
+                               'assignment': decide(), 'week': week_state()})
+
+        if path == '/api/stage':
+            pid = (payload.get('pid') or '').strip()
+            stage = (payload.get('stage') or '').strip()
+            if pid and stage in PIPE:
+                log_event(kind='stage', pid=pid, stage=stage)
+            return self._json({'ok': True, 'assignment': decide()})
+
+        if path == '/api/boxes':
+            cfg = load_config()
+            boxes = cfg.get('boxes') or {}
+            for biz in ('Launch', 'Growth'):
+                if isinstance(payload.get(biz), dict):
+                    boxes[biz] = {k: (float(v) if str(v).strip() not in ('', 'None') else None)
+                                  for k, v in payload[biz].items()}
+            cfg['boxes'] = boxes
+            save_config(cfg)
+            return self._json({'ok': True, 'assignment': decide(), 'boxes': boxes})
+
+        if path == '/api/week':
+            cfg = load_config()
+            if 'capacity_hours' in payload:
+                cfg['capacity_hours'] = payload.get('capacity_hours') or None
+            if 'hours_per_piece' in payload:
+                cfg['hours_per_piece'] = payload.get('hours_per_piece') or None
+            if 'setup_minutes' in payload:
+                cfg['setup_minutes'] = payload.get('setup_minutes') or None
+            if 'buffer_pct' in payload:
+                cfg['buffer_pct'] = payload.get('buffer_pct') or None
+            if 'rhythm' in payload and isinstance(payload['rhythm'], list):
+                rows = []
+                for r in payload['rhythm'][:7]:
+                    rows.append({'day': int(r.get('day') or 0),
+                                 'topic': (r.get('topic') or '').strip(),
+                                 'format': (r.get('format') or '').strip(),
+                                 'time': (r.get('time') or '').strip(),
+                                 'reactive': bool(r.get('reactive')),
+                                 'reply': (r.get('reply') or '').strip()})
+                cfg['rhythm'] = rows
+            if 'planned_mix' in payload and isinstance(payload['planned_mix'], dict):
+                vals = {}
+                for k, v in payload['planned_mix'].items():
+                    try:
+                        f = float(v)
+                    except Exception:  # noqa: BLE001
+                        continue
+                    if f > 0:
+                        vals[k] = f
+                total = sum(vals.values())
+                if abs(total - 100) > 0.01:
+                    return self._json({'ok': False, 'messages': [
+                        'The mix has to add up to 100. It adds up to %g now, %s %g.'
+                        % (round(total, 1), 'short by' if total < 100 else 'over by',
+                           round(abs(100 - total), 1))], 'total': round(total, 1)})
+                cfg['planned_mix'] = vals
+            save_config(cfg)
+            return self._json({'ok': True, 'week': week_state(), 'assignment': decide()})
+
+        if path == '/api/reading':
+            try:
+                strangers = int(payload.get('strangers') or 0)
+                repeats = int(payload.get('repeats') or 0)
+            except Exception:  # noqa: BLE001
+                return self._json({'ok': False, 'messages': ['The readings are numbers.']})
+            log_event(kind='reading', strangers=strangers, repeats=repeats)
+            obj = (payload.get('objection') or '').strip()
+            if obj:
+                log_event(kind='objection', text=obj)
+            return self._json({'ok': True, 'assignment': decide(), 'state': state_model()})
+
+        if path == '/api/backup':
+            res = backup_now(force=True)
+            return self._json({'ok': bool(res.get('ok')), 'result': res,
+                               'health': data_health()})
+
+        if path == '/api/restore':
+            res = restore_from_backup((payload.get('path') or '').strip() or None)
+            return self._json({'ok': bool(res.get('ok')), 'result': res,
+                               'health': data_health(), 'assignment': decide(),
+                               'state': state_model()})
+
+        if path == '/api/update':
+            try:
+                with LOCK:
+                    res = do_update((payload.get('zip') or '').strip())
+            except Exception:  # noqa: BLE001
+                res = {'ok': False, 'messages': ['The update stopped: ' + traceback.format_exc()]}
+            say('[update] %s' % (res.get('line') or res.get('messages')))
+            return self._json(res)
+
+        if path == '/api/piece-reading':
+            res = add_piece_reading(payload.get('pid'), payload.get('platform'),
+                                    payload.get('reach'), payload.get('engagement'),
+                                    payload.get('source'), payload.get('date'),
+                                    likes=payload.get('likes'), comments=payload.get('comments'),
+                                    shares=payload.get('shares'), saves=payload.get('saves'))
+            return self._json(res)
+
+        if path == '/api/shelf':
+            res = add_claim(payload.get('title'), payload.get('url'), payload.get('date'),
+                            payload.get('quote'), payload.get('claim'), payload.get('test'))
+            return self._json(res)
+
+        if path == '/api/refresh-spec':
+            pid = (payload.get('id') or '').strip()
+            try:
+                res = check_spec(pid)
+            except Exception:  # noqa: BLE001
+                res = {'ok': False, 'why': 'The check stopped: %s'
+                                           % traceback.format_exc().splitlines()[-1]}
+            res['state'] = spec_check_state(pid)
+            return self._json(res)
+
+        if path == '/api/reply-block':
+            mins = str(payload.get('minutes') or '').strip()
+            cfg = load_config()
+            if mins:
+                try:
+                    n = int(float(mins))
+                except Exception:  # noqa: BLE001
+                    return self._json({'ok': False, 'message': 'The minutes have to be a number.'})
+                if n <= 0 or n > 600:
+                    return self._json({'ok': False,
+                                       'message': 'The minutes have to be between 1 and 600.'})
+                cfg['reply_minutes'] = n
+                save_config(cfg)
+            if payload.get('done'):
+                if not cfg.get('reply_minutes'):
+                    return self._json({'ok': False,
+                                       'message': 'Put in how long you stayed, in minutes, then log it.'})
+                log_event(kind='reply_block', minutes=cfg['reply_minutes'],
+                          published_today=reply_block_state().get('published_today') or 0)
+                return self._json({'ok': True, 'state': reply_block_state(),
+                                   'message': 'Logged: %d minutes at the keyboard.' % cfg['reply_minutes']})
+            return self._json({'ok': True, 'state': reply_block_state(), 'message': 'Saved.'})
+
+        if path == '/api/restore-code':
+            res = restore_code()
+            tree_state(refresh=True)
+            return self._json(res)
+
+        if path == '/api/restart':
+            self._json({'ok': True})
+            restart_app()
+            return
+
+        if path == '/api/pick-zip':
+            code = ('import tkinter as tk\n'
+                    'from tkinter import filedialog\n'
+                    'r=tk.Tk(); r.withdraw(); r.attributes("-topmost", True)\n'
+                    'p=filedialog.askopenfilename(title="Choose the update zip",'
+                    ' filetypes=[("Zip","*.zip")])\n'
+                    'print(p or "")\n')
+            try:
+                pr = subprocess.run([sys.executable, '-c', code], capture_output=True,
+                                    text=True, timeout=180)
+                chosen = (pr.stdout or '').strip()
+                return self._json({'ok': bool(chosen), 'path': chosen,
+                                   'message': '' if chosen else 'No file chosen.'})
+            except Exception:  # noqa: BLE001
+                return self._json({'ok': False,
+                                   'message': 'No file picker on this machine. Type the path.'})
+
+        self._send(404, 'not found', 'text/plain; charset=utf-8')
+
+
+def main():
+    global APP_VERSION, VERSION_NOTE
+    rep = repair_update_if_needed()
+    if rep.get('repaired'):
+        APP_VERSION, VERSION_NOTE = read_version()
+    token = secrets.token_urlsafe(8)
+    Handler.token = token
+    host = '0.0.0.0'
+    srv = ThreadingHTTPServer((host, 0), Handler)
+    port = srv.server_address[1]
+    Handler.port = port
+    local = 'http://127.0.0.1:%d/t/%s/' % (port, token)
+    ip = lan_ip()
+    phone = ('http://%s:%d/t/%s/' % (ip, port, token)) if ip else ''
+
+    say('%s %s' % (APP_NAME, APP_VERSION))
+    if rep.get('repaired'):
+        say(rep.get('line') or 'The last update did not finish; the previous build is back.')
+    t = tree_state(refresh=True)
+    if t.get('ok') is False:
+        say('The app folder is not one build: %s. Copy the update zip over this folder again, '
+            'or press "Put the last build back" on the screen.'
+            % ', '.join((t.get('bad') or []) + (t.get('gone') or []))[:300])
+    say('On this machine: %s' % local)
+    if phone:
+        say('On your phone, same Wi-Fi: %s' % phone)
+    say('Data folder: %s' % DATA_DIR)
+    try:
+        h = data_health()
+        say('Record: %d events, %d bytes.' % (h['events'], h['bytes']))
+        for f in h['findings']:
+            say('[%s] %s' % (f['level'].upper(), f['text']))
+        if h.get('newest'):
+            say('Newest backup: %s' % h['newest']['path'])
+    except Exception:  # noqa: BLE001
+        say('The record check did not finish: %s' % traceback.format_exc().splitlines()[-1])
+    threading.Thread(target=backup_watch, daemon=True).start()
+    threading.Thread(target=read_watch, daemon=True).start()
+    say('Close this window to stop the app.')
+    threading.Thread(target=digest_watch, daemon=True).start()
+    threading.Timer(0.6, lambda: webbrowser.open(local)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        say('Stopped.')
+    finally:
+        srv.server_close()
+
+
+if __name__ == '__main__':
+    main()

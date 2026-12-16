@@ -1,0 +1,442 @@
+{
+ "id": "facebook",
+ "order": 1,
+ "name": "Facebook",
+ "distribution": "Follower feed and groups",
+ "strongest": "Photographs, events, group posts",
+ "hours": 2,
+ "targeting": "Location, interests, customer lists",
+ "first_job": "Local reach and events",
+ "book": "Ch 235, Diagram 2 (Platform profile matrix)",
+ "ratios": "The book's four defaults: 16 to 9 (1920 by 1080, horizontal), 9 to 16 (1080 by 1920, vertical), 1 to 1 (1080 by 1080, square), 4 to 5 (1080 by 1350, portrait). Ch 171 section 2: each platform publishes its own current specification in its help pages, and those pages override these defaults.",
+ "checked": "2026-12-16",
+ "platform_page": "https://www.facebook.com/help/search/?q=character+limit+post",
+ "book_name": "",
+ "name_note": "",
+ "fields": {
+  "caption_char_limit": {
+   "label": "Caption or post character limit",
+   "value": null,
+   "source": "https://www.facebook.com/help/search/?q=character+limit+post",
+   "checked": "2026-12-16",
+   "quote": "Facebook Help Center search for 'character limit post' returns no article stating a post text limit.",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/help/search/?q=character+limit+post",
+     "checked": "2026-12-16",
+     "quote": "Facebook Help Center search for 'character limit post' returns no article stating a post text limit."
+    },
+    {
+     "url": "https://developers.facebook.com/docs/graph-api/reference/post/",
+     "checked": "2026-12-16",
+     "quote": "Graph API Post reference documents the object but publishes no maximum message length."
+    }
+   ],
+   "note": "Not published officially. The widely repeated 63,206 figure does not appear on any Facebook help or developer page reachable today.",
+   "flags": [
+    "api only"
+   ]
+  },
+  "caption_recommended_length": {
+   "label": "Recommended caption length",
+   "value": "Ads only: 50-150 characters (organic: none published)",
+   "source": "https://www.facebook.com/business/ads-guide/image/facebook-feed",
+   "checked": "2026-12-16",
+   "quote": "Primary Text: 50-150 characters",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/business/ads-guide/image/facebook-feed",
+     "checked": "2026-12-16",
+     "quote": "Primary Text: 50-150 characters"
+    }
+   ],
+   "note": "Meta Ads Guide publishes 50-150 characters for Facebook Feed image ad primary text. That is an ad-placement recommendation, not organic post guidance; no organic recommendation is published.",
+   "flags": [
+    "ads only"
+   ]
+  },
+  "image_aspect_ratio": {
+   "label": "Image ratio",
+   "value": "Ads only: 4:5 (organic: none published)",
+   "source": "https://www.facebook.com/business/ads-guide/image/facebook-feed",
+   "checked": "2026-12-16",
+   "quote": "Ratio: 4:5 ... Minimum Height: 4:5 ratio - 750 pixels ... Aspect Ratio Tolerance: 3%",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/business/ads-guide/image/facebook-feed",
+     "checked": "2026-12-16",
+     "quote": "Ratio: 4:5 ... Minimum Height: 4:5 ratio - 750 pixels ... Aspect Ratio Tolerance: 3%"
+    }
+   ],
+   "note": "No organic feed-image ratio is published. Meta Ads Guide gives 4:5 for the Facebook Feed image placement (minimum width 600 px, minimum height 750 px, 30 MB max file).",
+   "flags": [
+    "ads only"
+   ]
+  },
+  "image_pixel_dimensions": {
+   "label": "Image pixel size",
+   "value": "Ads only: 1440 x 1800 (organic: none published)",
+   "source": "https://www.facebook.com/business/ads-guide/image/facebook-feed",
+   "checked": "2026-12-16",
+   "quote": "Resolution: 1440 x 1800 pixels",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/business/ads-guide/image/facebook-feed",
+     "checked": "2026-12-16",
+     "quote": "Resolution: 1440 x 1800 pixels"
+    }
+   ],
+   "note": "1440 x 1800 is the Meta Ads Guide figure for Facebook Feed image ads. Facebook publishes no organic feed-image pixel size.",
+   "flags": [
+    "ads only"
+   ]
+  },
+  "video_max_duration": {
+   "label": "Longest run time",
+   "value": "Ads: 1 s to 241 min; Page reels via API: 3-90 s (organic: none published)",
+   "source": "https://www.facebook.com/business/ads-guide/video/facebook-feed",
+   "checked": "2026-12-16",
+   "quote": "Video Duration: 1 second to 241 minutes",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/business/ads-guide/video/facebook-feed",
+     "checked": "2026-12-16",
+     "quote": "Video Duration: 1 second to 241 minutes"
+    },
+    {
+     "url": "https://developers.facebook.com/docs/video-api/guides/reels-publishing/",
+     "checked": "2026-12-16",
+     "quote": "Duration | 3 to 90 seconds. A reel published as a story on a Facebook Page can not exceed 60 seconds."
+    }
+   ],
+   "note": "Conflicting official signals, reported as found: Meta Ads Guide gives 1 second to 241 minutes for Facebook Feed video ads; the Reels Publishing API enforces 3-90 seconds for Page reels. Facebook's Help Center search states that all videos except Stories and Live are now Reels 'with no length or orientation restrictions', so the organic limit is effectively unpublished.",
+   "flags": [
+    "ads only",
+    "api only",
+    "sources disagree"
+   ]
+  },
+  "video_max_file_size": {
+   "label": "Maximum file size",
+   "value": "Ads only: 4 GB (organic: none published)",
+   "source": "https://www.facebook.com/business/ads-guide/video/facebook-feed",
+   "checked": "2026-12-16",
+   "quote": "Maximum File Size: 4GB",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/business/ads-guide/video/facebook-feed",
+     "checked": "2026-12-16",
+     "quote": "Maximum File Size: 4GB"
+    }
+   ],
+   "note": "4 GB is the Meta Ads Guide figure for Facebook Feed video ads. No organic upload cap is published.",
+   "flags": [
+    "ads only"
+   ]
+  },
+  "video_aspect_ratio": {
+   "label": "Video ratio",
+   "value": "Ads: 4:5 at 1440x1800; Page reels: 9:16 at 1080x1920 (organic: none published)",
+   "source": "https://www.facebook.com/business/ads-guide/video/facebook-feed",
+   "checked": "2026-12-16",
+   "quote": "Ratio: 4:5 ... Resolution: 1440 x 1800 pixels",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/business/ads-guide/video/facebook-feed",
+     "checked": "2026-12-16",
+     "quote": "Ratio: 4:5 ... Resolution: 1440 x 1800 pixels"
+    },
+    {
+     "url": "https://developers.facebook.com/docs/video-api/guides/reels-publishing/",
+     "checked": "2026-12-16",
+     "quote": "Aspect Ratio | 9 x 16 ... Resolution | 1080 x 1920 pixels (recommended). Minimum is 540 x 960 pixels"
+    }
+   ],
+   "note": "Facebook Feed video ads recommend 4:5 at 1440 x 1800; Page reels require 9:16 at 1080 x 1920 recommended, 540 x 960 minimum.",
+   "flags": [
+    "ads only",
+    "api only"
+   ]
+  },
+  "carousel_max_items": {
+   "label": "Most items in one post",
+   "value": null,
+   "source": "https://www.facebook.com/business/ads-guide/carousel/facebook-feed",
+   "checked": "2026-12-16",
+   "quote": "Meta Ads Guide carousel placement (not read to a confirmed card count in this pass).",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/business/ads-guide/carousel/facebook-feed",
+     "checked": "2026-12-16",
+     "quote": "Meta Ads Guide carousel placement (not read to a confirmed card count in this pass)."
+    }
+   ],
+   "note": "Unverified. The organic multi-photo post limit is not published in Facebook Help; the carousel ad card count was not confirmed on an official page in this pass.",
+   "flags": [
+    "ads only",
+    "one page only"
+   ]
+  },
+  "story_max_duration_per_frame": {
+   "label": "Longest run time per story frame",
+   "value": null,
+   "source": "https://www.facebook.com/help/862926927385914/",
+   "checked": "2026-12-16",
+   "quote": "Stories are only visible for 24 hours, but you can revisit stories you've shared in your story archive.",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/help/862926927385914/",
+     "checked": "2026-12-16",
+     "quote": "Stories are only visible for 24 hours, but you can revisit stories you've shared in your story archive."
+    }
+   ],
+   "note": "Facebook publishes the 24-hour lifetime but no per-frame maximum duration.",
+   "flags": []
+  },
+  "story_frame_count_guidance": {
+   "label": "Story frame count",
+   "value": null,
+   "source": "https://www.facebook.com/help/126560554619115/",
+   "checked": "2026-12-16",
+   "quote": "When you share a photo, video or post to your story on Facebook, it's only visible for 24 hours.",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/help/126560554619115/",
+     "checked": "2026-12-16",
+     "quote": "When you share a photo, video or post to your story on Facebook, it's only visible for 24 hours."
+    }
+   ],
+   "note": "No frame-count guidance is published.",
+   "flags": []
+  },
+  "story_link_sticker": {
+   "label": "A link or sticker on a story",
+   "value": null,
+   "source": "https://www.facebook.com/help/862926927385914/",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/help/862926927385914/",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "Not verified in this pass. Facebook Stories do support a link sticker in the app, but no official help page stating the rule was reached.",
+   "flags": [
+    "one page only"
+   ]
+  },
+  "hashtag_guidance": {
+   "label": "Hashtags",
+   "value": null,
+   "source": "https://www.facebook.com/help/587836257914341/",
+   "checked": "2026-12-16",
+   "quote": "A hashtag must be written as a single word, without any spaces. You can include numbers in a hashtag, but punctuation and special characters (like $ and %) won't work.",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/help/587836257914341/",
+     "checked": "2026-12-16",
+     "quote": "A hashtag must be written as a single word, without any spaces. You can include numbers in a hashtag, but punctuation and special characters (like $ and %) won't work."
+    }
+   ],
+   "note": "Facebook publishes syntax rules only. No count, length or recommended-number guidance.",
+   "flags": []
+  }
+ },
+ "types": [
+  {
+   "id": "text_post_status_update",
+   "name": "Text post (status update)",
+   "specs": "No published character limit (see the text table above).",
+   "source": "https://www.facebook.com/help/search/?q=character+limit+post",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/help/search/?q=character+limit+post",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "story",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "photo_post",
+   "name": "Photo post",
+   "specs": "No published organic ratio or pixel size. Meta Ads Guide image placement: 4:5, 1440 x 1800, 30 MB max.",
+   "source": "https://www.facebook.com/business/ads-guide/image/facebook-feed",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/business/ads-guide/image/facebook-feed",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": true,
+   "book_rank": 1,
+   "book_name": "Photo post"
+  },
+  {
+   "id": "video_post",
+   "name": "Video post",
+   "specs": "Ads Guide: 1 s to 241 min, 4 GB max, 4:5 at 1440 x 1800. Organic duration unpublished.",
+   "source": "https://www.facebook.com/business/ads-guide/video/facebook-feed",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/business/ads-guide/video/facebook-feed",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "reel",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "reel",
+   "name": "Reel",
+   "specs": "9:16, 1080 x 1920 recommended (540 x 960 min), 24-60 fps, 3-90 s via the Reels API.",
+   "source": "https://developers.facebook.com/docs/video-api/guides/reels-publishing/",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://developers.facebook.com/docs/video-api/guides/reels-publishing/",
+     "checked": "2026-12-16",
+     "quote": "Aspect Ratio | 9 x 16 ... Duration | 3 to 90 seconds"
+    }
+   ],
+   "gate_shape": "reel",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "story",
+   "name": "Story",
+   "specs": "Visible 24 hours. Per-frame duration and frame count unpublished.",
+   "source": "https://www.facebook.com/help/862926927385914/",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/help/862926927385914/",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "story",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "live_video",
+   "name": "Live video",
+   "specs": "Live is a distinct type in Facebook Help. No duration, bitrate or size figure published on the pages read.",
+   "source": "https://www.facebook.com/help/862926927385914/",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/help/862926927385914/",
+     "checked": "2026-12-16",
+     "quote": "Stories are only visible for 24 hours ... (Live listed as its own type alongside Stories)"
+    }
+   ],
+   "gate_shape": "reel",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "link_post",
+   "name": "Link post",
+   "specs": "No published specs.",
+   "source": "https://www.facebook.com/help/587836257914341/",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/help/587836257914341/",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "poll",
+   "name": "Poll",
+   "specs": "No published specs.",
+   "source": "https://www.facebook.com/help/539221821515828/",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/help/539221821515828/",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "photo_album",
+   "name": "Photo album",
+   "specs": "No published item count or per-image specs.",
+   "source": "https://www.facebook.com/help/search/?q=post+types+photos+videos+reels",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/help/search/?q=post+types+photos+videos+reels",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "event",
+   "name": "Event",
+   "specs": "Listed as its own Help section; no publishing specs published.",
+   "source": "https://www.facebook.com/help/126560554619115/",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/help/126560554619115/",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": true,
+   "book_rank": 2,
+   "book_name": "Event"
+  },
+  {
+   "id": "fundraiser",
+   "name": "Fundraiser",
+   "specs": "Listed as its own Help section; no publishing specs published.",
+   "source": "https://www.facebook.com/help/126560554619115/",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/help/126560554619115/",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": false,
+   "book_rank": null
+  }
+ ],
+ "types_checked": "2026-12-16",
+ "types_source": "social-platform-publishing-specs-2026-12-16-0d3f50b9.json",
+ "spec_read": "2026-12-16",
+ "spec_source": "social-platform-publishing-specs-2026-12-16-0d3f50b9.json"
+}
