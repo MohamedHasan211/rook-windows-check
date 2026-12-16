@@ -858,9 +858,22 @@ function screenSetup() {
         el('div', {}, [el('div', { text: l.check }), el('div', { class: 'num', text: l.detail || '' })])
       ]));
     });
-    out.appendChild(el('button', { class: 'btn ghost', type: 'button', style: 'margin-top:12px', onclick: function () {
-      navigator.clipboard.writeText(JSON.stringify(S.check, null, 1)).then(function () { toast('The result is on the clipboard.'); });
-    } }, ['Copy the result']));
+    const asText = function () {
+      const head = 'Rook check report · ' + ((S.version && S.version.version) || '?') +
+        ' · ' + new Date().toISOString() + '\n' + (S.check.summary || '') + '\n';
+      return head + (S.check.lines || []).map(function (l) {
+        return (l.ok ? 'PASS' : 'FAIL') + ' | ' + l.check + ' | ' + (l.detail || '');
+      }).join('\n') + '\n';
+    };
+    out.appendChild(el('div', { class: 'row', style: 'margin-top:12px' }, [
+      el('button', { class: 'btn ghost', type: 'button', onclick: function () {
+        navigator.clipboard.writeText(asText()).then(function () { toast('The report is on the clipboard.'); });
+      } }, ['Copy the report']),
+      el('button', { class: 'btn ghost', type: 'button', onclick: async function () {
+        const r = await window.rook.saveReport(asText());
+        toast(r.ok ? ('Written to ' + r.path) : (r.canceled ? 'Not saved.' : (r.error || 'Not saved.')));
+      } }, ['Save the report'])
+    ]));
   }
   cc.appendChild(out);
   s.appendChild(cc);

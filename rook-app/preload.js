@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('rook', {
   logTail: (n) => ipcRenderer.invoke('app:log-tail', n || 40),
   pickFile: () => ipcRenderer.invoke('app:pick-file'),
   pickFolder: () => ipcRenderer.invoke('app:pick-folder'),
+  saveReport: (text) => ipcRenderer.invoke('app:save-report', text),
   worker: {
     status: () => ipcRenderer.invoke('worker:status'),
     set: (payload) => ipcRenderer.invoke('worker:set', payload || {}),

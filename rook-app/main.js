@@ -232,6 +232,19 @@ ipcMain.handle('app:log-tail', function (evt, n) {
 
 ipcMain.handle('app:relaunch', function () { app.relaunch(); app.exit(0); return { ok: true }; });
 
+ipcMain.handle('app:save-report', async function (evt, text) {
+  const r = await dialog.showSaveDialog(win, {
+    title: 'Save the check report',
+    defaultPath: path.join(app.getPath('downloads') || DATA_DIR, 'rook-check-report.txt'),
+    filters: [{ name: 'Text', extensions: ['txt'] }]
+  });
+  if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+  try {
+    fs.writeFileSync(r.filePath, String(text || ''), 'utf8');
+    return { ok: true, path: r.filePath };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+
 ipcMain.handle('worker:status', function () { return { ok: true, status: worker ? worker.status() : null }; });
 ipcMain.handle('worker:set', function (evt, payload) {
   const p = payload || {};
@@ -478,48 +491,76 @@ ipcMain.handle('update:set-folder', function (evt, folder) {
    questions that prove the bridge, prints them, and exits. No window. The runner
    can call it on an installed build and read the answer. */
 
+function argValue(name) {
+  const i = process.argv.indexOf(name);
+  if (i >= 0 && process.argv[i + 1]) return process.argv[i + 1];
+  const eq = process.argv.find(function (a) { return a.indexOf(name + '=') === 0; });
+  return eq ? eq.slice(name.length + 1) : '';
+}
+
 async function coreSmoke() {
-  /* No tray, no window, no login item, no worker: this path only asks the core and
-     then ends the process explicitly. app.exit() is used rather than app.quit(),
-     because quit runs the close-to-tray path and that is what held the process open. */
+  /* No tray, no window, no login item, no worker: this path only asks the core and then
+     ends the process explicitly with app.exit(), never app.quit(), because quit runs the
+     close-to-tray path.
+
+     A Windows GUI-subsystem process cannot be relied on to write to an inherited stdout,
+     so every line also goes into a report file when --report is given, and the first and
+     last steps are written into startup.log. A crash then still leaves a trace of how far
+     it got. */
+  const reportPath = argValue('--report');
+  const report = [];
+  function emit(line) {
+    console.log(line);
+    report.push(line);
+    if (reportPath) {
+      try { fs.writeFileSync(reportPath, report.join('\r\n') + '\r\n', 'utf8'); } catch (e) {}
+    }
+  }
   let code = 1;
+  log('smoke: first step');
+  emit('ROOK-SMOKE smoke: first step (report ' + (reportPath || 'not requested') + ')');
   ensureDirs();
   migrateOldRecord();
   const started = startCore();
-  console.log('ROOK-SMOKE start ' + JSON.stringify(started));
+  emit('ROOK-SMOKE start ' + JSON.stringify(started));
   if (!started.ok) {
-    console.log('ROOK-SMOKE FAILED ' + started.error);
+    emit('ROOK-SMOKE the core could not be started: ' + started.error);
+    code = 1;
   } else {
     try {
       const ping = await bridge.call('ping');
-      console.log('ROOK-SMOKE ping ' + JSON.stringify(ping));
+      emit('ROOK-SMOKE ping ' + JSON.stringify(ping));
       const state = await bridge.call('state', {}, 180000);
-      console.log('ROOK-SMOKE state keys=' + Object.keys(state).length +
+      emit('ROOK-SMOKE state keys=' + Object.keys(state).length +
         ' version=' + state.app.version +
         ' engine=' + ((state.judge || {}).engine_version || 'none'));
       const sc = await bridge.call('self-check', {}, 300000);
-      console.log('ROOK-SMOKE self-check ' + sc.summary);
+      emit('ROOK-SMOKE self-check ' + sc.summary);
       sc.lines.forEach(function (l) {
-        console.log('ROOK-SMOKE ' + (l.ok ? 'PASS' : 'FAIL') + ' | ' + l.check + ' | ' + l.detail);
+        emit('ROOK-SMOKE ' + (l.ok ? 'PASS' : 'FAIL') + ' | ' + l.check + ' | ' + l.detail);
       });
-      console.log('ROOK-SMOKE app ' + JSON.stringify({
+      emit('ROOK-SMOKE app ' + JSON.stringify({
         version: app.getVersion(), electron: process.versions.electron,
         platform: process.platform, arch: process.arch,
         resources: process.resourcesPath, data: DATA_DIR }));
       code = sc.ok ? 0 : 2;
     } catch (e) {
-      console.log('ROOK-SMOKE FAILED ' + (e && e.message || e));
+      emit('ROOK-SMOKE the core did not answer: ' + ((e && e.message) || e));
       try {
         const lines = fs.readFileSync(LOG_FILE, 'utf8').trim().split('\n').slice(-12);
-        lines.forEach(function (l) { console.log('ROOK-SMOKE log ' + l); });
+        lines.forEach(function (l) { emit('ROOK-SMOKE log ' + l); });
       } catch (e2) {}
       code = 1;
     }
   }
-  /* the core is a child process: if it is left running it holds this process's pipes
-     open and the caller waits for an exit that never looks like one */
   try { if (bridge) bridge.stop(); } catch (e) {}
-  console.log('ROOK-SMOKE exit path: app.exit(' + code + '), core stopped, no tray, no window, no login item');
+  emit('ROOK-SMOKE exit path: app.exit(' + code + '), core stopped, no tray, no window, no login item');
+  log('smoke: last step, exit ' + code);
+  if (reportPath) {
+    try {
+      fs.appendFileSync(LOG_FILE, new Date().toISOString() + '  smoke report written to ' + reportPath + '\n');
+    } catch (e) {}
+  }
   setTimeout(function () { app.exit(code); }, 150);
 }
 

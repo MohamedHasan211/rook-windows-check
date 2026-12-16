@@ -22,7 +22,7 @@ const ELECTRON_VERSION = process.env.ROOK_ELECTRON || '45.6.2';
 const ELECTRON_URL = 'https://github.com/electron/electron/releases/download/v' +
   ELECTRON_VERSION + '/electron-v' + ELECTRON_VERSION + '-win32-x64.zip';
 
-const APP_FILES = ['main.js', 'preload.js', 'updater.js', 'bridge.js', 'package.json', 'VERSION',
+const APP_FILES = ['main.js', 'preload.js', 'updater.js', 'bridge.js', 'worker.js', 'package.json', 'VERSION',
                    'ui', 'seed', 'brand-src', 'platforms', 'tools', 'core'];
 
 function log(m) { console.log('[build] ' + m); }
@@ -69,6 +69,42 @@ function stampVersion(appDir, version) {
   fs.writeFileSync(pkgFile, JSON.stringify(pkg, null, 2) + '\n', 'utf8');
 }
 
+/* The app must carry every local module main.js requires. A build that leaves one
+   out still assembles and still matches its own manifest, so check the requires
+   against the copied tree and stop the build if one is missing. */
+function verifyLocalRequires(dest) {
+  const seen = new Set();
+  const missing = [];
+  const scan = function (dir) {
+    for (const name of fs.readdirSync(dir)) {
+      const p = path.join(dir, name);
+      const st = fs.statSync(p);
+      if (st.isDirectory()) {
+        if (name === 'node_modules' || name === 'python') continue;
+        if (path.dirname(p) === path.join(dest, 'core') && name === 'burhan-engine') continue;
+        scan(p);
+        continue;
+      }
+      if (!name.endsWith('.js')) continue;
+      const text = fs.readFileSync(p, 'utf8');
+      const re = /require\('\.\/([A-Za-z0-9_\-]+)'\)/g;
+      let m;
+      while ((m = re.exec(text))) {
+        const target = path.join(path.dirname(p), m[1]);
+        if (!seen.has(target)) {
+          seen.add(target);
+          const ok = fs.existsSync(target + '.js') || fs.existsSync(target) ||
+                     fs.existsSync(path.join(target, 'index.js'));
+          if (!ok) missing.push(path.relative(dest, target));
+        }
+      }
+    }
+  };
+  scan(dest);
+  if (missing.length) throw new Error('the build left out local modules: ' + missing.join(', '));
+  log('local requires: ' + seen.size + ' checked, all present');
+}
+
 function copyApp(dest) {
   fs.mkdirSync(dest, { recursive: true });
   for (const name of APP_FILES) {
@@ -109,6 +145,7 @@ async function main() {
   fs.rmSync(appDir, { recursive: true, force: true });
   copyApp(appDir);
   stampVersion(appDir, version);
+  verifyLocalRequires(appDir);
   log('app assembled in resources/app · package.json version stamped ' + version);
 
   const doc = makeManifest(appDir, version);
