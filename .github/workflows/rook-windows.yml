@@ -26,7 +26,8 @@ jobs:
           Write-Host "files in the tree: $((Get-ChildItem $root -Recurse -File).Count)"
           Write-Host "VERSION: $((Get-Content (Join-Path $root 'VERSION'))[0])"
           Write-Host "MANIFEST.json present: $(Test-Path (Join-Path $root 'MANIFEST.json'))"
-          Write-Host "engine tests present: $((Get-ChildItem (Join-Path $root 'burhan-engine') -Filter 'test*' -Recurse -File -ErrorAction SilentlyContinue).Count)"
+          Write-Host "engine test files present: $((Get-ChildItem (Join-Path $root 'burhan-engine\tests') -Recurse -File -ErrorAction SilentlyContinue).Count)"
+          Write-Host "run_tests.py present: $(Test-Path (Join-Path $root 'burhan-engine\run_tests.py'))"
       - name: 1 and 2 it starts, serves the page, and the judgment section loads the engine
         shell: pwsh
         run: |
@@ -61,8 +62,10 @@ jobs:
           if ($j.why) { throw "the section reports a missing module: $($j.why)" }
 
           Write-Host "--- the engine's own tests, from the tree root ---"
+          Push-Location $root
           $out = python burhan-engine/run_tests.py 2>&1 | Out-String
           $code = $LASTEXITCODE
+          Pop-Location
           Write-Host $out
           Write-Host "engine tests exit code: $code"
           if ($code -ne 0) { throw "the engine's own tests did not pass on Windows (exit $code)" }
