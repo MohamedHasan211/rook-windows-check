@@ -63,7 +63,10 @@ jobs:
           $exe = Join-Path $env:ROOK_STAGE "Rook.exe"
           $out = Join-Path $env:RUNNER_TEMP "rook-smoke.txt"
           $err = Join-Path $env:RUNNER_TEMP "rook-smoke.err.txt"
-          $p = Start-Process -FilePath $exe -ArgumentList "--core-smoke" -WorkingDirectory $env:ROOK_STAGE -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
+          # through cmd with a redirect: an Electron app on Windows is a GUI binary, and
+          # Start-Process -RedirectStandardOutput can leave its console output empty.
+          $cmd = Join-Path $env:SystemRoot "System32\cmd.exe"
+          $p = Start-Process -FilePath $cmd -ArgumentList "/c", "`"$exe`" --core-smoke > `"$out`" 2>&1" -WorkingDirectory $env:ROOK_STAGE -PassThru -WindowStyle Hidden
           $waited = 0
           while (-not $p.HasExited -and $waited -lt 180) { Start-Sleep -Seconds 2; $waited += 2; $p.Refresh() }
           if ($p.HasExited) {
@@ -77,6 +80,9 @@ jobs:
           Write-Host "--- ROOK-SMOKE output, verbatim ---"
           if (Test-Path $out) { Get-Content $out }
           if (Test-Path $err) { $e = Get-Content $err -Raw; if ($e) { Write-Host "--- stderr ---"; Write-Host $e } }
+          $appLog = Join-Path $env:APPDATA "Rook\startup.log"
+          Write-Host "--- the app's own startup.log, last 20 lines ---"
+          if (Test-Path $appLog) { Get-Content $appLog | Select-Object -Last 20 } else { Write-Host "(no startup.log at $appLog)" }
           if (-not (Test-Path $out)) { throw "the smoke wrote no output at all" }
           $text = Get-Content $out -Raw
           $lines = $text -split "`n"
