@@ -22,7 +22,7 @@ jobs:
           Write-Host "system python on the image: $(python --version 2>&1)"
           $app = Join-Path $env:GITHUB_WORKSPACE "rook-app"
           Write-Host "files in the checkpoint: $((Get-ChildItem $app -Recurse -File).Count)"
-          Write-Host "VERSION: $((Get-Content (Join-Path $app 'VERSION'))[0])"
+          Write-Host "VERSION: $((@(Get-Content (Join-Path $app 'VERSION'))[0]))"
           Write-Host "session: $([System.Environment]::UserInteractive) interactive=$([Environment]::UserInteractive)"
       - name: 1 build it the way Rakza is built
         shell: pwsh
@@ -39,7 +39,8 @@ jobs:
           Write-Host "fetch-python exit: $c1, assemble-app exit: $c2"
           if ($c1 -ne 0) { throw "fetch-python.js failed with $c1" }
           if ($c2 -ne 0) { throw "assemble-app.js failed with $c2" }
-          $ver = ((Get-Content (Join-Path $app 'VERSION'))[0]).Trim()
+          # @() keeps a one-line VERSION a list: without it [0] is a char and .Trim() throws
+          $ver = (@(Get-Content (Join-Path $app 'VERSION'))[0]).Trim()
           $stage = Join-Path $app "build\out\Rook-$ver"
           Write-Host "assembled folder: $stage"
           if (-not (Test-Path (Join-Path $stage 'Rook.exe'))) { throw "no Rook.exe in $stage" }
