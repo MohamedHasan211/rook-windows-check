@@ -107,8 +107,14 @@ jobs:
           if (-not $url) { if (Test-Path $log) { Get-Content $log }; throw "the 1.6.0 folder did not start" }
           Write-Host "running from the 1.6.0 folder at $url"
           Write-Host "the running app reports: $((Invoke-RestMethod -Uri ($url + 'api/state')).version)"
-          $dataBefore = @(Get-ChildItem $env:ROOK_DATA -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name):$($_.Length)" })
-          Write-Host "data before the update: $(if ($dataBefore.Count) { $dataBefore -join ', ' } else { '(no data files yet)' })"
+          function UserData {
+            Get-ChildItem $env:ROOK_DATA -File -ErrorAction SilentlyContinue |
+              Where-Object { $_.Name -in @('settings.json', 'shelf.json', 'events.jsonl') } |
+              ForEach-Object { "$($_.Name):$($_.Length):$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)" }
+          }
+          $dataBefore = @(UserData)
+          Write-Host "his data before the update: $(if ($dataBefore.Count) { $dataBefore -join ', ' } else { '(no data files yet)' })"
+          Write-Host "everything under the data folder before: $((Get-ChildItem $env:ROOK_DATA -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Replace($env:ROOK_DATA,'') }) -join ', ')"
 
           $body = @{ zip = $zip } | ConvertTo-Json
           $res = Invoke-RestMethod -Uri ($url + "api/update") -Method Post -Body $body -ContentType "application/json"
@@ -121,9 +127,12 @@ jobs:
           $state = Invoke-RestMethod -Uri ($url + "api/state")
           Write-Host ("the running app still answers after its files were replaced: judge.engine={0}" -f $state.judge.engine)
           Write-Host ("tree check after the update: " + ($state.tree | ConvertTo-Json -Compress -Depth 4))
-          $dataAfter = @(Get-ChildItem $env:ROOK_DATA -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name):$($_.Length)" })
-          Write-Host "data after the update: $(if ($dataAfter.Count) { $dataAfter -join ', ' } else { '(no data files yet)' })"
-          if (($dataBefore -join ',') -ne ($dataAfter -join ',')) { throw "the data folder changed during the update" }
+          $dataAfter = @(UserData)
+          Write-Host "his data after the update: $(if ($dataAfter.Count) { $dataAfter -join ', ' } else { '(no data files yet)' })"
+          Write-Host "everything under the data folder after: $((Get-ChildItem $env:ROOK_DATA -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Replace($env:ROOK_DATA,'') }) -join ', ')"
+          # the updater keeps its own update.log and a rollback copy in the data folder; that is
+          # its own record, not his data. His files must come through byte for byte.
+          if (($dataBefore -join ',') -ne ($dataAfter -join ',')) { throw "his own data files changed during the update" }
           Write-Host "files in the updated folder: $((Get-ChildItem $old -Recurse -File).Count)"
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 1
