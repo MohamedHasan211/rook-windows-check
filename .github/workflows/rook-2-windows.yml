@@ -57,6 +57,25 @@ jobs:
           Write-Host "--- build.json ---"
           if (Test-Path (Join-Path $app 'build\out\build.json')) { Get-Content (Join-Path $app 'build\out\build.json') }
           "ROOK_STAGE=$stage" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: every local require in the packaged app resolves
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:ROOK_STAGE "resources\app"
+          $bad = @()
+          foreach ($f in @('main.js', 'preload.js', 'updater.js', 'bridge.js', 'worker.js')) {
+            $p = Join-Path $app $f
+            if (-not (Test-Path $p)) { $bad += "$f is not in the package at all"; continue }
+            $text = Get-Content $p -Raw
+            foreach ($m in [regex]::Matches($text, "require\(\s*['""]\./([^'""]+)['""]\s*\)")) {
+              $rel = $m.Groups[1].Value
+              $cand = Join-Path $app $rel
+              if (-not ((Test-Path $cand) -or (Test-Path "$cand.js") -or (Test-Path "$cand.json"))) {
+                $bad += "$f requires ./$rel and it is not in the package"
+              }
+            }
+          }
+          if ($bad.Count) { $bad | ForEach-Object { Write-Host "MISSING REQUIRE: $_" }; throw "the packaged app is missing files it requires" }
+          Write-Host "every local require in the packaged app resolves"
       - name: 2 the core smoke, through the same bridge the screens use
         shell: pwsh
         run: |
@@ -66,7 +85,9 @@ jobs:
           # through cmd with a redirect: an Electron app on Windows is a GUI binary, and
           # Start-Process -RedirectStandardOutput can leave its console output empty.
           $cmd = Join-Path $env:SystemRoot "System32\cmd.exe"
-          $p = Start-Process -FilePath $cmd -ArgumentList "/c", "`"$exe`" --core-smoke > `"$out`" 2>&1" -WorkingDirectory $env:ROOK_STAGE -PassThru -WindowStyle Hidden
+          $report = "C:\rook-smoke.txt"
+          if (Test-Path $report) { Remove-Item $report -Force -ErrorAction SilentlyContinue }
+          $p = Start-Process -FilePath $cmd -ArgumentList "/c", "`"$exe`" --core-smoke --report `"$report`" > `"$out`" 2>&1" -WorkingDirectory $env:ROOK_STAGE -PassThru -WindowStyle Hidden
           $waited = 0
           while (-not $p.HasExited -and $waited -lt 180) { Start-Sleep -Seconds 2; $waited += 2; $p.Refresh() }
           if ($p.HasExited) {
@@ -77,6 +98,8 @@ jobs:
           }
           $smokeExited = $p.HasExited
           $smokeCode = if ($smokeExited) { $p.ExitCode } else { $null }
+          Write-Host "--- the app's own report file, verbatim ---"
+          if (Test-Path "C:\rook-smoke.txt") { Get-Content "C:\rook-smoke.txt" } else { Write-Host "(no report file at C:\rook-smoke.txt)" }
           Write-Host "--- ROOK-SMOKE output, verbatim ---"
           if (Test-Path $out) { Get-Content $out }
           if (Test-Path $err) { $e = Get-Content $err -Raw; if ($e) { Write-Host "--- stderr ---"; Write-Host $e } }
@@ -85,6 +108,10 @@ jobs:
           if (Test-Path $appLog) { Get-Content $appLog | Select-Object -Last 20 } else { Write-Host "(no startup.log at $appLog)" }
           if (-not (Test-Path $out)) { throw "the smoke wrote no output at all" }
           $text = Get-Content $out -Raw
+          if ([string]::IsNullOrWhiteSpace($text) -and (Test-Path "C:\rook-smoke.txt")) {
+            Write-Host "the console was empty; judging from the report file the app wrote itself"
+            $text = Get-Content "C:\rook-smoke.txt" -Raw
+          }
           $lines = $text -split "`n"
           $startLine = ($lines | Where-Object { $_ -match 'ROOK-SMOKE start' } | Select-Object -First 1)
           $interpLine = ($lines | Where-Object { $_ -match '\| Interpreter \|' } | Select-Object -First 1)
