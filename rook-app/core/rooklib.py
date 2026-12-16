@@ -28,10 +28,7 @@ import time
 import traceback
 import urllib.parse
 import urllib.request
-import webbrowser
 import zipfile
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import unquote, urlparse
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # core/ sits inside the app folder, so the app folder is one level up
 APP_NAME = 'Rook'
@@ -1599,7 +1596,23 @@ def save_type_spec(pid, tid, fields=None, types_checked=None, types_source=None)
     return platform_specs()
 
 
-def piece_brief(pillar=None, topic_id=None, platform=None, format_id=None):
+LANG_LINES = {
+    'eg_ar': 'Copy language: plain Egyptian Arabic.',
+    'msa': 'Copy language: Modern Standard Arabic.',
+    'en_eg': 'Copy language: English, written for an Egyptian audience.',
+    'en_intl': 'Copy language: English, written for an audience outside Egypt.',
+    'franco': 'Copy language: Egyptian Arabic written in Latin letters (franco).',
+}
+LANG_OPTIONS = [
+    ('eg_ar', 'Egyptian Arabic'),
+    ('msa', 'Modern Standard Arabic'),
+    ('en_eg', 'English for an Egyptian audience'),
+    ('en_intl', 'English for a foreign audience'),
+    ('franco', 'Arabic in Latin letters'),
+]
+
+
+def piece_brief(pillar=None, topic_id=None, platform=None, format_id=None, lang=None):
     """البريَيف اللي بياخده معاه. إنجليزي، والكوبي عربي، وكل رقم متشيك أو غايب."""
     b = brand()
     if not b.get('ok'):
@@ -1637,6 +1650,8 @@ def piece_brief(pillar=None, topic_id=None, platform=None, format_id=None):
     outs = [o.get('what') or '' for o in pillars_data().get('off_topics') or []]
 
     L = ['ROOK - BRIEF FOR ONE PIECE', '']
+    if lang and lang in LANG_LINES:
+        L.append(LANG_LINES[lang])
     L.append('Brand: %s. Platform: %s. Format: %s.' % (name_en, spec.get('name'), fm.get('name')))
     L.append('Pillar: %s%s' % (p_en, ('  (Arabic: «%s»)' % p['title']) if p_en else ''))
     L.append('Topic: %s%s' % (t_en, ('  (Arabic: «%s»)' % t['title']) if t_en else ''))
@@ -3149,514 +3164,414 @@ def build_state(token, port):
 
 
 # ------------------------------------------------------------------ السيرفر
-class Handler(BaseHTTPRequestHandler):
-    token = ''
-    port = 0
+def _json_passthrough(obj, code=200):
+    """The routes below were written for the HTTP server and return a body plus a code.
+    In the window there is no code, so the body is the whole answer."""
+    return obj
 
-    def log_message(self, fmt, *args):
-        pass
 
-    def _send(self, code, body, ctype='application/json; charset=utf-8'):
-        if isinstance(body, str):
-            body = body.encode('utf-8')
-        self.send_response(code)
-        self.send_header('Content-Type', ctype)
-        self.send_header('Content-Length', str(len(body)))
-        self.send_header('Cache-Control', 'no-store')
-        self.end_headers()
+def dispatch(path, payload):
+    """One dispatcher for every route: the old server and the window's core both call it."""
+    payload = payload or {}
+
+    if path == '/api/piece':
+        pillar = (payload.get('pillar') or '').strip()
+        topic = (payload.get('topic') or '').strip()
+        shape = (payload.get('shape') or 'post').strip()
+        if not pillar or not topic:
+            return _json_passthrough({'ok': False, 'messages': ['Pick a pillar and a topic.']})
+        if shape not in SHAPES:
+            return _json_passthrough({'ok': False, 'messages': ['Unknown shape: %s' % shape]})
+        pid = (payload.get('pid') or '').strip() or ('p%s%s' % (time.strftime('%y%m%d%H%M%S'),
+                                                               secrets.token_hex(2)))
+        # الفحص بسمّي اللي برّه وبيسجّله مع القطعة. مش بيرفض، ومش بيمنع اللوج.
+        chk = brand_check(payload.get('words'), payload.get('colors'), shape,
+                          payload.get('report'))
+        log_event(kind='piece', pid=pid, pillar=pillar, topic=topic, shape=shape,
+                  identity=(payload.get('identity') or 'personal'),
+                  published=bool(payload.get('published')),
+                  flags=chk.get('breaks') or [], unchecked=chk.get('unchecked') or [])
+        return _json_passthrough({'ok': True, 'pid': pid, 'check': chk, 'audit': audit(),
+                           'assignment': decide(), 'state': state_model()})
+
+    if path == '/api/platform':
+        pid = (payload.get('id') or '').strip()
+        if pid not in [p['id'] for p in PLATFORMS]:
+            return _json_passthrough({'ok': False, 'messages': ['Unknown platform.']})
+        act = (payload.get('action') or '').strip()
+        if act == 'toggle':
+            st = set_platform(pid, on=bool(payload.get('on')))
+        elif act == 'account':
+            st = set_platform(pid, account=payload.get('account') or '')
+        else:
+            return _json_passthrough({'ok': False, 'messages': ['Unknown action.']})
+        return _json_passthrough({'ok': True, 'reality': st})
+
+    if path == '/api/read-window':
+        cfg = load_config()
+        for k, key in (('start', 'read_start'), ('end', 'read_end')):
+            v = str(payload.get(k) or '').strip()
+            if v:
+                if not re.match(r'^\d{1,2}:\d{2}$', v):
+                    return _json_passthrough({'ok': False,
+                                       'messages': ['The window is a time, like 06:00.']})
+                cfg[key] = v
+        cfg['next_read'] = pick_read_time(cfg)
+        save_config(cfg)
+        return _json_passthrough({'ok': True, 'reality': reality_state()})
+
+    if path == '/api/read-now':
+        return _json_passthrough({'ok': True, 'read': do_read(True), 'reality': reality_state()})
+
+    if path == '/api/brief':
+        return _json_passthrough(piece_brief((payload.get('pillar') or '').strip() or None,
+                                      (payload.get('topic') or '').strip() or None,
+                                      (payload.get('platform') or '').strip() or None,
+                                      (payload.get('format') or '').strip() or None))
+
+    if path == '/api/gate':
+        res = gate_report((payload.get('path') or '').strip() or None,
+                          (payload.get('platform') or '').strip() or None,
+                          (payload.get('format') or '').strip() or None,
+                          payload.get('text') or '')
+        return _json_passthrough(res)
+
+    if path == '/api/pick-file':
+        code = ('import tkinter as tk\n'
+                'from tkinter import filedialog\n'
+                'r=tk.Tk(); r.withdraw(); r.attributes("-topmost", True)\n'
+                'p=filedialog.askopenfilename(title="Choose what you made")\n'
+                'print(p or "")\n')
         try:
-            self.wfile.write(body)
+            pr = subprocess.run([sys.executable, '-c', code], capture_output=True,
+                                text=True, timeout=300)
+            chosen = (pr.stdout or '').strip()
+            return _json_passthrough({'ok': bool(chosen), 'path': chosen})
         except Exception:  # noqa: BLE001
-            pass
+            return _json_passthrough({'ok': False, 'message': 'No file picker on this machine. '
+                                                      'Type the path instead.'})
 
-    def _json(self, obj, code=200):
-        self._send(code, json.dumps(obj, ensure_ascii=False), 'application/json; charset=utf-8')
-
-    def _path(self):
-        path = unquote(urlparse(self.path).path)
-        if not path.startswith('/t/%s' % self.token):
-            self._send(403, 'forbidden', 'text/plain; charset=utf-8')
-            return None
-        return path[len('/t/%s' % self.token):] or '/'
-
-    def do_GET(self):
-        path = self._path()
-        if path is None:
-            return
-        if path in ('/', '/index.html'):
+    if path == '/api/platform-spec':
+        pid = (payload.get('id') or '').strip()
+        raw = payload.get('fields')
+        if not isinstance(raw, dict):
+            raw = {}
+        page = str(payload.get('platform_page') or '').strip()
+        day = str(payload.get('checked') or '').strip()
+        clean, refused, bad_date = {}, [], []
+        for k, v in raw.items():
+            if not isinstance(v, dict):
+                continue
+            val = str(v.get('value') or '').strip()
+            if not val:
+                continue
+            src = str(v.get('source') or '').strip() or page
+            chk = str(v.get('checked') or '').strip() or day
+            if not src:
+                refused.append(k)
+                continue
             try:
-                with open(UI_PATH, encoding='utf-8') as f:
-                    html = f.read()
-            except Exception as e:  # noqa: BLE001
-                html = ('<!doctype html><meta charset="utf-8"><title>Rook</title>'
-                        '<body style="font-family:sans-serif;padding:40px">'
-                        '<h1>Rook</h1><p>ui/rook.html is missing: %s</p></body>' % e)
-            return self._send(200, html, 'text/html; charset=utf-8')
-        if path == '/api/state':
-            return self._json(build_state(self.token, self.port))
-        if path == '/favicon.ico':
-            return self._send(204, b'', 'image/x-icon')
-        if path.startswith('/fonts/'):
-            name = os.path.basename(path)
-            full = os.path.join(APP_DIR, 'ui', 'fonts', name)
-            if os.path.isfile(full) and name.split('.')[-1] in ('woff2', 'txt'):
-                ctype = ('font/woff2' if name.endswith('.woff2') else 'text/plain; charset=utf-8')
-                with open(full, 'rb') as f:
-                    return self._send(200, f.read(), ctype)
-            return self._send(404, 'not found', 'text/plain; charset=utf-8')
-        self._send(404, 'not found', 'text/plain; charset=utf-8')
+                time.strptime(chk, '%Y-%m-%d')
+            except Exception:  # noqa: BLE001
+                bad_date.append(k)
+                continue
+            clean[k] = {'value': val, 'source': src, 'checked': chk}
+        specs = save_platform_spec(pid, checked=day, platform_page=page, fields=clean)
+        msgs = []
+        if refused:
+            msgs.append('Not saved: %s has no page. A number with no page behind it is not saved.'
+                        % ', '.join(sorted(refused)))
+        if bad_date:
+            msgs.append('Not saved: %s needs the date you read the page, as YYYY-MM-DD.'
+                        % ', '.join(sorted(bad_date)))
+        return _json_passthrough({'ok': not msgs, 'specs': specs, 'messages': msgs})
 
-    def do_POST(self):
-        path = self._path()
-        if path is None:
-            return
+    if path == '/api/type-spec':
+        pid = (payload.get('id') or '').strip()
+        tid = (payload.get('type') or '').strip()
+        raw = payload.get('fields')
+        if not isinstance(raw, dict):
+            raw = {}
+        page = str(payload.get('source') or '').strip()
+        day = str(payload.get('checked') or '').strip()
+        clean, refused, bad_date = {}, [], []
+        for k, v in raw.items():
+            if not isinstance(v, dict):
+                continue
+            val = str(v.get('value') or '').strip()
+            if not val:
+                continue
+            src = str(v.get('source') or '').strip() or page
+            if src.startswith('book:'):
+                continue          # الكتاب مش صفحة منصة، ومش بيتحفظ كقراية
+            chk = str(v.get('checked') or '').strip() or day
+            if not src:
+                refused.append(k)
+                continue
+            try:
+                time.strptime(chk, '%Y-%m-%d')
+            except Exception:  # noqa: BLE001
+                bad_date.append(k)
+                continue
+            clean[k] = {'value': val, 'source': src, 'checked': chk}
+        specs = save_type_spec(pid, tid, fields=clean,
+                               types_checked=(day if payload.get('list') else None),
+                               types_source=(page if payload.get('list') else None))
+        msgs = []
+        if refused:
+            msgs.append('Not saved: %s has no page. A number with no page behind it is not saved.'
+                        % ', '.join(sorted(refused)))
+        if bad_date:
+            msgs.append('Not saved: %s needs the date you read the page, as YYYY-MM-DD.'
+                        % ', '.join(sorted(bad_date)))
+        return _json_passthrough({'ok': not msgs, 'specs': specs, 'messages': msgs})
+
+    if path == '/api/exception':
+        rule = (payload.get('rule') or '').strip()
+        reason = (payload.get('reason') or '').strip()
+        if not rule:
+            return _json_passthrough({'ok': False, 'messages': ['No rule to keep.']})
+        if not reason:
+            return _json_passthrough({'ok': False,
+                               'messages': ['Write the reason in one line, then keep it.']})
+        row = add_exception(rule, (payload.get('surface') or '').strip(),
+                            (payload.get('what') or '').strip(), reason)
+        return _json_passthrough({'ok': True, 'row': row, 'audit': audit()})
+
+    if path == '/api/telegram':
+        cfg = load_config()
+        tok = (payload.get('token') or '').strip()
+        if tok:
+            cfg['tg_token'] = tok
+            cfg.pop('tg_chat', None)          # توكن جديد = ربط جديد
+        if payload.get('time'):
+            cfg['tg_time'] = payload['time'].strip()
+        if payload.get('chat_id'):
+            cfg['tg_chat'] = payload['chat_id'].strip()
+        save_config(cfg)
+        if payload.get('action') == 'connect':
+            tok = load_config().get('tg_token')
+            if not tok:
+                return _json_passthrough({'ok': False, 'message': 'Paste the bot token first.'})
+            upd = tg_call(tok, 'getUpdates', {'limit': 20})
+            if not upd.get('ok'):
+                return _json_passthrough({'ok': False, 'message': upd.get('message')})
+            chat = None
+            for u in reversed(upd.get('result') or []):
+                msg = u.get('message') or u.get('channel_post') or {}
+                if msg.get('chat', {}).get('id'):
+                    chat = msg['chat']['id']
+                    break
+            if chat is None:
+                return _json_passthrough({'ok': False, 'message':
+                                   'No chat yet. Open your bot in Telegram, send it any message, then press Connect again.'})
+            save_config({'tg_chat': chat})
+            res = send_digest(load_config(), late=False)
+            return _json_passthrough({'ok': bool(res.get('ok')),
+                               'message': 'Connected. A test message is on its way.' if res.get('ok')
+                               else res.get('message'),
+                               'state': telegram_state()})
+        if payload.get('action') == 'send':
+            res = send_digest(load_config(), late=False)
+            return _json_passthrough({'ok': bool(res.get('ok')),
+                               'message': res.get('message') or 'Sent.',
+                               'state': telegram_state()})
+        return _json_passthrough({'ok': True, 'state': telegram_state()})
+
+    if path == '/api/month':
+        cfg = load_config()
+        key = (payload.get('key') or month_key()).strip()
+        ms = cfg.get('months') or {}
+        m = ms.get(key) or {}
+        if 'theme' in payload:
+            m['theme'] = (payload.get('theme') or '').strip()
+        if 'anchor' in payload:
+            cfg['anchor'] = (payload.get('anchor') or '').strip()
+        if 'topics' in payload and isinstance(payload['topics'], list):
+            rows = []
+            for t in payload['topics'][:40]:
+                title = (t.get('title') or '').strip()
+                if not title:
+                    continue
+                rows.append({'id': t.get('id') or ('m%s-%d' % (key.replace('-', ''), len(rows) + 1)),
+                             'title': title, 'pillar': (t.get('pillar') or '').strip()})
+            m['topics'] = rows
+        ms[key] = m
+        cfg['months'] = ms
+        save_config(cfg)
+        return _json_passthrough({'ok': True, 'month': current_month(),
+                           'assignment': decide(), 'week': week_state()})
+
+    if path == '/api/stage':
+        pid = (payload.get('pid') or '').strip()
+        stage = (payload.get('stage') or '').strip()
+        if pid and stage in PIPE:
+            log_event(kind='stage', pid=pid, stage=stage)
+        return _json_passthrough({'ok': True, 'assignment': decide()})
+
+    if path == '/api/boxes':
+        cfg = load_config()
+        boxes = cfg.get('boxes') or {}
+        for biz in ('Launch', 'Growth'):
+            if isinstance(payload.get(biz), dict):
+                boxes[biz] = {k: (float(v) if str(v).strip() not in ('', 'None') else None)
+                              for k, v in payload[biz].items()}
+        cfg['boxes'] = boxes
+        save_config(cfg)
+        return _json_passthrough({'ok': True, 'assignment': decide(), 'boxes': boxes})
+
+    if path == '/api/week':
+        cfg = load_config()
+        if 'capacity_hours' in payload:
+            cfg['capacity_hours'] = payload.get('capacity_hours') or None
+        if 'hours_per_piece' in payload:
+            cfg['hours_per_piece'] = payload.get('hours_per_piece') or None
+        if 'setup_minutes' in payload:
+            cfg['setup_minutes'] = payload.get('setup_minutes') or None
+        if 'buffer_pct' in payload:
+            cfg['buffer_pct'] = payload.get('buffer_pct') or None
+        if 'rhythm' in payload and isinstance(payload['rhythm'], list):
+            rows = []
+            for r in payload['rhythm'][:7]:
+                rows.append({'day': int(r.get('day') or 0),
+                             'topic': (r.get('topic') or '').strip(),
+                             'format': (r.get('format') or '').strip(),
+                             'time': (r.get('time') or '').strip(),
+                             'reactive': bool(r.get('reactive')),
+                             'reply': (r.get('reply') or '').strip()})
+            cfg['rhythm'] = rows
+        if 'planned_mix' in payload and isinstance(payload['planned_mix'], dict):
+            vals = {}
+            for k, v in payload['planned_mix'].items():
+                try:
+                    f = float(v)
+                except Exception:  # noqa: BLE001
+                    continue
+                if f > 0:
+                    vals[k] = f
+            total = sum(vals.values())
+            if abs(total - 100) > 0.01:
+                return _json_passthrough({'ok': False, 'messages': [
+                    'The mix has to add up to 100. It adds up to %g now, %s %g.'
+                    % (round(total, 1), 'short by' if total < 100 else 'over by',
+                       round(abs(100 - total), 1))], 'total': round(total, 1)})
+            cfg['planned_mix'] = vals
+        save_config(cfg)
+        return _json_passthrough({'ok': True, 'week': week_state(), 'assignment': decide()})
+
+    if path == '/api/reading':
         try:
-            n = int(self.headers.get('Content-Length') or 0)
-            payload = json.loads(self.rfile.read(n).decode('utf-8') or '{}')
+            strangers = int(payload.get('strangers') or 0)
+            repeats = int(payload.get('repeats') or 0)
         except Exception:  # noqa: BLE001
-            return self._json({'ok': False, 'messages': ['Unreadable request.']}, 400)
+            return _json_passthrough({'ok': False, 'messages': ['The readings are numbers.']})
+        date = str(payload.get('date') or '').strip()
+        if not re.match(r'^\d{4}-\d{2}-\d{2}$', date):
+            return _json_passthrough({'ok': False, 'messages': [
+                'A number with no date cannot be compared. Put the day you counted them, as YYYY-MM-DD.']})
+        log_event(kind='reading', strangers=strangers, repeats=repeats, date=date,
+                  source='from your own record')
+        obj = (payload.get('objection') or '').strip()
+        if obj:
+            log_event(kind='objection', text=obj)
+        return _json_passthrough({'ok': True, 'assignment': decide(), 'state': state_model()})
 
-        if path == '/api/piece':
-            pillar = (payload.get('pillar') or '').strip()
-            topic = (payload.get('topic') or '').strip()
-            shape = (payload.get('shape') or 'post').strip()
-            if not pillar or not topic:
-                return self._json({'ok': False, 'messages': ['Pick a pillar and a topic.']})
-            if shape not in SHAPES:
-                return self._json({'ok': False, 'messages': ['Unknown shape: %s' % shape]})
-            pid = (payload.get('pid') or '').strip() or ('p%s%s' % (time.strftime('%y%m%d%H%M%S'),
-                                                                   secrets.token_hex(2)))
-            # الفحص بسمّي اللي برّه وبيسجّله مع القطعة. مش بيرفض، ومش بيمنع اللوج.
-            chk = brand_check(payload.get('words'), payload.get('colors'), shape,
-                              payload.get('report'))
-            log_event(kind='piece', pid=pid, pillar=pillar, topic=topic, shape=shape,
-                      identity=(payload.get('identity') or 'personal'),
-                      published=bool(payload.get('published')),
-                      flags=chk.get('breaks') or [], unchecked=chk.get('unchecked') or [])
-            return self._json({'ok': True, 'pid': pid, 'check': chk, 'audit': audit(),
-                               'assignment': decide(), 'state': state_model()})
+    if path == '/api/backup':
+        res = backup_now(force=True)
+        return _json_passthrough({'ok': bool(res.get('ok')), 'result': res,
+                           'health': data_health()})
 
-        if path == '/api/platform':
-            pid = (payload.get('id') or '').strip()
-            if pid not in [p['id'] for p in PLATFORMS]:
-                return self._json({'ok': False, 'messages': ['Unknown platform.']})
-            act = (payload.get('action') or '').strip()
-            if act == 'toggle':
-                st = set_platform(pid, on=bool(payload.get('on')))
-            elif act == 'account':
-                st = set_platform(pid, account=payload.get('account') or '')
-            else:
-                return self._json({'ok': False, 'messages': ['Unknown action.']})
-            return self._json({'ok': True, 'reality': st})
+    if path == '/api/restore':
+        res = restore_from_backup((payload.get('path') or '').strip() or None)
+        return _json_passthrough({'ok': bool(res.get('ok')), 'result': res,
+                           'health': data_health(), 'assignment': decide(),
+                           'state': state_model()})
 
-        if path == '/api/read-window':
-            cfg = load_config()
-            for k, key in (('start', 'read_start'), ('end', 'read_end')):
-                v = str(payload.get(k) or '').strip()
-                if v:
-                    if not re.match(r'^\d{1,2}:\d{2}$', v):
-                        return self._json({'ok': False,
-                                           'messages': ['The window is a time, like 06:00.']})
-                    cfg[key] = v
-            cfg['next_read'] = pick_read_time(cfg)
-            save_config(cfg)
-            return self._json({'ok': True, 'reality': reality_state()})
+    if path == '/api/update':
+        try:
+            with LOCK:
+                res = do_update((payload.get('zip') or '').strip())
+        except Exception:  # noqa: BLE001
+            res = {'ok': False, 'messages': ['The update stopped: ' + traceback.format_exc()]}
+        say('[update] %s' % (res.get('line') or res.get('messages')))
+        return _json_passthrough(res)
 
-        if path == '/api/read-now':
-            return self._json({'ok': True, 'read': do_read(True), 'reality': reality_state()})
+    if path == '/api/piece-reading':
+        res = add_piece_reading(payload.get('pid'), payload.get('platform'),
+                                payload.get('reach'), payload.get('engagement'),
+                                payload.get('source'), payload.get('date'),
+                                likes=payload.get('likes'), comments=payload.get('comments'),
+                                shares=payload.get('shares'), saves=payload.get('saves'))
+        return _json_passthrough(res)
 
-        if path == '/api/brief':
-            return self._json(piece_brief((payload.get('pillar') or '').strip() or None,
-                                          (payload.get('topic') or '').strip() or None,
-                                          (payload.get('platform') or '').strip() or None,
-                                          (payload.get('format') or '').strip() or None))
+    if path == '/api/shelf':
+        res = add_claim(payload.get('title'), payload.get('url'), payload.get('date'),
+                        payload.get('quote'), payload.get('claim'), payload.get('test'))
+        return _json_passthrough(res)
 
-        if path == '/api/gate':
-            res = gate_report((payload.get('path') or '').strip() or None,
-                              (payload.get('platform') or '').strip() or None,
-                              (payload.get('format') or '').strip() or None,
-                              payload.get('text') or '')
-            return self._json(res)
+    if path == '/api/refresh-spec':
+        pid = (payload.get('id') or '').strip()
+        try:
+            res = check_spec(pid)
+        except Exception:  # noqa: BLE001
+            res = {'ok': False, 'why': 'The check stopped: %s'
+                                       % traceback.format_exc().splitlines()[-1]}
+        res['state'] = spec_check_state(pid)
+        return _json_passthrough(res)
 
-        if path == '/api/pick-file':
-            code = ('import tkinter as tk\n'
-                    'from tkinter import filedialog\n'
-                    'r=tk.Tk(); r.withdraw(); r.attributes("-topmost", True)\n'
-                    'p=filedialog.askopenfilename(title="Choose what you made")\n'
-                    'print(p or "")\n')
+    if path == '/api/reply-block':
+        mins = str(payload.get('minutes') or '').strip()
+        cfg = load_config()
+        if mins:
             try:
-                pr = subprocess.run([sys.executable, '-c', code], capture_output=True,
-                                    text=True, timeout=300)
-                chosen = (pr.stdout or '').strip()
-                return self._json({'ok': bool(chosen), 'path': chosen})
+                n = int(float(mins))
             except Exception:  # noqa: BLE001
-                return self._json({'ok': False, 'message': 'No file picker on this machine. '
-                                                          'Type the path instead.'})
-
-        if path == '/api/platform-spec':
-            pid = (payload.get('id') or '').strip()
-            raw = payload.get('fields')
-            if not isinstance(raw, dict):
-                raw = {}
-            page = str(payload.get('platform_page') or '').strip()
-            day = str(payload.get('checked') or '').strip()
-            clean, refused, bad_date = {}, [], []
-            for k, v in raw.items():
-                if not isinstance(v, dict):
-                    continue
-                val = str(v.get('value') or '').strip()
-                if not val:
-                    continue
-                src = str(v.get('source') or '').strip() or page
-                chk = str(v.get('checked') or '').strip() or day
-                if not src:
-                    refused.append(k)
-                    continue
-                try:
-                    time.strptime(chk, '%Y-%m-%d')
-                except Exception:  # noqa: BLE001
-                    bad_date.append(k)
-                    continue
-                clean[k] = {'value': val, 'source': src, 'checked': chk}
-            specs = save_platform_spec(pid, checked=day, platform_page=page, fields=clean)
-            msgs = []
-            if refused:
-                msgs.append('Not saved: %s has no page. A number with no page behind it is not saved.'
-                            % ', '.join(sorted(refused)))
-            if bad_date:
-                msgs.append('Not saved: %s needs the date you read the page, as YYYY-MM-DD.'
-                            % ', '.join(sorted(bad_date)))
-            return self._json({'ok': not msgs, 'specs': specs, 'messages': msgs})
-
-        if path == '/api/type-spec':
-            pid = (payload.get('id') or '').strip()
-            tid = (payload.get('type') or '').strip()
-            raw = payload.get('fields')
-            if not isinstance(raw, dict):
-                raw = {}
-            page = str(payload.get('source') or '').strip()
-            day = str(payload.get('checked') or '').strip()
-            clean, refused, bad_date = {}, [], []
-            for k, v in raw.items():
-                if not isinstance(v, dict):
-                    continue
-                val = str(v.get('value') or '').strip()
-                if not val:
-                    continue
-                src = str(v.get('source') or '').strip() or page
-                if src.startswith('book:'):
-                    continue          # الكتاب مش صفحة منصة، ومش بيتحفظ كقراية
-                chk = str(v.get('checked') or '').strip() or day
-                if not src:
-                    refused.append(k)
-                    continue
-                try:
-                    time.strptime(chk, '%Y-%m-%d')
-                except Exception:  # noqa: BLE001
-                    bad_date.append(k)
-                    continue
-                clean[k] = {'value': val, 'source': src, 'checked': chk}
-            specs = save_type_spec(pid, tid, fields=clean,
-                                   types_checked=(day if payload.get('list') else None),
-                                   types_source=(page if payload.get('list') else None))
-            msgs = []
-            if refused:
-                msgs.append('Not saved: %s has no page. A number with no page behind it is not saved.'
-                            % ', '.join(sorted(refused)))
-            if bad_date:
-                msgs.append('Not saved: %s needs the date you read the page, as YYYY-MM-DD.'
-                            % ', '.join(sorted(bad_date)))
-            return self._json({'ok': not msgs, 'specs': specs, 'messages': msgs})
-
-        if path == '/api/exception':
-            rule = (payload.get('rule') or '').strip()
-            reason = (payload.get('reason') or '').strip()
-            if not rule:
-                return self._json({'ok': False, 'messages': ['No rule to keep.']})
-            if not reason:
-                return self._json({'ok': False,
-                                   'messages': ['Write the reason in one line, then keep it.']})
-            row = add_exception(rule, (payload.get('surface') or '').strip(),
-                                (payload.get('what') or '').strip(), reason)
-            return self._json({'ok': True, 'row': row, 'audit': audit()})
-
-        if path == '/api/telegram':
-            cfg = load_config()
-            tok = (payload.get('token') or '').strip()
-            if tok:
-                cfg['tg_token'] = tok
-                cfg.pop('tg_chat', None)          # توكن جديد = ربط جديد
-            if payload.get('time'):
-                cfg['tg_time'] = payload['time'].strip()
-            if payload.get('chat_id'):
-                cfg['tg_chat'] = payload['chat_id'].strip()
+                return _json_passthrough({'ok': False, 'message': 'The minutes have to be a number.'})
+            if n <= 0 or n > 600:
+                return _json_passthrough({'ok': False,
+                                   'message': 'The minutes have to be between 1 and 600.'})
+            cfg['reply_minutes'] = n
             save_config(cfg)
-            if payload.get('action') == 'connect':
-                tok = load_config().get('tg_token')
-                if not tok:
-                    return self._json({'ok': False, 'message': 'Paste the bot token first.'})
-                upd = tg_call(tok, 'getUpdates', {'limit': 20})
-                if not upd.get('ok'):
-                    return self._json({'ok': False, 'message': upd.get('message')})
-                chat = None
-                for u in reversed(upd.get('result') or []):
-                    msg = u.get('message') or u.get('channel_post') or {}
-                    if msg.get('chat', {}).get('id'):
-                        chat = msg['chat']['id']
-                        break
-                if chat is None:
-                    return self._json({'ok': False, 'message':
-                                       'No chat yet. Open your bot in Telegram, send it any message, then press Connect again.'})
-                save_config({'tg_chat': chat})
-                res = send_digest(load_config(), late=False)
-                return self._json({'ok': bool(res.get('ok')),
-                                   'message': 'Connected. A test message is on its way.' if res.get('ok')
-                                   else res.get('message'),
-                                   'state': telegram_state()})
-            if payload.get('action') == 'send':
-                res = send_digest(load_config(), late=False)
-                return self._json({'ok': bool(res.get('ok')),
-                                   'message': res.get('message') or 'Sent.',
-                                   'state': telegram_state()})
-            return self._json({'ok': True, 'state': telegram_state()})
+        if payload.get('done'):
+            if not cfg.get('reply_minutes'):
+                return _json_passthrough({'ok': False,
+                                   'message': 'Put in how long you stayed, in minutes, then log it.'})
+            log_event(kind='reply_block', minutes=cfg['reply_minutes'],
+                      published_today=reply_block_state().get('published_today') or 0)
+            return _json_passthrough({'ok': True, 'state': reply_block_state(),
+                               'message': 'Logged: %d minutes at the keyboard.' % cfg['reply_minutes']})
+        return _json_passthrough({'ok': True, 'state': reply_block_state(), 'message': 'Saved.'})
 
-        if path == '/api/month':
-            cfg = load_config()
-            key = (payload.get('key') or month_key()).strip()
-            ms = cfg.get('months') or {}
-            m = ms.get(key) or {}
-            if 'theme' in payload:
-                m['theme'] = (payload.get('theme') or '').strip()
-            if 'anchor' in payload:
-                cfg['anchor'] = (payload.get('anchor') or '').strip()
-            if 'topics' in payload and isinstance(payload['topics'], list):
-                rows = []
-                for t in payload['topics'][:40]:
-                    title = (t.get('title') or '').strip()
-                    if not title:
-                        continue
-                    rows.append({'id': t.get('id') or ('m%s-%d' % (key.replace('-', ''), len(rows) + 1)),
-                                 'title': title, 'pillar': (t.get('pillar') or '').strip()})
-                m['topics'] = rows
-            ms[key] = m
-            cfg['months'] = ms
-            save_config(cfg)
-            return self._json({'ok': True, 'month': current_month(),
-                               'assignment': decide(), 'week': week_state()})
+    if path == '/api/restore-code':
+        res = restore_code()
+        tree_state(refresh=True)
+        return _json_passthrough(res)
 
-        if path == '/api/stage':
-            pid = (payload.get('pid') or '').strip()
-            stage = (payload.get('stage') or '').strip()
-            if pid and stage in PIPE:
-                log_event(kind='stage', pid=pid, stage=stage)
-            return self._json({'ok': True, 'assignment': decide()})
+    if path == '/api/restart':
+        _json_passthrough({'ok': True})
+        restart_app()
+        return
 
-        if path == '/api/boxes':
-            cfg = load_config()
-            boxes = cfg.get('boxes') or {}
-            for biz in ('Launch', 'Growth'):
-                if isinstance(payload.get(biz), dict):
-                    boxes[biz] = {k: (float(v) if str(v).strip() not in ('', 'None') else None)
-                                  for k, v in payload[biz].items()}
-            cfg['boxes'] = boxes
-            save_config(cfg)
-            return self._json({'ok': True, 'assignment': decide(), 'boxes': boxes})
-
-        if path == '/api/week':
-            cfg = load_config()
-            if 'capacity_hours' in payload:
-                cfg['capacity_hours'] = payload.get('capacity_hours') or None
-            if 'hours_per_piece' in payload:
-                cfg['hours_per_piece'] = payload.get('hours_per_piece') or None
-            if 'setup_minutes' in payload:
-                cfg['setup_minutes'] = payload.get('setup_minutes') or None
-            if 'buffer_pct' in payload:
-                cfg['buffer_pct'] = payload.get('buffer_pct') or None
-            if 'rhythm' in payload and isinstance(payload['rhythm'], list):
-                rows = []
-                for r in payload['rhythm'][:7]:
-                    rows.append({'day': int(r.get('day') or 0),
-                                 'topic': (r.get('topic') or '').strip(),
-                                 'format': (r.get('format') or '').strip(),
-                                 'time': (r.get('time') or '').strip(),
-                                 'reactive': bool(r.get('reactive')),
-                                 'reply': (r.get('reply') or '').strip()})
-                cfg['rhythm'] = rows
-            if 'planned_mix' in payload and isinstance(payload['planned_mix'], dict):
-                vals = {}
-                for k, v in payload['planned_mix'].items():
-                    try:
-                        f = float(v)
-                    except Exception:  # noqa: BLE001
-                        continue
-                    if f > 0:
-                        vals[k] = f
-                total = sum(vals.values())
-                if abs(total - 100) > 0.01:
-                    return self._json({'ok': False, 'messages': [
-                        'The mix has to add up to 100. It adds up to %g now, %s %g.'
-                        % (round(total, 1), 'short by' if total < 100 else 'over by',
-                           round(abs(100 - total), 1))], 'total': round(total, 1)})
-                cfg['planned_mix'] = vals
-            save_config(cfg)
-            return self._json({'ok': True, 'week': week_state(), 'assignment': decide()})
-
-        if path == '/api/reading':
-            try:
-                strangers = int(payload.get('strangers') or 0)
-                repeats = int(payload.get('repeats') or 0)
-            except Exception:  # noqa: BLE001
-                return self._json({'ok': False, 'messages': ['The readings are numbers.']})
-            log_event(kind='reading', strangers=strangers, repeats=repeats)
-            obj = (payload.get('objection') or '').strip()
-            if obj:
-                log_event(kind='objection', text=obj)
-            return self._json({'ok': True, 'assignment': decide(), 'state': state_model()})
-
-        if path == '/api/backup':
-            res = backup_now(force=True)
-            return self._json({'ok': bool(res.get('ok')), 'result': res,
-                               'health': data_health()})
-
-        if path == '/api/restore':
-            res = restore_from_backup((payload.get('path') or '').strip() or None)
-            return self._json({'ok': bool(res.get('ok')), 'result': res,
-                               'health': data_health(), 'assignment': decide(),
-                               'state': state_model()})
-
-        if path == '/api/update':
-            try:
-                with LOCK:
-                    res = do_update((payload.get('zip') or '').strip())
-            except Exception:  # noqa: BLE001
-                res = {'ok': False, 'messages': ['The update stopped: ' + traceback.format_exc()]}
-            say('[update] %s' % (res.get('line') or res.get('messages')))
-            return self._json(res)
-
-        if path == '/api/piece-reading':
-            res = add_piece_reading(payload.get('pid'), payload.get('platform'),
-                                    payload.get('reach'), payload.get('engagement'),
-                                    payload.get('source'), payload.get('date'),
-                                    likes=payload.get('likes'), comments=payload.get('comments'),
-                                    shares=payload.get('shares'), saves=payload.get('saves'))
-            return self._json(res)
-
-        if path == '/api/shelf':
-            res = add_claim(payload.get('title'), payload.get('url'), payload.get('date'),
-                            payload.get('quote'), payload.get('claim'), payload.get('test'))
-            return self._json(res)
-
-        if path == '/api/refresh-spec':
-            pid = (payload.get('id') or '').strip()
-            try:
-                res = check_spec(pid)
-            except Exception:  # noqa: BLE001
-                res = {'ok': False, 'why': 'The check stopped: %s'
-                                           % traceback.format_exc().splitlines()[-1]}
-            res['state'] = spec_check_state(pid)
-            return self._json(res)
-
-        if path == '/api/reply-block':
-            mins = str(payload.get('minutes') or '').strip()
-            cfg = load_config()
-            if mins:
-                try:
-                    n = int(float(mins))
-                except Exception:  # noqa: BLE001
-                    return self._json({'ok': False, 'message': 'The minutes have to be a number.'})
-                if n <= 0 or n > 600:
-                    return self._json({'ok': False,
-                                       'message': 'The minutes have to be between 1 and 600.'})
-                cfg['reply_minutes'] = n
-                save_config(cfg)
-            if payload.get('done'):
-                if not cfg.get('reply_minutes'):
-                    return self._json({'ok': False,
-                                       'message': 'Put in how long you stayed, in minutes, then log it.'})
-                log_event(kind='reply_block', minutes=cfg['reply_minutes'],
-                          published_today=reply_block_state().get('published_today') or 0)
-                return self._json({'ok': True, 'state': reply_block_state(),
-                                   'message': 'Logged: %d minutes at the keyboard.' % cfg['reply_minutes']})
-            return self._json({'ok': True, 'state': reply_block_state(), 'message': 'Saved.'})
-
-        if path == '/api/restore-code':
-            res = restore_code()
-            tree_state(refresh=True)
-            return self._json(res)
-
-        if path == '/api/restart':
-            self._json({'ok': True})
-            restart_app()
-            return
-
-        if path == '/api/pick-zip':
-            code = ('import tkinter as tk\n'
-                    'from tkinter import filedialog\n'
-                    'r=tk.Tk(); r.withdraw(); r.attributes("-topmost", True)\n'
-                    'p=filedialog.askopenfilename(title="Choose the update zip",'
-                    ' filetypes=[("Zip","*.zip")])\n'
-                    'print(p or "")\n')
-            try:
-                pr = subprocess.run([sys.executable, '-c', code], capture_output=True,
-                                    text=True, timeout=180)
-                chosen = (pr.stdout or '').strip()
-                return self._json({'ok': bool(chosen), 'path': chosen,
-                                   'message': '' if chosen else 'No file chosen.'})
-            except Exception:  # noqa: BLE001
-                return self._json({'ok': False,
-                                   'message': 'No file picker on this machine. Type the path.'})
-
-        self._send(404, 'not found', 'text/plain; charset=utf-8')
+    if path == '/api/pick-zip':
+        code = ('import tkinter as tk\n'
+                'from tkinter import filedialog\n'
+                'r=tk.Tk(); r.withdraw(); r.attributes("-topmost", True)\n'
+                'p=filedialog.askopenfilename(title="Choose the update zip",'
+                ' filetypes=[("Zip","*.zip")])\n'
+                'print(p or "")\n')
+        try:
+            pr = subprocess.run([sys.executable, '-c', code], capture_output=True,
+                                text=True, timeout=180)
+            chosen = (pr.stdout or '').strip()
+            return _json_passthrough({'ok': bool(chosen), 'path': chosen,
+                               'message': '' if chosen else 'No file chosen.'})
+        except Exception:  # noqa: BLE001
+            return _json_passthrough({'ok': False,
+                               'message': 'No file picker on this machine. Type the path.'})
+    return {'ok': False, 'messages': ['Unknown request: %s' % path]}
 
 
-def main():
-    global APP_VERSION, VERSION_NOTE
-    rep = repair_update_if_needed()
-    if rep.get('repaired'):
-        APP_VERSION, VERSION_NOTE = read_version()
-    token = secrets.token_urlsafe(8)
-    Handler.token = token
-    host = '0.0.0.0'
-    srv = ThreadingHTTPServer((host, 0), Handler)
-    port = srv.server_address[1]
-    Handler.port = port
-    local = 'http://127.0.0.1:%d/t/%s/' % (port, token)
-    ip = lan_ip()
-    phone = ('http://%s:%d/t/%s/' % (ip, port, token)) if ip else ''
 
-    say('%s %s' % (APP_NAME, APP_VERSION))
-    if rep.get('repaired'):
-        say(rep.get('line') or 'The last update did not finish; the previous build is back.')
-    t = tree_state(refresh=True)
-    if t.get('ok') is False:
-        say('The app folder is not one build: %s. Copy the update zip over this folder again, '
-            'or press "Put the last build back" on the screen.'
-            % ', '.join((t.get('bad') or []) + (t.get('gone') or []))[:300])
-    say('On this machine: %s' % local)
-    if phone:
-        say('On your phone, same Wi-Fi: %s' % phone)
-    say('Data folder: %s' % DATA_DIR)
-    try:
-        h = data_health()
-        say('Record: %d events, %d bytes.' % (h['events'], h['bytes']))
-        for f in h['findings']:
-            say('[%s] %s' % (f['level'].upper(), f['text']))
-        if h.get('newest'):
-            say('Newest backup: %s' % h['newest']['path'])
-    except Exception:  # noqa: BLE001
-        say('The record check did not finish: %s' % traceback.format_exc().splitlines()[-1])
-    threading.Thread(target=backup_watch, daemon=True).start()
-    threading.Thread(target=read_watch, daemon=True).start()
-    say('Close this window to stop the app.')
-    threading.Thread(target=digest_watch, daemon=True).start()
-    threading.Timer(0.6, lambda: webbrowser.open(local)).start()
-    try:
-        srv.serve_forever()
-    except KeyboardInterrupt:
-        say('Stopped.')
-    finally:
-        srv.server_close()
-
-
-if __name__ == '__main__':
-    main()
+# The HTTP server, its request handler and the browser launcher were removed when Rook became
+# an installed window: the core speaks JSON over a pipe, nothing listens on a port, and no
+# address is ever shown. The routes they served live on in dispatch() above, unchanged.

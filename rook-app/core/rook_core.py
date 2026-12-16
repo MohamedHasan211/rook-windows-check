@@ -70,6 +70,33 @@ def _piece_reading(payload):
                                shares=payload.get('shares'), saves=payload.get('saves'))
 
 
+@cmd('brief')
+def _brief(payload):
+    """The prompt for one piece. The copy's language is a pick, not something he types."""
+    b = R.piece_brief(payload.get('pillar'), payload.get('topic'), payload.get('platform'),
+                      payload.get('format'), payload.get('lang'))
+    if isinstance(b, dict):
+        b = dict(b)
+        b['lang'] = payload.get('lang') or ''
+        b['lang_options'] = [{'id': i, 'label': l} for i, l in R.LANG_OPTIONS]
+    return b
+
+
+@cmd('reading')
+def _reading(payload):
+    """The two numbers he reads off his own records, through the route that enforces the date."""
+    return R.dispatch('/api/reading', payload)
+
+
+@cmd('api')
+def _api(payload):
+    """Every route the old server had, through one dispatcher, so there is one implementation."""
+    route = str(payload.get('route') or '').strip().strip('/')
+    if not route:
+        return {'ok': False, 'messages': ['No route named.']}
+    return R.dispatch('/api/' + route, payload.get('body') or {})
+
+
 @cmd('settings')
 def _settings(payload):
     if payload.get('set'):
@@ -80,6 +107,135 @@ def _settings(payload):
 @cmd('backup')
 def _backup(payload):
     return R.backup_now(force=True)
+
+
+# ------------------------------------------------------------------ the decision log (S22)
+
+ANSWER_PICKS = [
+    ('worked', 'It worked'),
+    ('did_not', 'It did not work'),
+    ('did_not_do', 'I did not do it'),
+    ('cannot_tell', 'I cannot tell'),
+]
+MISSING_PICKS = ['reach', 'engagement', 'likes', 'comments', 'shares', 'saves',
+                 'strangers bought', 'repeat buyers', 'sales', 'messages', 'nothing else']
+
+
+@cmd('today')
+def _today(payload):
+    """The day's one decision, and the line that records it was given."""
+    a = R.decide()
+    item = (a.get('item') or '').strip()
+    day = R.time.strftime('%Y-%m-%d')
+    if item:
+        ev = R.read_events()
+        already = [e for e in ev if e.get('kind') == 'decision' and e.get('day') == day]
+        if not already:
+            R.log_event(kind='decision', did='d%s' % R.secrets.token_hex(3), day=day, item=item,
+                        basis=(a.get('why') or '')[:400], numbers=(a.get('numbers_note') or '')[:200],
+                        is_content=bool(a.get('is_content')), pillar=a.get('pillar') or '',
+                        topic=a.get('topic') or '')
+    due = _decision_due()
+    return {'assignment': a, 'due': due, 'answers': [{'id': i, 'label': l} for i, l in ANSWER_PICKS],
+            'missing_picks': MISSING_PICKS, 'missing_counts': _missing_counts()}
+
+
+def _decision_due(days=7):
+    ev = R.read_events()
+    answered = set(e.get('did') for e in ev if e.get('kind') == 'decision_answer')
+    cutoff = R.time.strftime('%Y-%m-%d', R.time.localtime(R.time.time() - days * 86400))
+    due = [d for d in ev if d.get('kind') == 'decision' and (d.get('day') or '') <= cutoff
+           and d.get('did') not in answered]
+    due.sort(key=lambda d: d.get('day') or '')
+    return due[0] if due else None
+
+
+def _missing_counts():
+    """Which numbers he could not tell from. These become the readings Rook asks for next."""
+    counts = {}
+    for e in R.read_events():
+        if e.get('kind') == 'decision_answer' and e.get('answer') == 'cannot_tell':
+            for m in (e.get('missing') or []):
+                counts[m] = counts.get(m, 0) + 1
+    return sorted([{'what': k, 'times': v} for k, v in counts.items()], key=lambda x: -x['times'])
+
+
+@cmd('decision-answer')
+def _decision_answer(payload):
+    did = str(payload.get('did') or '').strip()
+    answer = str(payload.get('answer') or '').strip()
+    if not did:
+        return {'ok': False, 'error': 'No decision named.'}
+    if answer not in [a for a, _ in ANSWER_PICKS]:
+        return {'ok': False, 'error': 'Pick one of the four answers.'}
+    missing = payload.get('missing') or []
+    if answer == 'cannot_tell' and not missing:
+        return {'ok': False, 'error': 'Pick which number would have told you.'}
+    R.log_event(kind='decision_answer', did=did, answer=answer, missing=list(missing)[:8])
+    return {'ok': True, 'missing_counts': _missing_counts()}
+
+
+# ------------------------------------------------------------------ the weekly review (S24)
+
+@cmd('weekly')
+def _weekly(payload):
+    ev = R.read_events()
+    now = R.time.time()
+    week = [e for e in ev if str(e.get('ts') or '')[:10] >=
+            R.time.strftime('%Y-%m-%d', R.time.localtime(now - 7 * 86400))]
+    pieces = [e for e in week if e.get('kind') == 'piece' and e.get('published')]
+    readings = [e for e in week if e.get('kind') == 'reading']
+    piece_readings = [e for e in week if e.get('kind') == 'piece_reading']
+    answers = [e for e in week if e.get('kind') == 'decision_answer']
+    decisions = [e for e in week if e.get('kind') == 'decision']
+    wrong = [e for e in answers if e.get('answer') == 'did_not']
+    worked = [e for e in answers if e.get('answer') == 'worked']
+    judge = R.judge_section()
+    states = {}
+    res = judge.get('judgment') or {}
+    for m in (res.get('metrics') or []):
+        for g in (m.get('groups') or []):
+            for j in (g.get('judgments') or []):
+                states[j.get('state_label') or ''] = states.get(j.get('state_label') or '', 0) + 1
+    return {
+        'ok': True,
+        'pieces': len(pieces), 'readings': len(readings), 'piece_readings': len(piece_readings),
+        'decisions': len(decisions), 'answers': len(answers),
+        'worked': len(worked), 'did_not': len(wrong), 'cannot_tell': len([e for e in answers if e.get('answer') == 'cannot_tell']),
+        'did_not_do': len([e for e in answers if e.get('answer') == 'did_not_do']),
+        'states': states,
+        'wrong': [{'day': (e.get('ts') or '')[:10], 'did': e.get('did')} for e in wrong][:10],
+        'note': ('Where the tool was wrong is answerable only from the answers you gave. '
+                 '%d answered, %d said it did not work.' % (len(answers), len(wrong)))
+                if answers else 'No decision has been answered yet, so this page cannot say where the tool was wrong.',
+    }
+
+
+# ------------------------------------------------------------------ export (S25)
+
+@cmd('export')
+def _export(payload):
+    folder = str(payload.get('folder') or '').strip()
+    if not folder or not os.path.isdir(folder):
+        return {'ok': False, 'error': 'Pick a folder that exists.'}
+    stamp = R.time.strftime('%Y%m%d-%H%M')
+    ev = R.read_events()
+    record = {'app': 'Rook', 'version': R.APP_VERSION, 'exported': R.time.strftime('%Y-%m-%d %H:%M'),
+              'data_dir': R.DATA_DIR, 'events': ev}
+    jf = os.path.join(folder, 'rook-record-%s.json' % stamp)
+    with open(jf, 'w', encoding='utf-8') as f:
+        json.dump(record, f, ensure_ascii=False, indent=1)
+    lines = ['# Rook — the record, %s' % record['exported'], '',
+             'Version %s. %d events.' % (R.APP_VERSION, len(ev)), '']
+    for e in ev[-400:]:
+        kind = e.get('kind') or ''
+        bits = ['%s: %s' % (k, v) for k, v in sorted(e.items())
+                if k not in ('kind', 'ts') and not isinstance(v, (dict, list))]
+        lines.append('- %s · %s · %s' % (str(e.get('ts') or '')[:16], kind, ' · '.join(bits)[:300]))
+    mf = os.path.join(folder, 'rook-summary-%s.md' % stamp)
+    with open(mf, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(lines) + '\n')
+    return {'ok': True, 'json': jf, 'summary': mf, 'events': len(ev)}
 
 
 # ------------------------------------------------------------------ self-check
@@ -154,7 +310,7 @@ def _self_check(payload):
         add('Data folder', False, '%s: %s' % (type(e).__name__, e))
 
     # 5. the app files the window needs, with their sizes
-    need = ['ui/rook.html', 'ui/fonts/cairo-400-arabic.woff2', 'seed/brand.json',
+    need = ['ui/index.html', 'ui/app.js', 'ui/app.css', 'ui/fonts/cairo-400-arabic.woff2', 'seed/brand.json',
             'seed/pillars.json', 'VERSION', 'platforms/01-facebook.json',
             'core/rooklib.py', 'core/burhan-engine/burhan_engine.py']
     missing, sizes = [], {}

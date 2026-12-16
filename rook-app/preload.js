@@ -8,6 +8,19 @@ contextBridge.exposeInMainWorld('rook', {
   status: () => ipcRenderer.invoke('app:status'),
   openData: () => ipcRenderer.invoke('app:open-data'),
   logTail: (n) => ipcRenderer.invoke('app:log-tail', n || 40),
+  pickFile: () => ipcRenderer.invoke('app:pick-file'),
+  pickFolder: () => ipcRenderer.invoke('app:pick-folder'),
+  worker: {
+    status: () => ipcRenderer.invoke('worker:status'),
+    set: (payload) => ipcRenderer.invoke('worker:set', payload || {}),
+    run: () => ipcRenderer.invoke('worker:run'),
+    loginGet: () => ipcRenderer.invoke('login:get'),
+    loginSet: (on) => ipcRenderer.invoke('login:set', !!on)
+  },
+  notify: {
+    set: (time) => ipcRenderer.invoke('notify:set', { time: time }),
+    status: () => ipcRenderer.invoke('notify:status')
+  },
   relaunch: () => ipcRenderer.invoke('app:relaunch'),
   update: {
     check: () => ipcRenderer.invoke('update:check'),

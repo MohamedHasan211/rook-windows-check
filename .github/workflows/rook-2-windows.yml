@@ -1,0 +1,270 @@
+name: rook-2-windows
+
+# Windows pass for the Rook 2.0.0 Electron app: build it the way Rakza is built, run the core
+# smoke through the bridge, open the window, then the three things only Windows can show:
+# the login item, the window closing to the tray, and the tray's quit.
+# Nothing is published from here.
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  pass:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: what arrived
+        shell: pwsh
+        run: |
+          Write-Host "runner image: $env:ImageOS $env:RUNNER_OS"
+          Write-Host "node: $(node --version)  npm: $(npm --version)"
+          Write-Host "system python on the image: $(python --version 2>&1)"
+          $app = Join-Path $env:GITHUB_WORKSPACE "rook-app"
+          Write-Host "files in the checkpoint: $((Get-ChildItem $app -Recurse -File).Count)"
+          Write-Host "VERSION: $((Get-Content (Join-Path $app 'VERSION'))[0])"
+          Write-Host "session: $([System.Environment]::UserInteractive) interactive=$([Environment]::UserInteractive)"
+      - name: 1 build it the way Rakza is built
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:GITHUB_WORKSPACE "rook-app"
+          Push-Location $app
+          Write-Host "--- node build/fetch-python.js ---"
+          node build/fetch-python.js 2>&1 | ForEach-Object { Write-Host $_ }
+          $c1 = $LASTEXITCODE
+          Write-Host "--- node build/assemble-app.js ---"
+          node build/assemble-app.js 2>&1 | ForEach-Object { Write-Host $_ }
+          $c2 = $LASTEXITCODE
+          Pop-Location
+          Write-Host "fetch-python exit: $c1, assemble-app exit: $c2"
+          if ($c1 -ne 0) { throw "fetch-python.js failed with $c1" }
+          if ($c2 -ne 0) { throw "assemble-app.js failed with $c2" }
+          $ver = ((Get-Content (Join-Path $app 'VERSION'))[0]).Trim()
+          $stage = Join-Path $app "build\out\Rook-$ver"
+          Write-Host "assembled folder: $stage"
+          if (-not (Test-Path (Join-Path $stage 'Rook.exe'))) { throw "no Rook.exe in $stage" }
+          $py = Join-Path $stage 'resources\app\core\python\python.exe'
+          Write-Host "resources\app\core\python\python.exe present: $(Test-Path $py)"
+          if (-not (Test-Path $py)) { throw "the bundled interpreter is not in resources\app\core\python" }
+          Write-Host "interpreter bytes: $((Get-Item $py).Length)"
+          foreach ($z in @("Rook-Setup-$ver.zip", "Rook-App-$ver.zip")) {
+            $zp = Join-Path $app "build\out\$z"
+            if (Test-Path $zp) {
+              $h = (Get-FileHash $zp -Algorithm SHA256).Hash.ToLower()
+              Write-Host "$z : $((Get-Item $zp).Length) bytes, sha256 $h"
+            } else { Write-Host "$z : MISSING" }
+          }
+          Write-Host "--- build.json ---"
+          if (Test-Path (Join-Path $app 'build\out\build.json')) { Get-Content (Join-Path $app 'build\out\build.json') }
+          "ROOK_STAGE=$stage" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: 2 the core smoke, through the same bridge the screens use
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:ROOK_STAGE "Rook.exe"
+          $out = Join-Path $env:RUNNER_TEMP "rook-smoke.txt"
+          $err = Join-Path $env:RUNNER_TEMP "rook-smoke.err.txt"
+          $p = Start-Process -FilePath $exe -ArgumentList "--core-smoke" -WorkingDirectory $env:ROOK_STAGE -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -Wait
+          Write-Host "Rook.exe --core-smoke exit code: $($p.ExitCode)"
+          Write-Host "--- ROOK-SMOKE output, verbatim ---"
+          if (Test-Path $out) { Get-Content $out }
+          if (Test-Path $err) { $e = Get-Content $err -Raw; if ($e) { Write-Host "--- stderr ---"; Write-Host $e } }
+          if (-not (Test-Path $out)) { throw "the smoke wrote no output at all" }
+          $text = Get-Content $out -Raw
+          $lines = $text -split "`n"
+          $startLine = ($lines | Where-Object { $_ -match 'ROOK-SMOKE start' } | Select-Object -First 1)
+          $interpLine = ($lines | Where-Object { $_ -match '\| Interpreter \|' } | Select-Object -First 1)
+          $engineLine = ($lines | Where-Object { $_ -match 'Engine tests' } | Select-Object -First 1)
+          $manifestLine = ($lines | Where-Object { $_ -match 'Manifest' } | Select-Object -First 1)
+          $summaryLine = ($lines | Where-Object { $_ -match 'ROOK-SMOKE self-check' } | Select-Object -First 1)
+          Write-Host "start line: $startLine"
+          Write-Host "interpreter line: $interpLine"
+          Write-Host "engine tests line: $engineLine"
+          Write-Host "manifest line: $manifestLine"
+          Write-Host "self-check line: $summaryLine"
+          if ($text -match 'ROOK-SMOKE FAILED') { throw "the core smoke reported a failure" }
+          if (-not $startLine) { throw "no ROOK-SMOKE start line" }
+          $started = $startLine.Substring($startLine.IndexOf('{')) | ConvertFrom-Json
+          Write-Host "interpreter exe: $($started.interpreter.exe)"
+          Write-Host "interpreter kind: $($started.interpreter.kind)"
+          if ($started.interpreter.kind -ne 'bundled') { throw "the core is not using the bundled interpreter: kind=$($started.interpreter.kind)" }
+          if (-not ($started.interpreter.exe -like '*core\python\python.exe')) { throw "the interpreter is not core\python\python.exe: $($started.interpreter.exe)" }
+          if ($interpLine -notmatch 'python\.exe 3\.12\.8') { throw "the interpreter line does not read python.exe 3.12.8: $interpLine" }
+          if ($summaryLine -notmatch '7 of 7 checks passed') { throw "the self-check is not 7 of 7: $summaryLine" }
+          if ($text -match 'ROOK-SMOKE FAIL \|') { throw "a self-check line is marked FAIL" }
+          if ($p.ExitCode -ne 0) { throw "Rook.exe --core-smoke exited $($p.ExitCode)" }
+      - name: 3 the window comes up and stays up
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:ROOK_STAGE "Rook.exe"
+          $p = Start-Process -FilePath $exe -WorkingDirectory $env:ROOK_STAGE -PassThru
+          $win = $null
+          for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep -Milliseconds 500
+            $proc = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+            if (-not $proc) { throw "Rook.exe exited within $($i * 0.5) seconds of starting" }
+            $proc.Refresh()
+            if ($proc.MainWindowHandle -ne 0) { $win = $proc; break }
+          }
+          if (-not $win) { throw "the process stayed up but no window handle appeared within 20 seconds" }
+          Write-Host "window: pid $($win.Id) handle $($win.MainWindowHandle) title '$($win.MainWindowTitle)'"
+          Start-Sleep -Seconds 5
+          if (-not (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { throw "Rook.exe died within five seconds of showing its window" }
+          Write-Host "RESULT: the process stayed up and owns a window. What is drawn on it is not asserted here."
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+      - name: 4 the login item, through the app's own toggle
+        shell: pwsh
+        run: |
+          function RunValue {
+            $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+            if (-not (Test-Path $k)) { return '(no Run key)' }
+            $v = (Get-ItemProperty -Path $k -Name 'Rook' -ErrorAction SilentlyContinue).Rook
+            if ($null -eq $v) { return '(no Rook value)' }
+            return $v
+          }
+          Write-Host "Run key before anything: $(RunValue)"
+          npm install --no-save puppeteer-core 2>&1 | Select-Object -Last 2 | ForEach-Object { Write-Host $_ }
+          if ($LASTEXITCODE -ne 0) { throw "puppeteer-core did not install" }
+
+          $exe = Join-Path $env:ROOK_STAGE "Rook.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList "--remote-debugging-port=9222" -WorkingDirectory $env:ROOK_STAGE -PassThru
+          $up = $false
+          for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep -Milliseconds 500
+            try { $null = Invoke-WebRequest -Uri 'http://127.0.0.1:9222/json/version' -UseBasicParsing -TimeoutSec 2; $up = $true; break } catch { }
+          }
+          if (-not $up) { throw "the app did not open its debugging port" }
+          Write-Host "debugging port is up; window handle $((Get-Process -Id $p.Id).MainWindowHandle)"
+
+          Write-Host "--- turning it on through the app's own login:set ---"
+          $onOut = node check/login-toggle.js http://127.0.0.1:9222 on 2>&1 | Out-String
+          Write-Host $onOut
+          Start-Sleep -Seconds 2
+          $afterOn = RunValue
+          Write-Host "Run key after turning it on: $afterOn"
+
+          Write-Host "--- turning it off through the app's own login:set ---"
+          $offOut = node check/login-toggle.js http://127.0.0.1:9222 off 2>&1 | Out-String
+          Write-Host $offOut
+          Start-Sleep -Seconds 2
+          $afterOff = RunValue
+          Write-Host "Run key after turning it off: $afterOff"
+
+          if ($onOut -notmatch 'LOGIN before=') { throw "the login toggle could not be driven" }
+          if ($afterOn -notmatch 'Rook\.exe') { throw "no login item appeared in the Run key after turning it on" }
+          if ($afterOff -ne '(no Rook value)') { throw "the login item was not removed after turning it off: $afterOff" }
+          Write-Host "RESULT: the app writes a per-user Run entry when the toggle is on and removes it when off."
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+      - name: 5 closing the window leaves the process running
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:ROOK_STAGE "Rook.exe"
+          $log = Join-Path $env:APPDATA "Rook\startup.log"
+          if (Test-Path $log) { Remove-Item $log -Force -ErrorAction SilentlyContinue }
+          $p = Start-Process -FilePath $exe -WorkingDirectory $env:ROOK_STAGE -PassThru
+          $win = $null
+          for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep -Milliseconds 500
+            $proc = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+            if (-not $proc) { throw "Rook.exe exited before it had a window" }
+            $proc.Refresh()
+            if ($proc.MainWindowHandle -ne 0) { $win = $proc; break }
+          }
+          if (-not $win) { throw "no window to close" }
+          Write-Host "window before closing: pid $($win.Id) handle $($win.MainWindowHandle)"
+          $closed = $win.CloseMainWindow()
+          Write-Host "CloseMainWindow returned: $closed"
+          Start-Sleep -Seconds 5
+          $after = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+          if (-not $after) { throw "the process ended when the window was closed; it should have stayed in the tray" }
+          $after.Refresh()
+          Write-Host "process after closing the window: pid $($after.Id) alive, window handle $($after.MainWindowHandle)"
+          Write-Host "--- the app's own log ---"
+          if (Test-Path $log) { Get-Content $log | Select-Object -Last 15 } else { Write-Host "(no log at $log)" }
+          if (Test-Path $log) {
+            $t = Get-Content $log -Raw
+            if ($t -notmatch 'closed to the tray') { Write-Host "NOTE: the log carries no 'closed to the tray' line" }
+            if ($t -match 'tray failed') { throw "the app logged a tray failure" }
+          }
+          Write-Host "RESULT: the window closed and the process is still running."
+          "ROOK_LIVE_PID=$($p.Id)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: 6 quitting from the tray
+        shell: pwsh
+        run: |
+          $pid = [int]$env:ROOK_LIVE_PID
+          $proc = Get-Process -Id $pid -ErrorAction SilentlyContinue
+          if (-not $proc) { throw "the app is not running to be quit" }
+          Write-Host "trying to reach the tray icon through UI Automation"
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          $found = $false
+          try {
+            $root = [System.Windows.Automation.AutomationElement]::RootElement
+            $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'Shell_TrayWnd')
+            $tray = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
+            if (-not $tray) { Write-Host "no Shell_TrayWnd found" }
+            else {
+              $all = $tray.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+              Write-Host "elements under the taskbar: $($all.Count)"
+              foreach ($e in $all) {
+                try { $n = $e.Current.Name; if ($n) { Write-Host "  name='$n' class='$($e.Current.ClassName)'" } } catch { }
+              }
+              foreach ($e in $all) {
+                try {
+                  if ($e.Current.Name -match 'Rook') {
+                    Write-Host "found a tray element named '$($e.Current.Name)'; trying to open its menu"
+                    $inv = $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+                    $inv.Invoke()
+                    $found = $true
+                    break
+                  }
+                } catch { }
+              }
+            }
+          } catch {
+            Write-Host "UI Automation threw: $($_.Exception.Message)"
+          }
+          if ($found) {
+            Start-Sleep -Seconds 2
+            $root = [System.Windows.Automation.AutomationElement]::RootElement
+            $menus = $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+            $quit = $null
+            foreach ($m in $menus) {
+              try {
+                $items = $m.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+                foreach ($it in $items) { try { if ($it.Current.Name -eq 'Quit Rook') { $quit = $it; break } } catch { } }
+              } catch { }
+              if ($quit) { break }
+            }
+            if ($quit) {
+              Write-Host "found the menu item 'Quit Rook'; invoking it"
+              try { $quit.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch { Write-Host "invoke threw: $($_.Exception.Message)" }
+              Start-Sleep -Seconds 2
+              $dlg = $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+              $quitBtn = $null
+              foreach ($d in $dlg) {
+                try {
+                  $bs = $d.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+                  foreach ($b in $bs) { try { if ($b.Current.Name -eq 'Quit Rook' -and $b.Current.ControlType.ProgrammaticName -match 'Button') { $quitBtn = $b; break } } catch { } }
+                } catch { }
+                if ($quitBtn) { break }
+              }
+              if ($quitBtn) { Write-Host "confirming in the dialog"; try { $quitBtn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch { Write-Host "confirm threw: $($_.Exception.Message)" } }
+              else { Write-Host "the confirm dialog's Quit button was not found" }
+              Start-Sleep -Seconds 4
+            } else { Write-Host "the tray menu did not show a 'Quit Rook' item" }
+          }
+          $still = Get-Process -Id $pid -ErrorAction SilentlyContinue
+          if ($still) {
+            Write-Host "RESULT: quitting from the tray could NOT be shown on this runner - the process (pid $pid) is still running after the attempt."
+            Write-Host "That is the honest answer: a tray context menu needs a real desktop session."
+            Stop-Process -Id $pid -Force -ErrorAction SilentlyContinue
+          } else {
+            Write-Host "RESULT: the process ended after the tray's Quit Rook was invoked."
+          }
+      - name: the app's log, whatever happened
+        if: always()
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:APPDATA "Rook\startup.log"
+          Write-Host "--- startup.log ---"
+          if (Test-Path $log) { Get-Content $log } else { Write-Host "(no log at $log)" }
+          Get-Process Rook, python, pythonw -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue

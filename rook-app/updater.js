@@ -171,7 +171,8 @@ function verifyTree(appDir, expectVersion) {
   if (!appDir) return { ok: false, error: 'The zip has no app folder in it.' };
   const pkgFile = path.join(appDir, 'package.json');
   const checks = [
-    ['ui/rook.html', 1000],
+    ['ui/index.html', 500],
+    ['ui/app.js', 5000],
     ['core/rook_core.py', 1000],
     ['core/rooklib.py', 1000],
     ['core/burhan-engine/burhan_engine.py', 1000],

@@ -2,12 +2,13 @@
 /* Rook — the window. Everything is local: no server, no address, no telemetry.
    The logic lives in the core behind a pipe (see bridge.js); this file opens the
    window, starts the core, and says plainly when either of them is not right. */
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, Notification, Tray, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { createBridge } = require('./bridge');
 const updater = require('./updater');
+const { createWorker } = require('./worker');
 
 app.setName('Rook');
 
@@ -15,6 +16,10 @@ let win = null;
 let painted = false;
 let bridge = null;
 let lastProbe = null;
+let tray = null;
+let worker = null;
+let isQuitting = false;
+const BACKGROUND = process.argv.indexOf('--background') >= 0;
 
 const USER_DIR = app.getPath('userData');
 const DATA_DIR = USER_DIR;                       // his record lives here, outside the app folder
@@ -23,8 +28,8 @@ const SETTINGS_FILE = path.join(USER_DIR, 'settings.json');
 const LOG_FILE = path.join(USER_DIR, 'startup.log');
 
 const UI_DIR = path.join(__dirname, 'ui');
-const UI_FILES = ['rook.html', 'fonts/cairo-400-arabic.woff2', 'fonts/cairo-400-latin.woff2',
-                  'fonts/space-grotesk-500-latin.woff2'];
+const UI_FILES = ['index.html', 'app.js', 'app.css', 'fonts/cairo-400-arabic.woff2',
+                  'fonts/cairo-400-latin.woff2', 'fonts/space-grotesk-500-latin.woff2'];
 let uiProblems = [];
 
 function ensureDirs() {
@@ -152,9 +157,9 @@ function createWindow() {
         '\n\nUnzip the download again, keeping the whole Rook folder together.');
     } catch (e) {}
   }
-  win.loadFile(path.join(UI_DIR, 'rook.html')).catch(function (e) {
+  win.loadFile(path.join(UI_DIR, 'index.html')).catch(function (e) {
     log('loadFile failed: ' + (e && e.message || e));
-    showFailurePage('Rook could not open its interface', (e && e.message) || String(e), path.join(UI_DIR, 'rook.html'));
+    showFailurePage('Rook could not open its interface', (e && e.message) || String(e), path.join(UI_DIR, 'index.html'));
   });
   win.webContents.on('did-fail-load', function (evt, code, desc, url, isMainFrame) {
     log('did-fail-load code=' + code + ' desc=' + desc + ' url=' + url + ' main=' + isMainFrame);
@@ -165,7 +170,21 @@ function createWindow() {
   win.webContents.on('console-message', function (evt, level, message, line, source) {
     log('renderer console[' + level + '] ' + source + ':' + line + ' ' + message);
   });
-  win.once('ready-to-show', function () { painted = true; log('ready-to-show: first paint'); });
+  win.once('ready-to-show', function () {
+    painted = true;
+    log('ready-to-show: first paint');
+    if (BACKGROUND) { win.hide(); log('started in the background: the window stays hidden'); }
+  });
+  win.on('close', function (ev) {
+    if (isQuitting) return;
+    ev.preventDefault();
+    win.hide();
+    log('window closed to the tray; the daily run keeps going');
+    if (tray && Notification.isSupported()) {
+      new Notification({ title: 'Rook is still running',
+        body: 'The window is closed. The daily run continues from the tray; quitting from there stops it.' }).show();
+    }
+  });
   win.webContents.setWindowOpenHandler(function () { return { action: 'deny' }; });
   win.show();
   setTimeout(probeRenderer, 2500);
@@ -212,6 +231,207 @@ ipcMain.handle('app:log-tail', function (evt, n) {
 });
 
 ipcMain.handle('app:relaunch', function () { app.relaunch(); app.exit(0); return { ok: true }; });
+
+ipcMain.handle('worker:status', function () { return { ok: true, status: worker ? worker.status() : null }; });
+ipcMain.handle('worker:set', function (evt, payload) {
+  const p = payload || {};
+  const s = settings();
+  if (typeof p.on === 'boolean') { s.worker_on = p.on; writeJson(SETTINGS_FILE, s); if (worker) { p.on ? worker.start() : worker.stop(); } }
+  if (p.start || p.end) {
+    s.worker_start = p.start || s.worker_start || '06:00';
+    s.worker_end = p.end || s.worker_end || '09:00';
+    writeJson(SETTINGS_FILE, s);
+    if (worker) worker.setWindow(s.worker_start, s.worker_end);
+  }
+  return { ok: true, status: worker ? worker.status() : null };
+});
+ipcMain.handle('worker:run', async function () {
+  if (!worker) startWorker();
+  const r = await worker.runNow();
+  return { ok: r.ok, results: r.results, error: r.error, status: worker.status() };
+});
+ipcMain.handle('login:get', function () {
+  let on = false;
+  try { on = !!app.getLoginItemSettings().openAtLogin; } catch (e) {}
+  return { ok: true, on: on };
+});
+ipcMain.handle('login:set', function (evt, on) {
+  const s = settings();
+  s.run_at_login = !!on;
+  writeJson(SETTINGS_FILE, s);
+  applyLoginItem();
+  return { ok: true, on: !!on };
+});
+
+ipcMain.handle('app:pick-folder', async function () {
+  const r = await dialog.showOpenDialog(win, { title: 'Choose a folder', properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+  return { ok: true, path: r.filePaths[0] };
+});
+
+ipcMain.handle('app:pick-file', async function () {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Choose what you made', properties: ['openFile'],
+    filters: [{ name: 'What you made', extensions: ['mp4', 'mov', 'png', 'jpg', 'jpeg', 'pdf', 'txt', 'md'] },
+              { name: 'Everything', extensions: ['*'] }]
+  });
+  if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+  return { ok: true, path: r.filePaths[0] };
+});
+
+/* ------------------------------------------------------------------ the feet: the daily run
+   A background process that keeps working while the window is closed. It runs once a
+   day inside a window he sets, at a varying hour, and writes down what happened. */
+
+function dailyJobs() {
+  return async function () {
+    const out = [];
+    async function job(name, fn) {
+      try {
+        const detail = await fn();
+        out.push({ job: name, ok: true, detail: String(detail || 'done').slice(0, 240) });
+      } catch (e) {
+        out.push({ job: name, ok: false, detail: String((e && e.message) || e).slice(0, 240) });
+      }
+    }
+    await job('backup', async function () {
+      const b = await bridge.call('backup', {}, 120000);
+      return (b && (b.path || b.message)) || 'a copy of the record';
+    });
+    await job('self-check', async function () {
+      const sc = await bridge.call('self-check', {}, 300000);
+      return sc.summary || 'the checks ran';
+    });
+    await job('read', async function () {
+      const r = await bridge.call('api', { route: 'read-now' }, 300000);
+      const line = (r && r.read && r.read.line) || (r && r.line) || '';
+      return line || 'the read recorded nothing, and invented nothing';
+    });
+    await job('notification', async function () {
+      const st = await bridge.call('state', {}, 180000);
+      const duty = (st.assignment && (st.assignment.item || st.assignment.duty)) || 'Rook is ready.';
+      if (Notification.isSupported()) new Notification({ title: 'Rook', body: String(duty).slice(0, 180) }).show();
+      return duty;
+    });
+    return out;
+  };
+}
+
+function startWorker() {
+  if (worker) return worker.status();
+  worker = createWorker({
+    dataDir: DATA_DIR, log: log, runJobs: dailyJobs(),
+    windowStart: settings().worker_start || '06:00',
+    windowEnd: settings().worker_end || '09:00'
+  });
+  if (settings().worker_on === false) worker.stop();
+  return worker.status();
+}
+
+function makeTray() {
+  try {
+    const img = nativeImage.createFromPath(path.join(__dirname, 'ui', 'tray.png'));
+    tray = new Tray(img.isEmpty() ? nativeImage.createEmpty() : img);
+    tray.setToolTip('Rook — the daily run is ' + ((worker && worker.status().on) ? 'on' : 'off'));
+    const menu = Menu.buildFromTemplate([
+      { label: 'Open Rook', click: function () { showWindow(); } },
+      { type: 'separator' },
+      { label: 'The daily run', enabled: false },
+      { label: 'Start it now', click: async function () {
+          const st = startWorker();
+          toastToWindow('The daily run is on. Next: ' + (st.nextRun || 'not scheduled'));
+        } },
+      { label: 'Run the day now', click: async function () {
+          const r = await worker.runNow();
+          toastToWindow(r.ok ? 'The run finished.' : ('The run failed: ' + r.error));
+        } },
+      { label: 'Stop it', click: function () {
+          if (worker) worker.stop();
+          toastToWindow('The daily run is off. Rook still works when you open it.');
+        } },
+      { type: 'separator' },
+      { label: 'Quit Rook', click: function () { quitWithConfirm(); } }
+    ]);
+    tray.setContextMenu(menu);
+    tray.on('click', function () { showWindow(); });
+  } catch (e) { log('tray failed: ' + (e && e.message || e)); }
+}
+
+function toastToWindow(msg) {
+  log('tray: ' + msg);
+  if (win && !win.isDestroyed()) {
+    win.webContents.executeJavaScript('window.rookToast && window.rookToast(' + JSON.stringify(msg) + ')').catch(function () {});
+  }
+}
+
+function showWindow() {
+  if (!win || win.isDestroyed()) { createWindow(); return; }
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+}
+
+async function quitWithConfirm() {
+  const st = worker ? worker.status() : { on: false };
+  const r = await dialog.showMessageBox(win || undefined, {
+    type: 'question', buttons: ['Keep it running in the tray', 'Quit Rook'], defaultId: 0, cancelId: 0,
+    title: 'Quit Rook?',
+    message: 'Closing the window is not the same as turning Rook off.',
+    detail: st.on
+      ? 'If you quit, the daily run stops until you open Rook again. Keeping it in the tray keeps the daily run going.'
+      : 'The daily run is already off, so quitting only closes the window.'
+  });
+  if (r.response === 1) { isQuitting = true; app.quit(); }
+}
+
+function applyLoginItem() {
+  const want = settings().run_at_login !== false;
+  try {
+    app.setLoginItemSettings({ openAtLogin: want, args: ['--background'], name: 'Rook' });
+    log('start with Windows: ' + want);
+  } catch (e) { log('login item failed: ' + (e && e.message || e)); }
+}
+
+/* ------------------------------------------------------------------ the daily notification
+   Local only: a Windows notification from this window. It fires while Rook is open.
+   Rook running its own day with nobody at the keyboard is the feet, and they are not built. */
+
+let notifyTimer = null;
+
+function scheduleNotify() {
+  if (notifyTimer) { clearTimeout(notifyTimer); notifyTimer = null; }
+  const t = String(settings().notify_time || '');
+  if (!/^\d{1,2}:\d{2}$/.test(t)) return;
+  const parts = t.split(':').map(Number);
+  const now = new Date();
+  const next = new Date(now);
+  next.setHours(parts[0], parts[1], 0, 0);
+  if (next <= now) next.setDate(next.getDate() + 1);
+  const wait = Math.max(2000, next.getTime() - now.getTime());
+  log('notification scheduled for ' + next.toISOString());
+  notifyTimer = setTimeout(async function () {
+    try {
+      const st = await bridge.call('state', {}, 120000);
+      const duty = (st.assignment && (st.assignment.item || st.assignment.duty)) || 'Rook is ready.';
+      new Notification({ title: 'Rook', body: duty, silent: false }).show();
+      log('notification shown: ' + String(duty).slice(0, 90));
+    } catch (e) { log('notification failed: ' + (e && e.message || e)); }
+    scheduleNotify();
+  }, wait);
+}
+
+ipcMain.handle('notify:set', function (evt, payload) {
+  const s = settings();
+  s.notify_time = String((payload && payload.time) || '');
+  writeJson(SETTINGS_FILE, s);
+  scheduleNotify();
+  return { ok: true, time: s.notify_time };
+});
+
+ipcMain.handle('notify:status', function () {
+  const s = settings();
+  return { ok: true, time: s.notify_time || '', scheduled: !!notifyTimer,
+           canShow: Notification.isSupported() };
+});
 
 /* ------------------------------------------------------------------ update */
 
@@ -311,8 +531,20 @@ if (!gotLock) {
     const started = startCore();
     if (!started.ok) log('core did not start: ' + started.error);
     createWindow();
+    startWorker();
+    makeTray();
+    applyLoginItem();
+    setTimeout(scheduleNotify, 4000);
     app.on('activate', function () { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   });
-  app.on('before-quit', function () { if (bridge) bridge.stop(); });
-  app.on('window-all-closed', function () { log('window-all-closed: quitting'); app.quit(); });
+  app.on('before-quit', function () {
+    isQuitting = true;
+    if (worker) worker.shutdown();
+    if (bridge) bridge.stop();
+  });
+  app.on('window-all-closed', function () {
+    /* the window closing must never stop the daily run */
+    if (isQuitting) { log('window-all-closed while quitting'); app.quit(); }
+    else { log('window-all-closed: staying alive in the tray'); }
+  });
 }
