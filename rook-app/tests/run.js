@@ -381,6 +381,38 @@ test('piece: the pasted words are kept, the verdict names the file, and a bad re
   } finally { app.close(); }
 });
 
+/* 10 — the reader: the first thing he meets is an honest empty state, and a write is refused before
+   it can reach a page */
+test('reader: the empty state says what to do, and a write is refused before the page', async function () {
+  const app = await boot({ fixture: FIXTURE });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){' +
+      'if(s[i].textContent.trim()==="Readings"){s[i].click();return 1;}}return 0;})()');
+    const empty = await app.waitFor('(function(){var n=document.getElementById("readerEmpty");' +
+      'return n?n.textContent:"";})()', 20000);
+    if (!empty) throw new Error('the readings screen has no empty state for the reader');
+    if (!/sign in/i.test(empty)) throw new Error('the empty state does not say to sign in: ' + JSON.stringify(empty));
+    if (!/Read this page/.test(empty)) throw new Error('the empty state does not say what to do next');
+    if (!/never types your password/i.test(empty)) throw new Error('the empty state does not say it holds no password');
+    /* the platform is his to pick and the page is what decides: a picker, and the sentence it prints */
+    const picker = await app.js('(function(){var n=document.getElementById("readerPlat");return n?Array.from(n.options).map(function(o){return o.value}).join(","):"";})()');
+    if (!picker || picker.indexOf('instagram') < 0 || picker.indexOf('tiktok') < 0) {
+      throw new Error('the reader card has no platform picker: ' + JSON.stringify(picker));
+    }
+    const mismatch = JSON.parse(await app.js('window.rook.call("api",{route:"reader",body:{action:"target",platform:"instagram",url:"https://www.tiktok.com/@me/analytics"}}).then(function(r){return JSON.stringify(r.result||r)})'));
+    if (mismatch.ok !== false) throw new Error('a pick that does not match the page was allowed');
+    if (!/wrong account/i.test(mismatch.why || '')) throw new Error('the mismatch does not say what it protected: ' + JSON.stringify(mismatch.why));
+    const refused = JSON.parse(await app.js('window.rook.reader.navigate({url:"https://example.test/",do:"publish"})' +
+      '.then(function(r){return JSON.stringify(r)})'));
+    if (refused.ok !== false || !refused.refused) throw new Error('a write was not refused: ' + JSON.stringify(refused));
+    if (refused.refused.indexOf('navigates and reads') < 0) throw new Error('the refusal does not carry the rule');
+    const noWin = JSON.parse(await app.js('window.rook.reader.read({platform:"instagram",view:"the analytics overview"})' +
+      '.then(function(r){return JSON.stringify(r)})'));
+    if (noWin.ok !== false || !noWin.why) throw new Error('a read with no window did not say so: ' + JSON.stringify(noWin));
+  } finally { app.close(); }
+});
+
 /* 6 — a swap helper that cannot start is a failure, not a promise */
 test('updater.js: a swap helper that cannot start says so instead of reporting success', function () {
   /* run in its own process: before the fix the missing helper raised an unhandled error event

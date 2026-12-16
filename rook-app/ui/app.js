@@ -355,6 +355,94 @@ async function answerDecision(did, answer, missing) {
 
 /* ------------------------------------------------------------------ readings */
 
+/* the reader: what it read, when, and the gaps it will not guess past. The contract is on the card,
+   and so is what it does not do, because a reader that quietly estimates is worse than no reader. */
+function readerCard() {
+  const r = S.reader;
+  const c = card('The reader', 'It reads your own account in a window inside Rook that you sign in to. Read only, one read per platform per hour, and it stops dead on any challenge.');
+  if (!r) {
+    c.appendChild(el('p', { class: 'hint', text: 'Reading the ledger…' }));
+    return c;
+  }
+  c.appendChild(el('p', { class: 'hint', id: 'readerState', text: (r.reads || 0) + ' reads recorded · ' +
+    (r.gaps || 0) + ' gaps' }));
+  (r.platforms || []).forEach(function (p) {
+    c.appendChild(el('div', { class: 'trow', id: 'reader-' + p.platform }, [
+      el('div', { class: 'role' + (p.state === 'stale' ? ' bad' : ''), text: p.state }),
+      el('div', {}, [
+        el('div', { text: p.platform + ' · last read ' + p.last_read +
+          (p.minutes_ago !== null && p.minutes_ago !== undefined ? ' (' + p.minutes_ago + ' minutes ago)' : '') }),
+        el('div', { class: 'src', text: (p.view || '') + ' · ' + (p.url || '') })
+      ])
+    ]));
+  });
+  /* the first thing he meets, before he has signed in to anything: it says what to do next rather
+     than showing a dead card */
+  const platSel = el('select', { id: 'readerPlat' });
+  const plats = ['instagram', 'tiktok', 'facebook', 'youtube', 'linkedin', 'x'];
+  plats.forEach(function (p) {
+    const o = el('option', { value: p, text: p });
+    if ((S.readerPlatform || '') === p) o.selected = true;
+    platSel.appendChild(o);
+  });
+  platSel.onchange = function () { S.readerPlatform = platSel.value; };
+  S.readerPlatform = platSel.value;
+  c.appendChild(field('Which account this page is', platSel));
+  c.appendChild(el('p', { class: 'hint', text: 'It takes the platform from the page itself and says which one it chose. If the page is not the one you picked, it reads nothing and files nothing.' }));
+  if (S.readerSays) c.appendChild(el('p', { class: 'hint', id: 'readerSays', text: S.readerSays }));
+  const ctl = el('div', { class: 'row', id: 'readerControls' }, [
+    el('button', { class: 'btn', type: 'button', id: 'readerOpen', onclick: function () { return openReader(); } },
+      ['Open the window and sign in']),
+    el('button', { class: 'btn ghost', type: 'button', id: 'readerRead', onclick: function () { return readNow(); } },
+      ['Read this page'])
+  ]);
+  c.appendChild(ctl);
+  if (!(r.platforms || []).length) {
+    c.appendChild(el('p', { class: 'hint', id: 'readerEmpty',
+      text: 'Nothing has been read yet, because nothing has been signed in yet. Open the window, sign in to the platform yourself, go to its analytics, then press Read this page. Rook never types your password and never stores one.' }));
+  }
+  if ((r.gap_lines || []).length) {
+    const g = el('div', { id: 'readerGaps' });
+    g.appendChild(el('h3', { text: 'The gaps: ' + (r.gaps || 0) }));
+    r.gap_lines.forEach(function (t) { g.appendChild(el('p', { class: 'src', text: '· ' + t })); });
+    c.appendChild(g);
+  }
+  const d = el('details', {}, [el('summary', { text: 'The contract it obeys, line by line' })]);
+  (r.contract || []).forEach(function (line) {
+    d.appendChild(el('div', { class: 'src', text: line.n + '. [' + line.part + '] ' + line.line }));
+  });
+  c.appendChild(d);
+  (r.does_not || []).forEach(function (t) { c.appendChild(el('p', { class: 'hint', text: '· ' + t })); });
+  return c;
+}
+
+async function openReader() {
+  const r = await window.rook.reader.open({});
+  if (!r.ok) { toast(r.why || 'The window could not open.'); return; }
+  toast('Sign in in that window, then come back and press Read this page.');
+}
+
+async function readNow() {
+  const plat = S.readerPlatform || '';
+  const r = await window.rook.reader.read({ platform: plat });
+  if (!r.ok) {
+    S.readerSays = r.why || 'That page could not be read.';
+    toast(S.readerSays);
+    S.reader = await route('reader', { action: 'status' });
+    render();
+    return;
+  }
+  S.readerSays = r.says || ('It read this as ' + r.platform + ', ' + r.view + '.');
+  S.reader = await route('reader', { action: 'status' });
+  render();
+  toast('Read ' + (r.numbers || []).length + ' numbers from ' + r.platform + '.');
+}
+
+async function loadReader() {
+  S.reader = await route('reader', { action: 'status' });
+  render();
+}
+
 function screenReadings() {
   const s = el('div', { class: 'screen' });
   s.appendChild(el('h1', { text: 'The two numbers' }));
@@ -381,6 +469,7 @@ function screenReadings() {
     go('today');
   } }, ['Save the numbers']));
   s.appendChild(c);
+  s.appendChild(readerCard());
   return s;
 }
 
@@ -1115,7 +1204,8 @@ function verdictCard(r) {
     row.appendChild(el('div', { class: 'role' + (L.state === 'measured and fails' ? ' bad' : ''), text: L.state }));
     const box = el('div', {});
     box.appendChild(el('div', { text: L.id + ' ' + L.name }));
-    if (L.value) box.appendChild(el('div', { class: 'src', text: L.value }));
+    if (L.value) box.appendChild(el('div', { class: 'src', text: L.value +
+      (L.measured_on ? ' · measured on ' + L.measured_on : '') }));
     if (L.rule) box.appendChild(el('div', { class: 'src', text: L.rule }));
     if (L.source) box.appendChild(el('div', { class: 'src', text: 'Source: ' + L.source }));
     if (L.fix) box.appendChild(el('div', { class: 'src', text: L.fix }));
@@ -1123,6 +1213,11 @@ function verdictCard(r) {
     row.appendChild(box);
     c.appendChild(row);
   });
+  if (S.accent) {
+    c.appendChild(el('p', { class: 'hint', id: 'verdictAccent', text: S.accent.used
+      ? ('The accent: ' + S.accent.family + ', once, at the closing line. ' + (S.accent.why || ''))
+      : ('The accent is not used. ' + (S.accent.why || '')) }));
+  }
   const ref = el('div', { id: 'verdictRefuses' });
   ref.appendChild(el('h3', { text: 'What this verdict does not say' }));
   (r.refuses || []).forEach(function (t) { ref.appendChild(el('p', { class: 'hint', text: t })); });
@@ -1151,6 +1246,8 @@ async function runJudge() {
     words: { on_screen: val('gateWords'), caption: val('gateCaption') } });
   if (r && r.ok === false) { S.judgeError = r.why || 'The piece could not be judged.'; render(); return; }
   S.pieceJudge = r;
+  /* the accent is asked for where the piece is assembled: one use, at the closing line, or none */
+  try { S.accent = await route('accent', { words: val('gateWords') || val('gateCaption') }); } catch (e) { S.accent = null; }
   render();
 }
 
@@ -1608,6 +1705,15 @@ async function saveReminder() {
   render();
 }
 
+async function clearReminderLine() {
+  /* clearing is its own act: the empty Save keeps his line, so emptying the box is not the way to
+     remove it, and a rule he cannot undo is a trap */
+  const r = await window.rook.reminder.set({ text: '', clear_text: true });
+  S.reminder = r;
+  render();
+  toast('The line is cleared. The reminder keeps its time and sends "Rook is ready." until you write one.');
+}
+
 async function sendReminderNow() {
   const r = await window.rook.reminder.now();
   S.reminder = r;
@@ -1646,7 +1752,8 @@ function screenSetup() {
   rc.appendChild(el('div', { class: 'chips' }, [onBtn]));
   rc.appendChild(el('div', { class: 'row' }, [
     el('button', { class: 'btn', type: 'button', id: 'remSave', onclick: function () { return saveReminder(); } }, ['Save the reminder']),
-    el('button', { class: 'btn ghost', type: 'button', id: 'remNow', onclick: function () { return sendReminderNow(); } }, ['Send it now'])
+    el('button', { class: 'btn ghost', type: 'button', id: 'remNow', onclick: function () { return sendReminderNow(); } }, ['Send it now']),
+    el('button', { class: 'btn ghost', type: 'button', id: 'remClear', onclick: function () { return clearReminderLine(); } }, ['Clear the line'])
   ]));
   const said = [];
   if (rem.next) said.push('Next: ' + (rem.next_human || rem.next));
@@ -1853,6 +1960,9 @@ const STEPS = [
 
 function go(screen) {
   S.screen = screen;
+  if (screen === 'readings' && !S.reader) {
+    loadReader().catch(function () {});
+  }
   if (screen === 'record' && !S.bank) {
     loadBank('').catch(function () {});
     route('phrases', { action: 'search', q: '' }).then(function (r) { S.phrases = r; render(); })

@@ -22,6 +22,11 @@ contextBridge.exposeInMainWorld('rook', {
     set: (time) => ipcRenderer.invoke('notify:set', { time: time }),
     status: () => ipcRenderer.invoke('notify:status')
   },
+  reader: {
+    open: (payload) => ipcRenderer.invoke('reader:open', payload || {}),
+    navigate: (payload) => ipcRenderer.invoke('reader:navigate', payload || {}),
+    read: (payload) => ipcRenderer.invoke('reader:read', payload || {})
+  },
   reminder: {
     get: () => ipcRenderer.invoke('reminder:get'),
     set: (payload) => ipcRenderer.invoke('reminder:set', payload || {}),

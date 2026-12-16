@@ -257,6 +257,97 @@ function createWindow() {
   }, GUARD_MS);
 }
 
+
+/* --------------------------------------------------------------- the reader's window
+   A window inside Rook that he signs in to himself. It holds no password and stores nothing but its
+   own profile folder. Every rule it obeys comes from the core's reader contract, asked before each
+   action: the allowlist, the one read per hour, the stop on a challenge. The window does not keep a
+   second copy of any of those rules. */
+let readerWin = null;
+
+function readerUrl() {
+  const p = settings().reader_partition || 'persist:rook-reader';
+  return p;
+}
+
+ipcMain.handle('reader:open', async function (evt, payload) {
+  payload = payload || {};
+  /* the door has no handle: opening the window loads nothing. The contract is asked first, and a
+     navigation is the only thing that ever puts a page in it. */
+  const verdict = await bridge.call('reader', { action: 'refuse', do: payload.do || 'open' }, 30000);
+  if (verdict && verdict.refused) return { ok: false, refused: verdict.refused };
+  if (readerWin && !readerWin.isDestroyed()) {
+    readerWin.show();
+    return { ok: true, reused: true };
+  }
+  readerWin = new BrowserWindow({
+    width: 1180, height: 900, title: 'Rook — your account, read only', show: true,
+    autoHideMenuBar: true,
+    webPreferences: {
+      partition: readerUrl(),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false
+    }
+  });
+  readerWin.webContents.setWindowOpenHandler(function () { return { action: 'deny' }; });
+  readerWin.on('closed', function () { readerWin = null; });
+  log('the reader window opened, empty · partition ' + readerUrl());
+  return { ok: true, reused: false };
+});
+
+ipcMain.handle('reader:navigate', async function (evt, payload) {
+  payload = payload || {};
+  /* the contract decides, before anything reaches the page */
+  const verdict = await bridge.call('reader', { action: 'refuse', do: payload.do || 'goto' }, 30000);
+  if (verdict && verdict.refused) return { ok: false, refused: verdict.refused };
+  if (!readerWin || readerWin.isDestroyed()) return { ok: false, why: 'The reader window is not open.' };
+  const url = String(payload.url || '').trim();
+  if (!url) return { ok: false, why: 'A navigation needs a page.' };
+  try {
+    await readerWin.loadURL(url);
+    return { ok: true, url: url };
+  } catch (e) {
+    return { ok: false, why: (e && e.message) || String(e) };
+  }
+});
+
+ipcMain.handle('reader:read', async function (evt, payload) {
+  payload = payload || {};
+  if (!readerWin || readerWin.isDestroyed()) return { ok: false, why: 'The reader window is not open.' };
+  const url = readerWin.webContents.getURL();
+  /* which platform and which view, from the page itself. A pick that does not match the page is
+     refused before anything is read, so numbers cannot be filed under the wrong account. */
+  const target = await bridge.call('reader', { action: 'target', platform: payload.platform || '',
+    url: url }, 30000);
+  if (!target || target.ok === false) return { ok: false, why: (target && target.why) || 'That page could not be placed.' };
+  const platform = target.platform;
+  const view = target.view;
+  const gate = await bridge.call('reader', { action: 'can-read', platform: platform }, 30000);
+  if (gate && gate.ok === false) return { ok: false, why: gate.why };
+  let text = '';
+  try {
+    text = await readerWin.webContents.executeJavaScript(
+      '(document.body && document.body.innerText || "").slice(0, 40000)');
+  } catch (e) {
+    return { ok: false, why: 'The page could not be read: ' + ((e && e.message) || e) };
+  }
+  const parsed = await bridge.call('reader', { action: 'read-page', platform: platform, view: view,
+    url: url, text: text }, 60000);
+  if (!parsed || parsed.ok === false) {
+    /* a challenge, an unknown screen or an empty page: recorded as a gap, and not retried */
+    await bridge.call('reader', { action: 'record', platform: platform, view: view, url: url,
+      gaps: (parsed && parsed.gaps) || [], stopped: parsed && parsed.stopped ? { saw: parsed.saw } : null }, 60000);
+    return { ok: false, why: (parsed && parsed.gaps && parsed.gaps[0] && parsed.gaps[0].said) || 'The page could not be read.',
+      stopped: !!(parsed && parsed.stopped) };
+  }
+  const rec = await bridge.call('reader', { action: 'record', platform: platform, view: view, url: url,
+    numbers: parsed.numbers || [], gaps: parsed.gaps || [] }, 60000);
+  return { ok: true, read: rec && rec.read, numbers: parsed.numbers || [], gaps: parsed.gaps || [],
+    platform: platform, view: view, says: target.says };
+});
+
 /* ------------------------------------------------------------------ the bridge the screens use */
 
 ipcMain.handle('core:call', async function (evt, cmd, payload) {
@@ -573,7 +664,8 @@ ipcMain.handle('reminder:set', function (evt, payload) {
   /* a Save with the box empty keeps the line he already wrote rather than wiping it */
   if ('text' in payload) {
     const said = String(payload.text || '').slice(0, 200);
-    if (said || !String(s.notify_text || '').trim()) s.notify_text = said;
+    if (payload.clear_text) s.notify_text = '';
+    else if (said || !String(s.notify_text || '').trim()) s.notify_text = said;
   }
   writeJson(SETTINGS_FILE, s);
   scheduleNotify();

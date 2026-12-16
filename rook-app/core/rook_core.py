@@ -101,6 +101,13 @@ def _layers(payload):
     return R.dispatch('/api/layers', payload)
 
 
+@cmd('reader')
+def _reader(payload):
+    """The reader: read only, one read an hour, a gap rather than a guess, and no indicator without
+    a written rule and a source."""
+    return R.dispatch('/api/reader', payload)
+
+
 @cmd('watch')
 def _watch(payload):
     """What the monitor sees with no accounts: the record, the kit, the bank, the platform pages."""

@@ -4384,6 +4384,35 @@ def dispatch(path, payload):
         res['definitions'] = layer_prompts.layers.field_definitions()
         return _json_passthrough(res)
 
+    if path == '/api/reader':
+        # the reader: the allowlist, the ledger, the gaps, the indicators and the decisions. The
+        # browser window itself is the next step; every rule it will obey is here and tested.
+        import reader
+        action = str(payload.get('action') or 'status').strip()
+        if action == 'refuse':
+            return _json_passthrough({'ok': True, 'refused': reader.refuse(payload.get('do'))})
+        if action == 'can-read':
+            return _json_passthrough(reader.can_read(payload.get('platform')))
+        if action == 'target':
+            return _json_passthrough(reader.check_target(payload.get('platform'),
+                                                         payload.get('url'), payload.get('text')))
+        if action == 'read-page':
+            return _json_passthrough(reader.read_page(payload.get('platform'), payload.get('view'),
+                                                      payload.get('url'), payload.get('text')))
+        if action == 'record':
+            return _json_passthrough(reader.record(payload.get('platform'), payload.get('view'),
+                                                   payload.get('url'), payload.get('numbers'),
+                                                   payload.get('posts'), payload.get('gaps'),
+                                                   payload.get('stopped')))
+        if action == 'indicator':
+            return _json_passthrough(reader.indicator(payload.get('name'), payload.get('posts'),
+                                                      payload.get('rule'), payload.get('source'),
+                                                      payload.get('over')))
+        if action == 'decision':
+            return _json_passthrough(reader.decision(payload.get('question'), payload.get('answer'),
+                                                     payload.get('reading'), payload.get('posts_covered')))
+        return _json_passthrough(reader.status())
+
     if path == '/api/watch':
         # what the monitor can see with the window closed and no accounts
         return _json_passthrough(watch_state())
@@ -4425,6 +4454,10 @@ def dispatch(path, payload):
         if isinstance(_j, dict):
             _j['file_name'] = str(payload.get('file_name') or '')
         return _json_passthrough(_j)
+
+    if path == '/api/accent':
+        # the accent is a rule of the type layer, and this is where a piece asks for it
+        return _json_passthrough(accent_plan(payload.get('words') or ''))
 
     if path == '/api/gate':
         res = gate_report((payload.get('path') or '').strip() or None,
