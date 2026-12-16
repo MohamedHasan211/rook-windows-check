@@ -1,0 +1,774 @@
+{
+ "file_version": "v0.4",
+ "built": "2026-12-16",
+ "piece_type": "Instagram photo",
+ "platform": "Instagram",
+ "platform_name_in_research": "Photo",
+ "definition": "A layer takes one decision no other layer takes; carries a sourced rule (book, named external source with URL and date, or tool rule with reason); produces an output that can pass or fail.",
+ "function_vocabulary": {
+  "SET": "fix an input the other layers read",
+  "PULL": "stop the viewer and promise something",
+  "BUILD": "confirm and extend what the pull promised",
+  "DRAW": "make the viewer read or watch what matters underneath",
+  "PROVE": "give the evidence for the claim",
+  "PAY OFF": "close the gap the pull opened",
+  "ASK": "ask for the one next step",
+  "FRAME": "hold the elements in the kit's box",
+  "MAKE": "produce the material",
+  "SHIP": "put it out under the right label and time",
+  "MEASURE": "read the result against a pass mark set earlier"
+ },
+ "layers": [
+  {
+   "id": "IP01",
+   "name": "Pillar",
+   "ingredient": "pillar",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A photo on a phone, joined to a profile grid that already has nine posts around it.",
+   "prompt": {
+    "role": "Which of his pillars does this piece serve?",
+    "may_read": [],
+    "rule": "Exactly one pillar from the strategy statement.",
+    "source": "MFM ch152 s6; ch153 s2",
+    "basis": "book",
+    "output_shape": "Pillar id.",
+    "candidates": "His pillars. Ceiling: all.",
+    "judged_by": {
+     "machine": "Pillar exists in his record; one only.",
+     "human": "None."
+    },
+    "sent_back_by": "Two pillars; not in the record."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IP02",
+   "name": "Goal",
+   "ingredient": "goal",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Stated as a save, a send, or a message the photo can cause at a glance.",
+   "prompt": {
+    "role": "What should the viewer do next?",
+    "may_read": [
+     "Pillar"
+    ],
+    "rule": "One action. A photo gets a second, so the action is small: save, send, or open the profile.",
+    "source": "MFM ch130 s6; ch173 s8",
+    "basis": "book",
+    "output_shape": "One sentence.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "One action; number traced to his record.",
+     "human": "None."
+    },
+    "sent_back_by": "Two actions; a number with no source."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IP03",
+   "name": "Reader",
+   "ingredient": "reader",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A follower scrolling the feed, or a stranger meeting the account through Explore or the grid.",
+   "prompt": {
+    "role": "Who is it for, in what moment, how aware?",
+    "may_read": [
+     "Pillar",
+     "Goal"
+    ],
+    "rule": "One reader, by situation not age band, with awareness level. Evidence or 'unknown'.",
+    "source": "MFM ch136 steps 2, 3, 5; ch165 step 2",
+    "basis": "book",
+    "output_shape": "One line.",
+    "candidates": "Up to 3 saved readers. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "One reader; unknowns marked.",
+     "human": "Whether it is the right reader."
+    },
+    "sent_back_by": "Two readers; an unevidenced descriptor."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IP04",
+   "name": "Platform",
+   "ingredient": "platform",
+   "hired_role": "Social media manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "1080 px wide; aspect 1.91:1 to 3:4; caption 2,200 characters (API reference).",
+   "prompt": {
+    "role": "What does Instagram publish about photos?",
+    "may_read": [
+     "Goal",
+     "Reader"
+    ],
+    "rule": "Photos: 1080 px wide ceiling, aspect between 1.91:1 and 3:4, and photos outside the range are cropped. Caption limit 2,200 characters, published in the Platform API reference and not in the Help Center. No organic caption length is recommended.",
+    "source": "MFM ch171 step 2; https://help.instagram.com/1631821640426723/; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "Pick plus spec table; unpublished values print 'unknown'.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Each spec has a source URL and read date, or the word unknown.",
+     "human": "Whether the platform changed since the read date."
+    },
+    "sent_back_by": "A spec with no date; an ad-guide figure used as an organic rule."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IP05",
+   "name": "Language",
+   "ingredient": "language",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Words appear in the caption and, if any, in the picture; picture text read in its own direction.",
+   "prompt": {
+    "role": "Which language, and which register?",
+    "may_read": [
+     "Reader",
+     "Platform"
+    ],
+    "rule": "One language. Arabic is written or spoken in the target variety, not translated from English; dialect or Modern Standard is named once. Mixed-direction lines are checked on the real output.",
+    "source": "MFM ch140 steps 1, 6; ch142 s6; https://www.w3.org/International/articles/inline-bidi-markup/",
+    "basis": "book + external",
+    "output_shape": "Language pick.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Script per text unit; bidi marks flagged.",
+     "human": "Whether the dialect reads natural. A native reader."
+    },
+    "sent_back_by": "A text unit in another script."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IP06",
+   "name": "Tone",
+   "ingredient": "tone",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Tone shows in the caption alone; the photograph and the grid colour carry the rest.",
+   "prompt": {
+    "role": "Which tone-map row applies?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language"
+    ],
+    "rule": "One row from the kit. Arabic: dialect for warm updates, Modern Standard for formal ones; mixed registers look careless.",
+    "source": "MFM ch83 steps 6, 7; ch140 step 3; ch237 s7",
+    "basis": "book",
+    "output_shape": "Row id with his two sample lines.",
+    "candidates": "Up to 3 rows. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Row exists in the kit; banned words and sentence cap checked.",
+     "human": "Whether the lines sound like the row."
+    },
+    "sent_back_by": "Banned word; over the sentence cap."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IP07",
+   "name": "Promise",
+   "ingredient": "promise",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Carried by the picture first and the caption second; the grid shows whether the promise holds across posts.",
+   "prompt": {
+    "role": "What single thing does it promise?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Tone"
+    ],
+    "rule": "One promise, provable from his own evidence and keepable.",
+    "source": "MFM ch130 s3, step 5",
+    "basis": "book",
+    "output_shape": "One sentence plus evidence row.",
+    "candidates": "Up to 6 from his records (book: three to six).",
+    "judged_by": {
+     "machine": "One promise; evidence row present.",
+     "human": "Whether it is the best promise."
+    },
+    "sent_back_by": "Two promises; no evidence row."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IP08",
+   "name": "Arc",
+   "ingredient": "arc",
+   "hired_role": "Content strategist",
+   "decided_by": "tool proposes",
+   "kind": "mixed",
+   "function": "SET",
+   "conditional": "Naming functions and mapping them onto this type's parts is mine.",
+   "preparation": "The arc is spatial and brief: picture, then the first caption line, then the rest behind more.",
+   "prompt": {
+    "role": "In what order do the parts do their jobs?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Promise"
+    ],
+    "rule": "The awareness level allows certain skeletons: story, turn, proof; problem, cost, fix; before, after, bridge; question ladder; offer first. His reader's real question order beats a skeleton.",
+    "source": "MFM ch136 Diagram 3; ch138 s4, step 3; ch130 s6",
+    "basis": "book",
+    "output_shape": "Arc id plus a table: each part, its function, its position or 'omitted'.",
+    "candidates": "1 proposal plus 1 alternative. Ceiling 2 (tool rule).",
+    "judged_by": {
+     "machine": "Arc allowed for the awareness level; every part has a function or 'omitted'.",
+     "human": "Whether his reader's questions come in that order."
+    },
+    "sent_back_by": "Finished piece orders its parts differently from the arc."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "IP09",
+   "name": "Destination",
+   "ingredient": "destination",
+   "hired_role": "Community manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A feed photo stays in the profile grid, so it is seen beside the nine posts around it as well as on its own.",
+   "prompt": {
+    "role": "Feed, story or highlight?",
+    "may_read": [
+     "Pillar"
+    ],
+    "rule": "One destination on the account: the feed, the grid, a story or a highlight. A feed post joins the grid and stays; a story leaves in 24 hours; a highlight keeps a group of frames. The destination decides what the piece has to look like beside what is already there.",
+    "source": "MFM ch235 s4; ch237 s5",
+    "basis": "book",
+    "output_shape": "Destination pick.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Pick made; the grid it joins is named.",
+     "human": "Whether the grid still reads as one account."
+    },
+    "sent_back_by": "A post that breaks the grid with no reason."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IP10",
+   "name": "Grid fit",
+   "ingredient": "grid_fit",
+   "hired_role": "Art director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "The grid is the account's first impression, and a photo joins it permanently.",
+   "prompt": {
+    "role": "How does it sit beside the nine posts around it?",
+    "may_read": [
+     "Destination"
+    ],
+    "rule": "One treatment across the grid: colour, crop proportion, subject distance. A post that breaks the grid either does it on purpose, for a campaign, or it looks like a mistake.",
+    "source": "MFM ch176 step 1; ch237 s1",
+    "basis": "book",
+    "output_shape": "Screenshot of the grid with the photo in place.",
+    "candidates": "1 placement.",
+    "judged_by": {
+     "machine": "Treatment matches the surrounding posts, or the break is intended.",
+     "human": "Whether the grid still reads as one account."
+    },
+    "sent_back_by": "An accidental break in colour or crop."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IP11",
+   "name": "Hook shape",
+   "ingredient": "hook_shape",
+   "hired_role": "Creative director",
+   "decided_by": "tool decides",
+   "kind": "mixed",
+   "function": "PULL",
+   "conditional": "Using the book's shapes for this type is mine; the tool deciding the hook is his instruction.",
+   "preparation": "The picture is the pull; the shape names what the picture does.",
+   "prompt": {
+    "role": "What shape does the opening take?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language",
+     "Tone",
+     "Promise",
+     "Arc"
+    ],
+    "rule": "One of six shapes, written for a picture and its first caption line seen together. No greeting.",
+    "source": "MFM ch173 s2; ch136 Diagram 3; ch237 s3",
+    "basis": "book + tool rule",
+    "output_shape": "Six shapes with reasons; one chosen.",
+    "candidates": "6, one chosen.",
+    "judged_by": {
+     "machine": "A shape is recorded and its reason printed.",
+     "human": "Whether the opening has the shape; stranger test."
+    },
+    "sent_back_by": "The opening fails the stranger test; the pay-off never comes."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "IP12",
+   "name": "Image brief",
+   "ingredient": "image_brief",
+   "hired_role": "Art director",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A still seen on a phone, between other photos, with a second to earn a stop.",
+   "prompt": {
+    "role": "What is the picture of, for whom, doing what?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Promise",
+     "Grid fit"
+    ],
+    "rule": "Purpose in one sentence with a measure; one person in one moment; the placement named, because the grid will hold this photo beside nine others.",
+    "source": "MFM ch165 steps 1, 2, 7; ch176 step 1",
+    "basis": "book",
+    "output_shape": "Three lines: purpose, viewer, placement.",
+    "candidates": "1 draft, he edits.",
+    "judged_by": {
+     "machine": "Three fields present.",
+     "human": "Whether the purpose is the right one."
+    },
+    "sent_back_by": "Two ideas in one picture."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IP13",
+   "name": "Image kind",
+   "ingredient": "image_kind",
+   "hired_role": "Photographer",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Declared before the shoot, because it limits the editing that follows in a feed that crops.",
+   "prompt": {
+    "role": "Is it a record image or an illustration image?",
+    "may_read": [
+     "Image brief"
+    ],
+    "rule": "A record image is read as a true account of a specific thing; an illustration image is read as made. The kind sets how far retouching may go.",
+    "source": "MFM ch166 s7",
+    "basis": "book",
+    "output_shape": "One label.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Label present.",
+     "human": "None."
+    },
+    "sent_back_by": "Record image with an altered fact."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IP14",
+   "name": "Shot",
+   "ingredient": "shot",
+   "hired_role": "Photographer",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "MAKE",
+   "conditional": null,
+   "preparation": "A photograph is fixed in one frame, and on a phone every flaw shows at full size.",
+   "prompt": {
+    "role": "How is it framed, lit and exposed?",
+    "may_read": [
+     "Image brief",
+     "Image kind"
+    ],
+    "rule": "One light kind; grey card first; the same distance for the same shot; shoot wide enough to crop; review at full size for dust, edges and focus.",
+    "source": "MFM ch163 steps 4 to 10",
+    "basis": "book",
+    "output_shape": "Raw files plus a test frame.",
+    "candidates": "His shots.",
+    "judged_by": {
+     "machine": "Clipping on the histogram; grey card present.",
+     "human": "Focus on the detail; reflections."
+    },
+    "sent_back_by": "Clipped exposure."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IP15",
+   "name": "Edit",
+   "ingredient": "edit",
+   "hired_role": "Retoucher",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "MAKE",
+   "conditional": null,
+   "preparation": "Edits are one rung each, logged against the image kind, and read at phone size in the feed.",
+   "prompt": {
+    "role": "What is corrected, cleaned or enhanced?",
+    "may_read": [
+     "Image kind",
+     "Shot"
+    ],
+    "rule": "Non-destructive. Correct, then clean, then enhance. A record image never reaches the fourth rung. Each edit is logged.",
+    "source": "MFM ch166 steps 4 to 8, s7",
+    "basis": "book",
+    "output_shape": "Edited file plus edit log.",
+    "candidates": "1 edit.",
+    "judged_by": {
+     "machine": "Original kept; log present.",
+     "human": "Whether an edit is rung three or four."
+    },
+    "sent_back_by": "A rung-four edit on a record image."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IP16",
+   "name": "Crop",
+   "ingredient": "crop",
+   "hired_role": "Photographer",
+   "decided_by": "tool proposes",
+   "kind": "check",
+   "function": "FRAME",
+   "conditional": null,
+   "preparation": "The feed shows one shape and the grid shows a square, so the crop has to survive both.",
+   "prompt": {
+    "role": "How is it cropped, and at what width?",
+    "may_read": [
+     "Platform",
+     "Edit",
+     "Grid fit"
+    ],
+    "rule": "Instagram takes photos up to 1080 px wide, in an aspect between 1.91:1 and 3:4; anything outside that range is cropped by the platform. Crop for the subject first, then check the range.",
+    "source": "MFM ch163 step 11; https://help.instagram.com/1631821640426723/",
+    "basis": "book + platform docs",
+    "output_shape": "Crop box with the aspect ratio printed.",
+    "candidates": "Up to 3.",
+    "judged_by": {
+     "machine": "Inside 1.91:1 to 3:4; subject survives the grid square.",
+     "human": "Whether the grid square cuts the subject."
+    },
+    "sent_back_by": "An aspect outside the range."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "IP17",
+   "name": "People in frame",
+   "ingredient": "people",
+   "hired_role": "Producer",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": "only when a person appears",
+   "preparation": "A photo of a person is reusable by anyone who saves it, so the release has to cover reuse.",
+   "prompt": {
+    "role": "Does anyone appear, and have they agreed?",
+    "may_read": [
+     "Image brief"
+    ],
+    "rule": "A signed release stating uses, media and duration. A face, voice or name is personal data.",
+    "source": "MFM ch167 s4; ch156 s9",
+    "basis": "book",
+    "output_shape": "List of people with release status.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "A release record for each person.",
+     "human": "Whether it holds locally."
+    },
+    "sent_back_by": "A person with no release."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IP18",
+   "name": "Caption",
+   "ingredient": "caption",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "function": "BUILD",
+   "conditional": null,
+   "preparation": "The words under the picture, most of which are hidden until the first line earns a tap.",
+   "prompt": {
+    "role": "What is written under the photo?",
+    "may_read": [
+     "Promise",
+     "Language",
+     "Tone",
+     "Hook shape"
+    ],
+    "rule": "Instagram's caption limit is 2,200 characters, published in the platform API reference. The first line carries the promise, because the rest sits behind 'more'. No claim outside the ledger.",
+    "source": "MFM ch237 s7; ch138 s3; ch142 s7; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "His text.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "Under 2,200; banned words; numbers traced.",
+     "human": "Whether the first line pulls."
+    },
+    "sent_back_by": "Banned word; an untraced number."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IP19",
+   "name": "Alt text",
+   "ingredient": "alt_text",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "One description for one photograph, read by a viewer who cannot see the grid.",
+   "prompt": {
+    "role": "What does a viewer who cannot see it get?",
+    "may_read": [
+     "Image brief",
+     "Caption"
+    ],
+    "rule": "Describe what a sighted viewer gets; repeat words in the picture; not 'image of'; not a file name.",
+    "source": "MFM ch182 s5; https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
+    "basis": "book + external",
+    "output_shape": "His text.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "Not a file name; not 'image of'.",
+     "human": "Equivalent purpose."
+    },
+    "sent_back_by": "Starts 'image of'."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IP20",
+   "name": "Effort plan",
+   "ingredient": "effort",
+   "hired_role": "Producer",
+   "decided_by": "tool proposes",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Hours for a shoot or a pick, an edit and a caption; no script, no sound setup.",
+   "prompt": {
+    "role": "Can he make it in the hours he has?",
+    "may_read": [
+     "Image brief",
+     "Edit"
+    ],
+    "rule": "Three-point estimate (optimistic + 4 x likely + pessimistic) / 6 per piece of work, with a reserve, against his logged hours. Reject the plan if it needs more.",
+    "source": "MFM ch153 s4, s5; ch156 s4",
+    "basis": "book",
+    "output_shape": "Hours estimate and hours available.",
+    "candidates": "1 plan.",
+    "judged_by": {
+     "machine": "Arithmetic against his logged hours.",
+     "human": "None."
+    },
+    "sent_back_by": "Estimate over his hours."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "IP21",
+   "name": "Slot",
+   "ingredient": "slot",
+   "hired_role": "Social media manager",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "One date and time; a feed photo stays visible and sits in the grid for good.",
+   "prompt": {
+    "role": "When does it go out?",
+    "may_read": [
+     "Platform",
+     "Effort plan"
+    ],
+    "rule": "Exact slot with the time zone named. No same-hour collision. Cadence from capacity. Lunar-calendar events by period name only.",
+    "source": "MFM ch153 s2, s4, s8; ch238 steps 2, 6",
+    "basis": "book",
+    "output_shape": "Date, time, zone.",
+    "candidates": "Up to 3 free slots. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Collision; cadence against capacity.",
+     "human": "None."
+    },
+    "sent_back_by": "Collision."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IP22",
+   "name": "Result link",
+   "ingredient": "result_link",
+   "hired_role": "Analyst",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "Saves, sends and messages counted against the photo; the bio link is where a click lands.",
+   "prompt": {
+    "role": "How will a result be tied to this piece?",
+    "may_read": [
+     "Goal"
+    ],
+    "rule": "One countable link: a link in the bio, a code in the caption, a message, or the source-of-customer question. Saves and sends are early signals. Views are not a result.",
+    "source": "MFM ch173 s8; ch435 s3",
+    "basis": "book",
+    "output_shape": "One method.",
+    "candidates": "Up to 3 methods.",
+    "judged_by": {
+     "machine": "A method is chosen and its tag exists.",
+     "human": "None."
+    },
+    "sent_back_by": "No method chosen."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IP23",
+   "name": "Test",
+   "ingredient": "test",
+   "hired_role": "Analyst",
+   "decided_by": "tool decides",
+   "kind": "check",
+   "function": "MEASURE",
+   "conditional": null,
+   "preparation": "Compares saves and sends per photo to his median. The crop and the first line are the usual variables.",
+   "prompt": {
+    "role": "Which one thing differs from his last piece of this type?",
+    "may_read": [
+     "Goal",
+     "Hook shape",
+     "Slot"
+    ],
+    "rule": "One change at a time: subject, crop, first caption line or time. Pass mark first. Medians.",
+    "source": "MFM ch237 s10; ch173 s7; ch143 s9",
+    "basis": "book",
+    "output_shape": "Variable, pass mark, window.",
+    "candidates": "1 variable.",
+    "judged_by": {
+     "machine": "Exactly one variable differs from the previous record; pass mark stamped before publishing.",
+     "human": "None."
+    },
+    "sent_back_by": "Two variables; pass mark set after the result."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "IP24",
+   "name": "Disclosure",
+   "ingredient": "disclosure",
+   "hired_role": "Producer",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": "only when paid or generated material appears",
+   "preparation": "A paid partnership label when a partner is paid.",
+   "prompt": {
+    "role": "Does a paid or generated element need a label?",
+    "may_read": [
+     "Platform"
+    ],
+    "rule": "A paid partnership uses the platform's own label. Generated or AI-made material is labelled where the platform asks. Rights to a creator's work are stated in writing.",
+    "source": "MFM ch237 s11; ch156 s9; ch173 s8",
+    "basis": "book",
+    "output_shape": "Yes or no per trigger, with the label used.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "Triggers he declares against labels set.",
+     "human": "Legal clearance is not checked."
+    },
+    "sent_back_by": "A trigger is true and no label is set."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  }
+ ],
+ "steps_not_layers": [
+  "Claim ledger over the caption (ch151 s3).",
+  "Proof pass over the caption; mixed-script check on a phone (ch142).",
+  "Release record gate over People in frame (ch167 s4).",
+  "Grid screenshot checked before publishing (ch176 step 1)."
+ ],
+ "order_by_goal": {
+  "unaware": "The picture shows a situation they recognise; the caption tells it.",
+  "problem aware": "The picture shows the cost; the caption names it.",
+  "solution aware": "The picture shows the after; the caption says why his fits.",
+  "product aware": "The picture answers the doubt; the caption gives the evidence.",
+  "most aware": "The picture shows the offer; the caption states the step."
+ },
+ "thin": null,
+ "who_decides_counts": {
+  "tool": 2,
+  "him": 19,
+  "both": 3
+ },
+ "counts": {
+  "layers": 24,
+  "conditional": 4,
+  "judgement": 4,
+  "mixed": 6,
+  "check": 14
+ },
+ "book": "The Marketing Field Manual (Drive docx, modified 2026-12-12, 478 chapters). Cited MFM chNNN section.",
+ "note_on_independence": "Authored on its own terms. Compared with other types only by the pair report in index.json, which reports and does not merge."
+}

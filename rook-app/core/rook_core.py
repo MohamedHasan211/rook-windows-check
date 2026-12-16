@@ -94,6 +94,13 @@ def _reading(payload):
     return R.dispatch('/api/reading', payload)
 
 
+@cmd('layers')
+def _layers(payload):
+    """The layer prompts for one piece type, generated from its table. A refused table returns the
+    refusal with the layers and references it could not order."""
+    return R.dispatch('/api/layers', payload)
+
+
 @cmd('api')
 def _api(payload):
     """Every route the old server had, through one dispatcher, so there is one implementation."""

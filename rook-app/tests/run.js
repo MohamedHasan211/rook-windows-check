@@ -213,6 +213,18 @@ test('rooklib: an undecided closing question is his, recorded with the line, and
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_ask_decision.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
 });
+test('layers: every table loads and the validator refuses a forward read or a missing part', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_layers.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
+test('layers: money waits on him, a gone format is unavailable, a search layer is early work', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_layer_states.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
+test('layers: the prompts come from every table, two types differ, a thin type says so, a refused table gives none', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_layer_prompts.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
 test('rooklib: the gate names the rules it could not read and where each one comes from', function () {
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_gate_inputs.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
@@ -471,6 +483,15 @@ test('chrome: the tool is never named within a few words of writing his copy, in
       throw new Error('the old list would have caught this one, so it proves nothing: ' + phrase);
     }
   });
+  /* what the tool does write is not a claim about his copy */
+  ['Rook writes the prompt, never the layer.', 'Rook writes the specification he takes away.',
+   'The tool writes the brief.'].forEach(function (ok) {
+    if (guard.findClaims(ok).length) throw new Error('a true sentence about the prompt was read as a claim: ' + ok);
+  });
+  /* but the copy is never what it writes, even when the prompt is in the sentence */
+  ['Rook writes your copy from the prompt.', 'Rook writes the caption for you.'].forEach(function (bad) {
+    if (!guard.findClaims(bad).length) throw new Error('a claim about his copy got through: ' + bad);
+  });
   /* and a sentence that says the tool does not write is not a claim */
   ['Rook does not write the copy.', 'Rook never writes your copy.', 'Rook writes nothing of the copy.',
    'The copy is not written by Rook.', 'Your copy is written by him, and Rook only checks it.',
@@ -628,6 +649,133 @@ test('main.js: every font the stylesheet loads is checked and present', function
   listed.filter(function (f) { return f.indexOf('fonts/') === 0; }).forEach(function (f) {
     if (!fs.existsSync(path.join(ROOT, 'ui', f))) throw new Error('the file check lists ' + f + ' and it does not exist');
   });
+});
+
+/* the walk: a type picked, its layer prompts, a copy checked, and a stamped verdict */
+test('Layers: a type walks from the pick to a stamped verdict, and a broken table is refused', async function () {
+  const app = await boot({
+    fixture: FIXTURE,
+    /* one table with a reference that resolves to nothing, in a copy of seed so the real tables are
+       never touched: the screen must refuse that table and say which layer and which reference */
+    mutate: function (dir) {
+      const link = path.join(dir, 'seed');
+      const real = fs.realpathSync(link);
+      const copy = path.join(dir, 'seed-copy');
+      fs.cpSync(real, copy, { recursive: true });
+      fs.unlinkSync(link);
+      fs.renameSync(copy, link);
+      const layersDir = path.join(link, 'layers');
+      const reel = fs.readdirSync(layersDir).filter(function (f) { return f.endsWith('.json') && f !== 'index.json'; })
+        .map(function (f) { return JSON.parse(fs.readFileSync(path.join(layersDir, f), 'utf8')); })
+        .filter(function (t) { return t.piece_type === 'reel'; })[0];
+      reel.piece_type = 'Fixture refused type';
+      reel.platform = 'Fixture';
+      const last = reel.layers[reel.layers.length - 1];
+      last.prompt.may_read = ['a layer this file does not have'];
+      fs.writeFileSync(path.join(layersDir, 'fixture-refused.json'), JSON.stringify(reel, null, 2));
+    }
+  });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 20000);
+    /* open the piece screen on a type whose table passes: the pick holds the whole set */
+    await app.js('(function(){S.layerType="reel";var s=document.querySelectorAll(".step");' +
+      'for(var i=0;i<s.length;i++){if(s[i].textContent.trim()==="Piece"){s[i].click();return 1;}}return 0;})()');
+    const dp = await app.waitFor('(function(){var n=document.getElementById("layerCount");if(!n)return "";' +
+      'var cards=document.querySelectorAll("[id^=layerCard-]");' +
+      'return JSON.stringify({count:n.textContent,cards:cards.length,first:cards[0].querySelector("summary").textContent,' +
+      'assembly:!!document.getElementById("layerAssembly")});})()', 30000);
+    if (!dp) throw new Error('the piece screen shows no layer list');
+    const a = JSON.parse(dp);
+    if (a.cards !== 37) throw new Error('the reel shows ' + a.cards + ' layers, not 37');
+    /* two picks, platform first, with the layer count on every line */
+    const pick = await app.js('(function(){var t=document.getElementById("layerType");' +
+      'return JSON.stringify({platforms:document.querySelectorAll("#layerPlatform option").length,' +
+      'types:t.options.length,firstLine:t.options[0].textContent});})()');
+    const pk = JSON.parse(pick);
+    if (pk.platforms < 3) throw new Error('the platform pick holds ' + pk.platforms + ' platforms');
+    if (pk.types < 1) throw new Error('the type pick holds nothing');
+    if (!/layers/.test(pk.firstLine)) throw new Error('a type line does not carry its layer count: ' + JSON.stringify(pk.firstLine));
+    /* the group is a way to find a type, and the screen says which kind of group it is */
+    const note = await app.js('(function(){var n=document.getElementById("layerPlatformNote");return n?n.textContent:"";})()');
+    if (note.indexOf('The table states its platform') < 0) {
+      throw new Error('the reel does not print the platform its table states: ' + JSON.stringify(note));
+    }
+    if (note.indexOf('It runs on') < 0) throw new Error('the reel does not say which platforms it runs on: ' + JSON.stringify(note));
+    if (a.first.indexOf('reel01') < 0) throw new Error('the first layer is not reel01: ' + JSON.stringify(a.first));
+    /* who chooses and who judges are printed on the card, above the rule, in the index's words */
+    if (a.first.indexOf('his to decide') < 0) throw new Error('the card does not say who decides: ' + JSON.stringify(a.first));
+    const who = await app.js('(function(){var n=document.getElementById("layerWho-1");' +
+      'return n?n.textContent:"";})()');
+    if (!who || who.indexOf('Who decides: him.') < 0) throw new Error('the first card does not print who decides: ' + JSON.stringify(who));
+    if (who.indexOf('Who judges the result: check.') < 0) throw new Error('the first card does not print who judges: ' + JSON.stringify(who));
+    if (who.indexOf('he chooses') < 0) throw new Error('the card does not print the index definition of who_decides: ' + JSON.stringify(who));
+    if (!a.assembly) throw new Error('there is no assembly prompt under the layers');
+    /* the pick is two picks, so a type is reached the way he reaches it: the platform first */
+    async function pickType(platform, type) {
+      await app.js('(function(){var p=document.getElementById("layerPlatform");p.value=' + JSON.stringify(platform) +
+        ';p.onchange();return 1;})()');
+      const listed = await app.waitFor('(function(){var t=document.getElementById("layerType");if(!t)return "";' +
+        'return Array.prototype.some.call(t.options,function(o){return o.value===' + JSON.stringify(type) +
+        ';})?String(t.options.length):"";})()', 20000);
+      if (!listed) throw new Error('the type pick does not list ' + JSON.stringify(type) + ' under ' + platform);
+      await app.js('(async function(){var s=document.getElementById("layerType");s.value=' + JSON.stringify(type) +
+        ';await s.onchange();return 1;})()');
+    }
+    /* another type, chosen from the pick, gives its own set */
+    await pickType('Facebook', 'Facebook text post');
+    const rl = await app.waitFor('(function(){var c=document.querySelectorAll("[id^=layerCard-]");' +
+      'return c.length===28?"28":"";})()', 20000);
+    if (rl !== '28') throw new Error('the Facebook text post did not show 28 layers: ' + JSON.stringify(rl));
+    /* a table with a reference that resolves to nothing is refused, and the screen says which */
+    await pickType('any platform', 'Fixture refused type');
+    const refused = await app.waitFor('(function(){var n=document.getElementById("layerRefused");' +
+      'return n?JSON.stringify({said:n.textContent,list:document.getElementById("layerList").innerText,' +
+      'cards:document.querySelectorAll("[id^=layerCard-]").length,' +
+      'assembly:!!document.getElementById("layerAssembly")}):"";})()', 20000);
+    if (!refused) throw new Error('a table with an unresolved reference was shown as a working screen');
+    const rf = JSON.parse(refused);
+    if (rf.cards !== 0 || rf.assembly) throw new Error('a refused table still printed prompts: ' + JSON.stringify(rf));
+    if (rf.list.indexOf('a layer this file does not have') < 0) {
+      throw new Error('the refusal does not name the reference: ' + JSON.stringify(rf.list.slice(0, 400)));
+    }
+    if (rf.list.indexOf('Fixture refused type') < 0 && rf.list.indexOf('reads') < 0) {
+      throw new Error('the refusal does not name the layer: ' + JSON.stringify(rf.list.slice(0, 400)));
+    }
+    /* a paid type shows the budget layer and its field before anything is written */
+    await pickType('Snapchat', 'Snapchat story ad');
+    const paid = await app.waitFor('(function(){var b=document.getElementById("pBudget"),n=document.getElementById("pBudgetNote");' +
+      'return (b&&n)?JSON.stringify({note:n.textContent.slice(0,60),states:document.querySelectorAll("#layerStates .trow").length}):"";})()', 20000);
+    if (!paid) throw new Error('a paid type shows no budget layer on the piece screen');
+    /* a type the table gives no platform for says the grouping is only its name */
+    const byname = await app.js('(function(){var n=document.getElementById("layerPlatformNote");return n?n.textContent:"";})()');
+    if (byname.indexOf('The table states no platform. It sits under Snapchat') < 0) {
+      throw new Error('a name-grouped type does not say so: ' + JSON.stringify(byname));
+    }
+    const pd = JSON.parse(paid);
+    if (pd.states < 1) throw new Error('the waiting layer is not listed: ' + JSON.stringify(pd));
+    if (pd.note.indexOf('money') < 0 && pd.note.indexOf('his decision') < 0) {
+      throw new Error('the budget note does not say whose decision it is: ' + JSON.stringify(pd.note));
+    }
+    /* an archived format says so rather than looking like a normal type */
+    await pickType('Pinterest', 'Pinterest story pin');
+    const gone = await app.waitFor('(function(){var n=document.getElementById("layerUnavailable");return n?n.textContent.slice(0,80):"";})()', 20000);
+    if (!gone) throw new Error('the archived format does not say it is unavailable');
+    /* the copy goes in the draft box for the check, and in the words box for the record */
+    await pickType('any platform', 'reel');
+    await app.waitFor('document.querySelectorAll("[id^=layerCard-]").length===37', 20000);
+    await app.js('(function(){var v="الرقم ١٣٠٠ على ٢٠٢٦-١٢-٠٦ كان أوضح. تقدر تبعت كلمة هدف في رسالة؟";' +
+      'document.getElementById("pDraft").value=v;document.getElementById("pWords").value=v;return 1;})()');
+    await app.js('(function(){var b=Array.from(document.querySelectorAll("button")).find(function(x){return /Check the copy/.test(x.textContent);});b.click();return 1;})()');
+    const rows = await app.waitFor('(function(){var n=document.getElementById("draftRows");return n?n.innerText:"";})()', 20000);
+    if (!rows) throw new Error('checking the copy showed no result');
+    if (rows.indexOf('your call') >= 0) throw new Error('a request with a want in it came back to him instead of passing');
+    await app.js('(function(){var b=Array.from(document.querySelectorAll("button")).find(function(x){return /Log it/.test(x.textContent);});b.click();return 1;})()');
+    const stamp = await app.waitFor('(function(){var n=document.getElementById("gateStamp");return n?n.textContent:"";})()', 20000);
+    if (!stamp) throw new Error('no stamp on the gate screen after logging');
+    if (stamp.indexOf('Judged') < 0) throw new Error('the stamp does not say when it was judged: ' + JSON.stringify(stamp));
+    if (!/under rules \d/.test(stamp)) throw new Error('the stamp does not carry the rulebook version: ' + JSON.stringify(stamp));
+    if (stamp.indexOf('The closing question') < 0) throw new Error('the stamp does not record who decided the closing question: ' + JSON.stringify(stamp));
+  } finally { app.close(); }
 });
 
 /* ---------- runner ---------- */

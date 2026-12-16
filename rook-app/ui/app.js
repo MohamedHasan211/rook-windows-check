@@ -362,6 +362,170 @@ function screenPiece() {
   c.appendChild(chips([{ id: 'yes', label: 'Published' }, { id: 'no', label: 'Not yet' }],
     S.piece.published ? 'yes' : 'no', function (id) { S.piece.published = (id === 'yes'); render(); }));
 
+  /* the layers of this piece: one prompt per layer, from the type's table, and the assembly last.
+     The prompts are the tool's output; he takes them wherever he likes and brings the pieces back. */
+  const lc = el('div', { class: 'card', id: 'layerCard' });
+  lc.appendChild(el('h2', { text: 'The layers of this piece' }));
+  lc.appendChild(el('p', { class: 'hint', text: 'One prompt per layer, from the table for this type. Take each one where you like, bring back what it produced, and the check reads what you bring. Rook writes the prompt, never the layer.' }));
+  const rawTypes = (S.layers && S.layers.types) || [{ name: 'design post', platform: '', layers: 0 }];
+  const types = rawTypes.map(function (t) { return typeof t === 'string' ? { name: t } : t; });
+  /* two picks, because 87 types in one list is a reading exercise: the platform first, then the
+     type within it, and the layer count is on every line so he knows what he is taking on */
+  const platforms = [];
+  types.forEach(function (t) {
+    const key = t.platform || 'any platform';
+    if (platforms.indexOf(key) < 0) platforms.push(key);
+  });
+  /* the group is a way to find a type, not a claim about it: 'any platform' holds the types that
+     run on several platforms and the one that is not a platform entry, and a group made from the
+     first word of the name says so on its own line */
+  const groupNote = function (key) {
+    const inIt = types.filter(function (t) { return (t.platform || 'any platform') === key; });
+    const named = inIt.filter(function (t) { return t.platform_from === 'name'; }).length;
+    const several = inIt.filter(function (t) { return (t.applies_to || []).length > 1; }).length;
+    const parts = [];
+    if (named) parts.push(named + (named === 1 ? ' of them is' : ' of them are') +
+      ' grouped by the first word of the name, not by a platform the table states');
+    if (several) parts.push(several + (several === 1 ? ' runs' : ' run') + ' on several platforms and ' +
+      (several === 1 ? 'says' : 'say') + ' which');
+    return parts.join('; ');
+  };
+  const current = types.filter(function (t) { return t.name === (S.layerType || 'design post'); })[0] || types[0];
+  const plat = (current && (current.platform || 'any platform').split('(')[0].trim()) || platforms[0];
+  const psel = el('select', { id: 'layerPlatform' });
+  platforms.forEach(function (k) {
+    const o = el('option', { value: k, text: k + ' · ' + types.filter(function (t) {
+      return (t.platform || 'any platform').split('(')[0].trim() === k; }).length + ' types' });
+    if (k === plat) o.selected = true;
+    psel.appendChild(o);
+  });
+  psel.onchange = function () {
+    const first = types.filter(function (t) { return (t.platform || 'any platform').split('(')[0].trim() === psel.value; })[0];
+    S.layerType = first ? first.name : S.layerType;
+    loadLayers().then(function () { render(); });
+  };
+  lc.appendChild(field('The platform', psel));
+  const sel = el('select', { id: 'layerType' });
+  types.filter(function (t) { return (t.platform || 'any platform') === plat; })
+    .forEach(function (t) {
+      const o = el('option', { value: t.name, text: t.name + ' · ' + (t.layers || 0) + ' layers' +
+        (t.unavailable ? ' · unavailable' : '') + (t.waits_on_him ? ' · waits on you' : '') +
+        ((t.applies_to || []).length > 1 ? ' · runs on ' + t.applies_to.join(', ') : '') });
+      if ((S.layerType || 'design post') === t.name) o.selected = true;
+      sel.appendChild(o);
+    });
+  sel.onchange = async function () { S.layerType = sel.value; await loadLayers(); render(); };
+  lc.appendChild(field('The type', sel));
+  const note = groupNote(plat);
+  if (note) lc.appendChild(el('p', { class: 'hint', id: 'layerGroupNote', text: 'In this group: ' + note + '.' }));
+  const body = el('div', { id: 'layerList' });
+  if (!S.layers) {
+    body.appendChild(el('p', { class: 'hint', text: 'Reading the table…' }));
+  } else if (S.layers.ok === false) {
+    /* a refused table produces no prompts, and says what is wrong with it rather than hiding it */
+    body.appendChild(el('p', { class: 'hint bad', id: 'layerRefused', text: S.layers.why || 'This table is refused.' }));
+    (S.layers.problems || []).forEach(function (t) {
+      body.appendChild(el('div', { class: 'trow' }, [
+        el('div', { class: 'role bad', text: 'refused' }), el('div', { text: t })]));
+    });
+    (S.layers.unresolved || []).forEach(function (u) {
+      body.appendChild(el('div', { class: 'trow' }, [
+        el('div', { class: 'role bad', text: 'refused' }),
+        el('div', {}, [el('div', { text: u.layer + ' reads «' + u.reference + '»' }),
+                       el('div', { class: 'src', text: u.fix })])]));
+    });
+  } else {
+    body.appendChild(el('p', { class: 'hint', id: 'layerCount', text: S.layers.layers + ' layers, in the order the table gives, then the assembly.' }));
+    const me = types.filter(function (t) { return t.name === (S.layers.piece_type || S.layerType); })[0] || {};
+    let where;
+    if (me.platform_from === 'table') {
+      where = 'The table states its platform: ' + (me.platform_stated || 'any') + '.';
+    } else if (me.platform_from === 'name') {
+      where = 'The table states no platform. It sits under ' + me.platform + ' because its name starts ' +
+        'with that word: that is a way to find it in the list, not the table\u2019s own word.';
+    } else {
+      where = 'The table states no platform, and its name names none: it is under any platform.';
+    }
+    if ((me.applies_to || []).length > 1) where += ' It runs on ' + me.applies_to.join(', ') + '.';
+    body.appendChild(el('p', { class: 'hint', id: 'layerPlatformNote', text: where }));
+    /* the layers that are not something the tool passes or fails, said before the cards */
+    const st = S.layers.states || [];
+    if (st.length) {
+      const box2 = el('div', { id: 'layerStates' });
+      if (S.layers.unavailable) {
+        box2.appendChild(el('p', { class: 'hint bad', id: 'layerUnavailable', text:
+          'This format is unavailable: ' + S.layers.unavailable.name + ' (' + S.layers.unavailable.id + '). ' +
+          S.layers.unavailable.why }));
+      }
+      st.forEach(function (x) {
+        box2.appendChild(el('div', { class: 'trow' }, [
+          el('div', { class: 'role' + (x.blocks ? ' bad' : ''), text: x.state }),
+          el('div', {}, [el('div', { text: x.id + ' ' + x.name }), el('div', { class: 'src', text: x.why })])
+        ]));
+      });
+      body.appendChild(box2);
+    }
+    (S.layers.prompts || []).forEach(function (text, i) {
+      const first = String(text).split('\n')[0];
+      const d = el('details', { class: 'trace', id: 'layerCard-' + (i + 1) });
+      const mine = ((S.layers.states || []).filter(function (x) { return first.indexOf(x.id) >= 0; })[0]);
+      /* who chooses and who judges, above the rule: the two answer different questions, and a
+         reader who takes one for the other hands the wrong job to the wrong side */
+      const wh = ((S.layers.decides || [])[i] || {});
+      const defs = S.layers.definitions || {};
+      const one = function (field, value) {
+        const t = String(defs[field] || '');
+        const m = t.match(new RegExp('\\b' + value + ': ([^.]*\\.)'));
+        return m ? m[1].trim() : t;
+      };
+      const label = { tool: 'the tool decides', him: 'his to decide', both: 'the tool proposes, he decides' };
+      d.appendChild(el('summary', { text: first + (mine ? '  ·  ' + mine.state : '') +
+        (wh.who_decides ? '  ·  ' + (label[wh.who_decides] || wh.who_decides) : '') }));
+      if (wh.who_decides) {
+        const box = el('div', { class: 'hint', id: 'layerWho-' + (i + 1) });
+        box.appendChild(el('div', { text: 'Who decides: ' + wh.who_decides + '. ' + one('who_decides', wh.who_decides) }));
+        box.appendChild(el('div', { text: 'Who judges the result: ' + (wh.kind || '') + '. ' + one('kind', wh.kind || '') }));
+        d.appendChild(box);
+      }
+      const pre = el('pre', { class: 'layerPrompt', text: text });
+      pre.style.cssText = 'white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;direction:ltr;text-align:left;margin:8px 0 0';
+      d.appendChild(pre);
+      d.appendChild(el('button', { class: 'btn ghost', type: 'button', onclick: function () {
+        navigator.clipboard.writeText(text).then(function () { toast('The prompt is on the clipboard.'); });
+      } }, ['Copy this prompt']));
+      body.appendChild(d);
+    });
+    if (S.layers.assembly) {
+      const d = el('details', { class: 'trace', id: 'layerAssembly' });
+      d.appendChild(el('summary', { text: 'The assembly: what to collect and how it goes together' }));
+      const pre = el('pre', { class: 'layerPrompt', text: S.layers.assembly });
+      pre.style.cssText = 'white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;direction:ltr;text-align:left;margin:8px 0 0';
+      d.appendChild(pre);
+      body.appendChild(d);
+    }
+  }
+  lc.appendChild(body);
+  c.appendChild(lc);
+
+  /* consent is the permission, not a courtesy: with nothing recorded the piece is not stamped,
+     and the screen says it does not know rather than assuming either way */
+  if (S.layers && S.layers.consent) {
+    c.appendChild(el('h3', { text: 'Did this person agree to be messaged?' }));
+    c.appendChild(el('p', { class: 'hint', id: 'pConsentNote', text: S.layers.consent.name + ' (' +
+      S.layers.consent.id + '): ' + S.layers.consent.why }));
+    c.appendChild(chips([{ id: 'yes', label: 'Yes, and I can show when and how' },
+                         { id: 'no', label: 'No' },
+                         { id: 'unknown', label: 'I do not know' }],
+      S.piece.consent || 'unknown', function (id) { S.piece.consent = id; render(); }));
+  }
+  /* a layer that is waiting on him gets its own field: the money is his decision and the tool
+     records it, and the piece is not stamped while it is unset */
+  const waiting = ((S.layers && S.layers.blocking) || []).filter(function (x) { return x.state === 'waiting on him'; });
+  if (waiting.length) {
+    c.appendChild(el('h3', { text: 'What it costs, in your words' }));
+    c.appendChild(el('p', { class: 'hint', id: 'pBudgetNote', text: waiting[0].name + ' (' + waiting[0].id + '): ' + waiting[0].why }));
+    c.appendChild(field('The budget, the flight and the cap', txt('pBudget', '300 a day for 7 days, approved by me')));
+  }
   c.appendChild(el('h3', { text: 'The words that went on it' }));
   c.appendChild(el('p', { class: 'hint', text: 'Paste what you wrote. Rook reads it against the locked rules and the specification, and does not write any of it.' }));
   const ta = el('textarea', { id: 'pWords', dir: 'auto', rows: '4', placeholder: 'the words on the surface' });
@@ -440,7 +604,9 @@ function screenPiece() {
       pillar: S.piece.pillar, topic: S.piece.topic, shape: S.piece.shape,
       platform: S.platform, hook: S.piece.hook || '',
       words: document.getElementById('pWords').value, colors: S.piece.colors,
-      published: S.piece.published, report: report, ask: S.piece.ask || ''
+      published: S.piece.published, report: report, ask: S.piece.ask || '',
+      layer_type: S.layerType || '', budget: (document.getElementById('pBudget') || {}).value || '',
+      consent: S.piece.consent || 'unknown'
     });
     if (!r.ok) { toast((r.messages || [r.message || 'Not logged.'])[0]); return; }
     S.state = await api('state');
@@ -791,7 +957,11 @@ function screenGate() {
              : 'nothing was decided about it.')) +
         (st2.state === 'open question'
           ? (' One question is still open on it («' + (st2.open_line || '') + '»), so this is not a pass.')
-          : (st2.passed ? ' Nothing outside the rules it could read.' : '')) }));
+          : (st2.state === 'waiting on him'
+             ? (' Waiting on you: ' + (st2.open_line || '') + '. The money is your decision, so this is not a pass yet.')
+             : (st2.state === 'unavailable'
+                ? (' Unavailable: ' + (st2.open_line || '') + '. ' + (st2.unavailable_why || ''))
+                : (st2.passed ? ' Nothing outside the rules it could read.' : '')))) }));
     }
     const label = { outside: 'outside the rules', you: 'yours to confirm', 'could not': 'could not check', ok: 'passes' };
     const order = { outside: 0, 'could not': 1, you: 2, ok: 3 };
@@ -1143,6 +1313,7 @@ function screenSetup() {
     ' · Electron ' + ((S.version && S.version.electron) || '?') }));
   /* where the update comes from is set here, in the app: a folder he chooses, or a path he types */
   /* Rook knows its own source; the card says which feed it read and what the last check found */
+  uc.appendChild(el('p', { class: 'hint', id: 'updWhich', text: 'Two files come with a release and they do different jobs. Rook-Setup-<version>.zip is the one you run to install Rook on a machine that has none. Rook-App-<version>.zip is the update payload: the app takes it by itself and there is no program to double-click in it.' }));
   uc.appendChild(el('p', { class: 'hint', id: 'updSource', text: u.folder
     ? ('The update comes from the folder you set: ' + u.folder + '. That overrides the feed.')
     : ('The update comes from Rook\u2019s own release feed: ' + (u.feed || 'github.com/MohamedHasan211/rook-windows-check') + '.' +
@@ -1219,14 +1390,21 @@ const STEPS = [
   ['plan', 'Plan'], ['gate', 'Gate'], ['record', 'Record'], ['review', 'Review'], ['setup', 'Setup']
 ];
 
-function go(screen) { S.screen = screen; render(); }
+function go(screen) {
+  S.screen = screen;
+  if (screen === 'piece' && !S.layers) {
+    /* the layer table is read once, when the screen opens, not on every render */
+    loadLayers().then(function () { render(); });
+  }
+  render();
+}
 
 function render() {
   const main = document.getElementById('main');
   const keep = {};
   ['pWords', 'rStrangers', 'rRepeats', 'rObjection', 'mTheme', 'jrReach', 'jrEng', 'jrSource', 'jrDate',
    'jr_likes', 'jr_comments', 'jr_shares', 'jr_saves', 'gatePath', 'gateText', 'shTitle', 'shUrl', 'shQuote',
-   'shClaim', 'shTest', 'rClient', 'rGoal', 'rScores', 'rNo', 'rDate'].forEach(function (id) {
+   'shClaim', 'shTest', 'rClient', 'rGoal', 'rScores', 'rNo', 'rDate', 'pBudget'].forEach(function (id) {
     const n = document.getElementById(id);
     if (n) keep[id] = n.value;
   });
@@ -1309,6 +1487,10 @@ async function loadBriefSet() {
     /* nothing to offer today: the single brief still answers why */
     await loadBrief();
   }
+}
+
+async function loadLayers() {
+  S.layers = await api('layers', { piece_type: S.layerType || 'design post' });
 }
 
 async function loadBrief() {

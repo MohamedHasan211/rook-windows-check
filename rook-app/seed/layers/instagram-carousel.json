@@ -1,0 +1,818 @@
+{
+ "file_version": "v0.4",
+ "built": "2026-12-16",
+ "piece_type": "Instagram carousel",
+ "platform": "Instagram",
+ "platform_name_in_research": "Carousel",
+ "definition": "A layer takes one decision no other layer takes; carries a sourced rule (book, named external source with URL and date, or tool rule with reason); produces an output that can pass or fail.",
+ "function_vocabulary": {
+  "SET": "fix an input the other layers read",
+  "PULL": "stop the viewer and promise something",
+  "BUILD": "confirm and extend what the pull promised",
+  "DRAW": "make the viewer read or watch what matters underneath",
+  "PROVE": "give the evidence for the claim",
+  "PAY OFF": "close the gap the pull opened",
+  "ASK": "ask for the one next step",
+  "FRAME": "hold the elements in the kit's box",
+  "MAKE": "produce the material",
+  "SHIP": "put it out under the right label and time",
+  "MEASURE": "read the result against a pass mark set earlier"
+ },
+ "layers": [
+  {
+   "id": "IC01",
+   "name": "Pillar",
+   "ingredient": "pillar",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "The pillar fixes the one subject that all the cards will walk through in order.",
+   "prompt": {
+    "role": "Which pillar does this Instagram carousel serve?",
+    "may_read": [],
+    "rule": "Exactly one pillar from the strategy statement.",
+    "source": "MFM ch152 s6; ch153 s2",
+    "basis": "book",
+    "output_shape": "Pillar id.",
+    "candidates": "His pillars.",
+    "judged_by": {
+     "machine": "One pillar in his record.",
+     "human": "None."
+    },
+    "sent_back_by": "Two pillars."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IC02",
+   "name": "Goal",
+   "ingredient": "goal",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A save, a send to one person, or a direct message, each of which Instagram counts for the carousel.",
+   "prompt": {
+    "role": "What should the viewer do on the last card?",
+    "may_read": [
+     "Pillar"
+    ],
+    "rule": "One action. Carousels are saved and re-read, so the early signals are saves and sends; a message to the shop is the sale step on Instagram.",
+    "source": "MFM ch237 s2, s4; ch235 s4",
+    "basis": "book",
+    "output_shape": "One sentence.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "One action; number traced.",
+     "human": "None."
+    },
+    "sent_back_by": "Two actions."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IC03",
+   "name": "Reader",
+   "ingredient": "reader",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A person who stopped on the cover and chose to swipe; they leave when a card asks for effort with no reward.",
+   "prompt": {
+    "role": "Who swipes, in what moment, how aware?",
+    "may_read": [
+     "Pillar",
+     "Goal"
+    ],
+    "rule": "One reader and awareness level. Carousels suit solution-aware viewers who compare approaches and want reasons. Instagram suits visual products.",
+    "source": "MFM ch237 s8; ch235 s4; ch136 steps 2, 3",
+    "basis": "book",
+    "output_shape": "One line.",
+    "candidates": "Up to 3 saved readers.",
+    "judged_by": {
+     "machine": "One reader.",
+     "human": "Right reader."
+    },
+    "sent_back_by": "Two readers."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IC04",
+   "name": "Platform",
+   "ingredient": "platform",
+   "hired_role": "Social media manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Instagram's carousel specs are card count, the crop set by the first card, and per-card size; the first card's shape fixes the others.",
+   "prompt": {
+    "role": "What does Instagram publish about carousels?",
+    "may_read": [
+     "Goal",
+     "Reader"
+    ],
+    "rule": "Up to 20 images, videos or a mix per carousel; all cards crop to the first image, default 1:1; organic photos are 1080 px wide, between 1.91:1 and 3:4; caption 2,200 characters (found in the platform API reference, not in the consumer Help Center). Ad-placement sizes such as 1440 x 1800 are not organic rules. Limits change, so the current page and its date are read each time.",
+    "source": "MFM ch237 s4; ch171 step 2; platform spec research, official platform pages, read 2026-12-16 (not re-read by me); https://help.instagram.com/1631821640426723/",
+    "basis": "book + platform docs",
+    "output_shape": "Pick plus spec table.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Each spec has URL and date.",
+     "human": "Whether Instagram changed."
+    },
+    "sent_back_by": "Undated spec; ad size used as organic."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IC05",
+   "name": "Language",
+   "ingredient": "language",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Each card's text is one script and the order of the cards is tested in Instagram's own viewer.",
+   "prompt": {
+    "role": "Which language, and in which order does the sequence run?",
+    "may_read": [
+     "Reader",
+     "Platform"
+    ],
+    "rule": "One language per card. For Arabic the sequence order is tested on a phone, because reading direction and swipe direction can disagree.",
+    "source": "MFM ch237 s4, s7; ch178 s8",
+    "basis": "book",
+    "output_shape": "Language pick plus order result.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Script per card.",
+     "human": "Swipe order on a phone."
+    },
+    "sent_back_by": "A card in another script."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IC06",
+   "name": "Tone",
+   "ingredient": "tone",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A tone has to hold across a run of Instagram cards, each seen alone for a second.",
+   "prompt": {
+    "role": "Which tone-map row?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language"
+    ],
+    "rule": "One row from the kit. The same voice on every card.",
+    "source": "MFM ch83 steps 6, 7; ch237 s4",
+    "basis": "book",
+    "output_shape": "Row id with his lines.",
+    "candidates": "Up to 3 rows.",
+    "judged_by": {
+     "machine": "Banned words; cap.",
+     "human": "Sounds like row."
+    },
+    "sent_back_by": "Banned word."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IC07",
+   "name": "Promise",
+   "ingredient": "promise",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Stated on card one and paid out across the cards; it can be tested by covering the cards after it.",
+   "prompt": {
+    "role": "What does the cover promise, and does the run keep it?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Tone"
+    ],
+    "rule": "One specific promise; a cover that says 'new collection' gives nobody a reason to swipe.",
+    "source": "MFM ch237 s4; ch130 s3",
+    "basis": "book",
+    "output_shape": "One sentence plus evidence.",
+    "candidates": "Up to 6.",
+    "judged_by": {
+     "machine": "One promise; evidence row.",
+     "human": "Specific or not."
+    },
+    "sent_back_by": "Two promises."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IC08",
+   "name": "Arc",
+   "ingredient": "arc",
+   "hired_role": "Content strategist",
+   "decided_by": "tool proposes",
+   "kind": "mixed",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "The order is the swipe order: each card position gets one function.",
+   "prompt": {
+    "role": "What does each card position do?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Promise"
+    ],
+    "rule": "Cover pulls; middle cards build and prove; the last card asks. The awareness level selects the skeleton.",
+    "source": "MFM ch136 Diagram 3; ch138 s4; ch237 s4",
+    "basis": "book",
+    "output_shape": "Arc id plus function per card position.",
+    "candidates": "1 plus 1.",
+    "judged_by": {
+     "machine": "Arc allowed; every card has a function.",
+     "human": "Reader's question order."
+    },
+    "sent_back_by": "Cards in another order."
+   },
+   "tool_rule_reason": "Functions to card positions is mine.",
+   "who_decides": "both"
+  },
+  {
+   "id": "IC09",
+   "name": "Effort plan",
+   "ingredient": "effort",
+   "hired_role": "Producer",
+   "decided_by": "tool proposes",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Hours scale with the number of Instagram cards; one template lowers the cost of each.",
+   "prompt": {
+    "role": "Can he make this many cards in his hours?",
+    "may_read": [
+     "Platform",
+     "Arc"
+    ],
+    "rule": "Three-point estimate per card against logged hours; short carousels get finished, so reject a plan over his hours.",
+    "source": "MFM ch153 s4, s5; ch237 s4, s9",
+    "basis": "book",
+    "output_shape": "Hours estimate.",
+    "candidates": "1.",
+    "judged_by": {
+     "machine": "Arithmetic.",
+     "human": "None."
+    },
+    "sent_back_by": "Over hours."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "IC10",
+   "name": "Hook shape",
+   "ingredient": "hook_shape",
+   "hired_role": "Creative director",
+   "decided_by": "tool decides",
+   "kind": "mixed",
+   "function": "PULL",
+   "conditional": null,
+   "preparation": "A shape that must read at thumbnail size in the grid and in the feed before any swipe.",
+   "prompt": {
+    "role": "What shape does the cover take?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language",
+     "Tone",
+     "Promise",
+     "Arc"
+    ],
+    "rule": "One of six shapes; the cover acts as a headline and must be specific.",
+    "source": "MFM ch237 s4; ch173 s2",
+    "basis": "book",
+    "output_shape": "Six shapes, one per type, with reasons; one chosen.",
+    "candidates": "6, one chosen.",
+    "judged_by": {
+     "machine": "Shape recorded.",
+     "human": "Cover has it or not. Stranger test."
+    },
+    "sent_back_by": "Cover fails."
+   },
+   "tool_rule_reason": "The six shapes come from the video chapter; using them on a cover is mine.",
+   "who_decides": "tool"
+  },
+  {
+   "id": "IC11",
+   "name": "Slide plan",
+   "ingredient": "slide_plan",
+   "hired_role": "Editor",
+   "decided_by": "tool proposes",
+   "kind": "mixed",
+   "function": "BUILD",
+   "conditional": null,
+   "preparation": "A numbered list of ideas where card one is the cover and the last is the ask.",
+   "prompt": {
+    "role": "How many cards, and what is the one idea of each?",
+    "may_read": [
+     "Promise",
+     "Arc",
+     "Platform",
+     "Effort plan"
+    ],
+    "rule": "One idea per card. The count follows the ideas, at most the platform's current maximum. Short sets get finished; long sets give depth, and no source fixes a number.",
+    "source": "MFM ch237 s4, s8; ch138 s5",
+    "basis": "book",
+    "output_shape": "Card list.",
+    "candidates": "1 plus 1 shorter. Ceiling 2.",
+    "judged_by": {
+     "machine": "Count at most platform maximum; one idea each.",
+     "human": "Each is one idea."
+    },
+    "sent_back_by": "Two ideas in a card."
+   },
+   "tool_rule_reason": "No source gives a card count; it follows the ideas.",
+   "who_decides": "both"
+  },
+  {
+   "id": "IC12",
+   "name": "Template",
+   "ingredient": "layout",
+   "hired_role": "Designer",
+   "decided_by": "tool proposes",
+   "kind": "check",
+   "function": "FRAME",
+   "conditional": null,
+   "preparation": "One design system repeated once per card.",
+   "prompt": {
+    "role": "Which one template holds every card?",
+    "may_read": [
+     "Platform",
+     "Slide plan",
+     "Language"
+    ],
+    "rule": "One template for every card; mixed designs read as several posts. Fixed place for number and logo.",
+    "source": "MFM ch237 s4; ch181 steps 5, 6",
+    "basis": "book",
+    "output_shape": "Template id plus slot capacity.",
+    "candidates": "Up to 3.",
+    "judged_by": {
+     "machine": "Geometry; capacity; kit.",
+     "human": "Looks like one set."
+    },
+    "sent_back_by": "Two templates."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both",
+   "fields": [
+    "template",
+    "capacity"
+   ]
+  },
+  {
+   "id": "IC13",
+   "name": "Colour",
+   "ingredient": "colour",
+   "hired_role": "Designer",
+   "decided_by": "tool decides",
+   "kind": "check",
+   "function": "FRAME",
+   "conditional": null,
+   "preparation": "Held constant across the cards of one Instagram carousel, with one accent per card.",
+   "prompt": {
+    "role": "Which approved colours, which accent?",
+    "may_read": [
+     "Template"
+    ],
+    "rule": "Kit colours by role; accent on the cue or ask; text pairs at least 4.5:1.",
+    "source": "MFM ch176 step 7; https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html",
+    "basis": "book + external",
+    "output_shape": "Role to colour map.",
+    "candidates": "Up to 3.",
+    "judged_by": {
+     "machine": "Contrast.",
+     "human": "None."
+    },
+    "sent_back_by": "Under ratio."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "IC14",
+   "name": "Numbering",
+   "ingredient": "numbering",
+   "hired_role": "Designer",
+   "decided_by": "tool proposes",
+   "kind": "check",
+   "function": "FRAME",
+   "conditional": null,
+   "preparation": "A small 'n of N' mark in the same spot on each card.",
+   "prompt": {
+    "role": "Are cards numbered, and where?",
+    "may_read": [
+     "Slide plan",
+     "Template"
+    ],
+    "rule": "Numbering uses the goal gradient: effort speeds as the end nears.",
+    "source": "MFM ch237 s4",
+    "basis": "book",
+    "output_shape": "Yes or no.",
+    "candidates": "1 plus 1.",
+    "judged_by": {
+     "machine": "Number equals position.",
+     "human": "None."
+    },
+    "sent_back_by": "Wrong number."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "IC15",
+   "name": "Cover line",
+   "ingredient": "pull_line",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "function": "PULL",
+   "conditional": null,
+   "preparation": "A headline sized for a grid tile and a feed card.",
+   "prompt": {
+    "role": "What is the cover headline?",
+    "may_read": [
+     "Language",
+     "Tone",
+     "Promise",
+     "Hook shape",
+     "Template.capacity"
+    ],
+    "rule": "Specific and swipe-worthy; not an announcement; under twelve words by a tool cap taken from the book's example. It must fit the template's slot capacity, so the template is decided first.",
+    "source": "MFM ch237 s4",
+    "basis": "book",
+    "output_shape": "His line.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "Word count; banned openers.",
+     "human": "Earns a swipe."
+    },
+    "sent_back_by": "Announcement."
+   },
+   "tool_rule_reason": "The twelve-word cap comes from the book's example, not a rule.",
+   "who_decides": "him"
+  },
+  {
+   "id": "IC16",
+   "name": "Cover image",
+   "ingredient": "cover_image",
+   "hired_role": "Designer",
+   "decided_by": "he decides",
+   "kind": "mixed",
+   "function": "PULL",
+   "conditional": null,
+   "preparation": "The first card fixes the shape for the others.",
+   "prompt": {
+    "role": "Which picture or background carries the cover?",
+    "may_read": [
+     "Cover line",
+     "Template"
+    ],
+    "rule": "Readable at feed size; one focal point. The first card sets the crop of all cards (default 1:1).",
+    "source": "MFM ch237 s4; ch176 steps 4, 5; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "Image choice.",
+    "candidates": "Up to 3.",
+    "judged_by": {
+     "machine": "Crop check; contrast.",
+     "human": "Stops a thumb."
+    },
+    "sent_back_by": "Text outside crop."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IC17",
+   "name": "Slide lines",
+   "ingredient": "body_lines",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "function": "BUILD",
+   "conditional": null,
+   "preparation": "One short line per card, read while swiping.",
+   "prompt": {
+    "role": "What is the one line of each middle card?",
+    "may_read": [
+     "Slide plan",
+     "Arc",
+     "Language",
+     "Tone",
+     "Template.capacity"
+    ],
+    "rule": "One idea per card, under twelve words (tool cap). Proof cards carry the exact figure. No paragraphs copied from a document.",
+    "source": "MFM ch237 s4; ch138 s5",
+    "basis": "book",
+    "output_shape": "His lines.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "Word count; figures traced.",
+     "human": "Each a complete step."
+    },
+    "sent_back_by": "A paragraph on a card."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IC18",
+   "name": "Slide images",
+   "ingredient": "slide_images",
+   "hired_role": "Designer",
+   "decided_by": "he decides",
+   "kind": "judgement",
+   "function": "MAKE",
+   "conditional": "only when cards carry pictures",
+   "preparation": "A photograph per card showing the step.",
+   "prompt": {
+    "role": "Which picture supports each card?",
+    "may_read": [
+     "Slide plan",
+     "Template"
+    ],
+    "rule": "One picture per card where the idea is visual; same crop; true-colour products follow the retouch ladder.",
+    "source": "MFM ch237 s4; ch166 s7",
+    "basis": "book",
+    "output_shape": "N images.",
+    "candidates": "Up to 3 each.",
+    "judged_by": {
+     "machine": "Crop; contrast.",
+     "human": "Shows the step."
+    },
+    "sent_back_by": "Crop differs."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IC19",
+   "name": "Last card",
+   "ingredient": "ask",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "check",
+   "function": "ASK",
+   "conditional": null,
+   "preparation": "The ask is printed on the last Instagram card at the point of highest commitment, and is often a direct message.",
+   "prompt": {
+    "role": "What does the last card ask?",
+    "may_read": [
+     "Goal",
+     "Slide lines"
+    ],
+    "rule": "One ask that gives the reader something: save it, send it, message the shop. Not a dead end.",
+    "source": "MFM ch237 s4",
+    "basis": "book",
+    "output_shape": "His line.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "One action; equals Goal.",
+     "human": "None."
+    },
+    "sent_back_by": "Dead end."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IC20",
+   "name": "Caption",
+   "ingredient": "caption",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "The text under an Instagram carousel; only its first lines show before 'more', and the limit is 2,200 characters.",
+   "prompt": {
+    "role": "What is the written caption?",
+    "may_read": [
+     "Promise",
+     "Language",
+     "Tone",
+     "Cover line"
+    ],
+    "rule": "Within 2,200 characters; first line repeats the promise; no claim outside the ledger.",
+    "source": "MFM ch237 s4; ch156 s7; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "His text.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "Length; numbers.",
+     "human": "First line pulls."
+    },
+    "sent_back_by": "Over limit."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IC21",
+   "name": "Alt text",
+   "ingredient": "alt_text",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "One description per Instagram card, N of them; Instagram's own alt-text field was not read.",
+   "prompt": {
+    "role": "What does each card say to a reader who cannot see it?",
+    "may_read": [
+     "Slide lines",
+     "Slide images"
+    ],
+    "rule": "Repeat the words on the card; describe a picture by what a sighted reader gets; not 'image of'.",
+    "source": "MFM ch182 s5; https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
+    "basis": "book + external",
+    "output_shape": "N texts.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "Present for each.",
+     "human": "Equivalent."
+    },
+    "sent_back_by": "Missing."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IC22",
+   "name": "Slot",
+   "ingredient": "slot",
+   "hired_role": "Social media manager",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "One date and time; saves and sends are read after they settle.",
+   "prompt": {
+    "role": "When does it go out?",
+    "may_read": [
+     "Platform",
+     "Effort plan"
+    ],
+    "rule": "Exact slot with zone; no collision.",
+    "source": "MFM ch153 s2, s4",
+    "basis": "book",
+    "output_shape": "Date, time, zone.",
+    "candidates": "3.",
+    "judged_by": {
+     "machine": "Collision.",
+     "human": "None."
+    },
+    "sent_back_by": "Collision."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IC23",
+   "name": "Result link",
+   "ingredient": "result_link",
+   "hired_role": "Analyst",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "Saves and sends come from Instagram's own count; direct-message links are logged by hand with the carousel.",
+   "prompt": {
+    "role": "How is a result tied to it?",
+    "may_read": [
+     "Goal"
+    ],
+    "rule": "One countable link; saves and sends are early signals, not sales. Orders on Instagram are often taken in direct messages.",
+    "source": "MFM ch237 s2, s10; ch235 s4; ch173 s8",
+    "basis": "book",
+    "output_shape": "One method.",
+    "candidates": "3.",
+    "judged_by": {
+     "machine": "Method chosen.",
+     "human": "None."
+    },
+    "sent_back_by": "None."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IC24",
+   "name": "Test",
+   "ingredient": "test",
+   "hired_role": "Analyst",
+   "decided_by": "tool decides",
+   "kind": "check",
+   "function": "MEASURE",
+   "conditional": null,
+   "preparation": "Compares saves and sends per Instagram carousel to the median; card count is the common variable.",
+   "prompt": {
+    "role": "Which one thing differs from his last carousel?",
+    "may_read": [
+     "Goal",
+     "Hook shape",
+     "Slide plan"
+    ],
+    "rule": "One change: cover line, card count, template. Pass mark first. Medians.",
+    "source": "MFM ch237 s10; ch143 s9",
+    "basis": "book",
+    "output_shape": "Variable, mark.",
+    "candidates": "1.",
+    "judged_by": {
+     "machine": "One variable.",
+     "human": "None."
+    },
+    "sent_back_by": "Two."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "IC25",
+   "name": "Disclosure",
+   "ingredient": "disclosure",
+   "hired_role": "Producer",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": "only when paid or generated material appears",
+   "preparation": "A paid-partnership label on the Instagram post or on one card. The label field was not read, so the rule is the tool's.",
+   "prompt": {
+    "role": "Does a paid or generated element need a label?",
+    "may_read": [
+     "Platform"
+    ],
+    "rule": "Paid partnership label; generated images labelled where asked.",
+    "source": "MFM ch237 s11",
+    "basis": "book",
+    "output_shape": "Yes or no.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "Trigger vs label.",
+     "human": "Legal not checked."
+    },
+    "sent_back_by": "Trigger, no label."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  }
+ ],
+ "steps_not_layers": [
+  "Claim ledger over Slide lines and Caption (ch151 s3).",
+  "Arabic swipe-order and joined-letter check on an exported card on a phone (ch237 s4, s7).",
+  "Proof pass over every card; version freeze (ch142).",
+  "Hashtags: standing brand rule.",
+  "Card maximum: read from the sources library with its date."
+ ],
+ "order_by_goal": {
+  "unaware": "Cover names a situation; middle cards tell it, then the turn, then proof; last card asks small.",
+  "problem aware": "Cover in their words; cards show the cost, then the fix; last card asks.",
+  "solution aware": "Cover says why yours fits; before, after, bridge across the cards; ask.",
+  "product aware": "Cover answers the doubt; one card per question with evidence; ask.",
+  "most aware": "Cover states the offer and step; one proof card; ask."
+ },
+ "thin": null,
+ "who_decides_counts": {
+  "tool": 3,
+  "him": 17,
+  "both": 5
+ },
+ "counts": {
+  "layers": 25,
+  "conditional": 2,
+  "judgement": 4,
+  "mixed": 7,
+  "check": 14
+ },
+ "book": "The Marketing Field Manual (Drive docx, modified 2026-12-12, 478 chapters). Cited MFM chNNN section.",
+ "note_on_independence": "Authored on its own terms. Compared with other types only by the pair report in index.json, which reports and does not merge."
+}

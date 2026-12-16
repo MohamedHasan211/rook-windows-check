@@ -4107,6 +4107,24 @@ def _json_passthrough(obj, code=200):
     return obj
 
 
+def _platform_names():
+    """The platform names the app already holds, longest first, for grouping the type pick."""
+    out = []
+    try:
+        for n in sorted(os.listdir(PLATFORM_DIR)):
+            if not n.endswith('.json'):
+                continue
+            s = read_json(os.path.join(PLATFORM_DIR, n), None) or {}
+            if s.get('name'):
+                out.append(str(s['name']))
+                # the app calls one platform 'WhatsApp Business' and the type names say 'WhatsApp',
+                # so the first word of the app's own name is also a way in
+                out.append(str(s['name']).split(' ')[0])
+    except Exception:  # noqa: BLE001
+        return []
+    return sorted(set(out), key=len, reverse=True)
+
+
 def dispatch(path, payload):
     """One dispatcher for every route: the old server and the window's core both call it."""
     payload = payload or {}
@@ -4152,23 +4170,55 @@ def dispatch(path, payload):
         _cq = closing_question(_sent[-1], ask) if _sent else {'verdict': 'none', 'decided_by': '',
                                                               'line': '', 'why': ''}
         _open = [u for u in (chk.get('unchecked') or []) if u.get('rule') == 'out']
+        # a layer that is waiting on him blocks the stamp, the way an open question does: the money
+        # is his decision, so a piece with an unset budget is not passed and says so
+        _blocking, _unavailable = [], None
+        try:
+            import layer_prompts
+            _lt = (payload.get('layer_type') or '').strip()
+            if _lt:
+                _res = layer_prompts.prompts_for(_lt)
+                if _res.get('ok'):
+                    _unavailable = _res.get('unavailable')
+                    _consent = _res.get('consent')
+                    _has_consent = str(payload.get('consent') or '').strip()
+                    for b in _res.get('blocking') or []:
+                        if b['state'] == 'waiting on him' and not str(payload.get('budget') or '').strip():
+                            _blocking.append(b)
+                        # consent is the permission, not a courtesy: unrecorded is not yes
+                        if b['state'] == 'waiting on his consent' and _has_consent != 'yes':
+                            _blocking.append(b)
+        except Exception:  # noqa: BLE001
+            _blocking, _unavailable = [], None
         stamp = {'at': time.strftime('%Y-%m-%d %H:%M'),
                  'state': ('outside the rules' if (chk.get('breaks') or [])
-                           else ('open question' if _open else 'passed')),
-                 'open_line': (_open[0].get('line') if _open else ''),
+                           else ('unavailable' if _unavailable
+                                 else ('open question' if _open
+                                       else ('waiting on him' if _blocking else 'passed')))),
+                 'open_line': (_open[0].get('line') if _open
+                               else (('%s %s' % (_unavailable['id'], _unavailable['name']))
+                                     if _unavailable
+                                     else ('%s %s' % (_blocking[0]['id'], _blocking[0]['name'])
+                                           if _blocking else ''))),
                  'rules': (brand() or {}).get('brand_version') or
                           (((brand() or {}).get('source') or {}).get('version') or ''),
                  'ask_decided_by': (_cq.get('decided_by') or
                                     ('yours' if _cq.get('verdict') == 'yours' else '')),
                  'ask_verdict': _cq.get('verdict') or '',
                  'ask_line': _cq.get('line') or '',
-                 'passed': (not (chk.get('breaks') or [])) and not _open}
+                 'passed': ((not (chk.get('breaks') or [])) and not _open and not _blocking
+                            and not _unavailable),
+                 'unavailable_why': (_unavailable or {}).get('why') or '',
+                 'waiting_on_him': [b['id'] for b in _blocking],
+                 'consent_asked': bool(_consent) if _lt else False,
+                 'consent_state': (str(payload.get('consent') or '').strip() or 'unknown')}
         log_event(kind='piece', pid=pid, pillar=pillar, topic=topic, shape=shape,
                   identity=(payload.get('identity') or 'personal'),
                   platform=(payload.get('platform') or '').strip(),
                   hook=(payload.get('hook') or '').strip(),
                   published=bool(payload.get('published')),
-                  ask=ask, stamp=stamp,
+                  ask=ask, stamp=stamp, layer_type=(payload.get('layer_type') or '').strip(),
+                  budget=(payload.get('budget') or '').strip(),
                   flags=chk.get('breaks') or [], unchecked=chk.get('unchecked') or [])
         return _json_passthrough({'ok': True, 'pid': pid, 'check': chk, 'stamp': stamp, 'audit': audit(),
                            'assignment': decide(), 'state': state_model()})
@@ -4207,6 +4257,56 @@ def dispatch(path, payload):
                                       (payload.get('topic') or '').strip() or None,
                                       (payload.get('platform') or '').strip() or None,
                                       (payload.get('format') or '').strip() or None))
+
+    if path == '/api/layers':
+        # the layer prompts for one type, generated from its table; a refused table returns the
+        # refusal rather than prompts, and names what is wrong with it
+        import layer_prompts
+        want = (payload.get('piece_type') or 'design post').strip()
+        res = layer_prompts.prompts_for(want)
+        # the pick, with the platform and the layer count, so a list of 45 can be grouped by
+        # where the piece goes rather than read as one long alphabet
+        _types = []
+        _names = _platform_names()
+        for p in layer_prompts.layers.table_files():
+            t = layer_prompts.layers.load_table(p)
+            # the states are read from the table's own ingredients, without building the prompts
+            _st = [layer_prompts.layer_state(L)['state'] for L in (t.get('layers') or [])]
+            # where the piece goes. The table's own platform wins when it states one. Where it
+            # names several, the type is filed under 'any platform' and the line says which ones,
+            # rather than being put under one of them. Where it states none, the group comes from
+            # the first word of the type's name and says so, because a name grouping is a way to
+            # find a type in a list and is not a claim about the table.
+            _stated = str(t.get('platform') or '').strip()
+            _pt = str(t.get('piece_type') or '')
+            _applies = [n for n in _names if re.search(r'(?<![A-Za-z])' + re.escape(n) + r'(?![A-Za-z])',
+                                                       _stated, re.I)] if _stated else []
+            _applies = sorted(set(_applies), key=len, reverse=True)
+            if len(_applies) >= 2:
+                _plat, _from = 'any platform', 'table'
+            elif len(_applies) == 1:
+                _plat, _from = _applies[0], 'table'
+            elif _stated:
+                _plat, _from = 'any platform', 'table'
+            else:
+                _named = next((n for n in _names if _pt.lower().startswith(n.lower())), '')
+                _plat, _from = (_named or 'any platform'), ('name' if _named else 'none')
+            _types.append({'name': t.get('piece_type'), 'platform': _plat, 'platform_from': _from,
+                           'platform_stated': _stated, 'applies_to': _applies,
+                           'layers': len(t.get('layers') or []),
+                           'unavailable': 'can stop the piece' in _st,
+                           'waits_on_him': 'waiting on him' in _st,
+                           'early_work': 'early work' in _st})
+        res['types'] = _types
+        res['piece_type'] = want
+        # who chooses and who judges, per layer, with the index's own definitions: the card prints
+        # both above the rule, because one read as the other is a wrong job for him
+        res['decides'] = [{'id': L.get('id'), 'name': L.get('name'),
+                           'who_decides': L.get('who_decides'), 'kind': L.get('kind')}
+                          for L in (layer_prompts.layers.table_for(want) or {}).get('layers') or []] \
+            if res.get('ok') else []
+        res['definitions'] = layer_prompts.layers.field_definitions()
+        return _json_passthrough(res)
 
     if path == '/api/gate':
         res = gate_report((payload.get('path') or '').strip() or None,

@@ -1,0 +1,264 @@
+# -*- coding: utf-8 -*-
+"""The layer prompts, generated from a table and never from a template.
+
+One prompt per layer, each carrying the six parts the table gives it: what it produces, what it may
+read and what it may not, its rule with its source, its output shape with the candidate count and
+the ceiling, how its output is judged, and what sends it back. The preparation line is printed
+where the table gives one, because that is what makes two types with the same ingredient produce
+different prompts. The assembly prompt comes last.
+
+A table that fails the validator produces no prompts: a table that reads forward has not decided its
+order, and generating prompts from it would hide that behind a working screen.
+"""
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import layers  # noqa: E402
+
+
+def _reads(layer, table, declared=None):
+    out = []
+    for ref in (layer.get('prompt') or {}).get('may_read') or []:
+        got, how, _why = layers._resolve(ref, table['layers'], declared)
+        if got is None:
+            out.append('«%s» (not a layer in this table)' % ref)
+            continue
+        other = next((L for L in table['layers'] if L['id'] == got), None)
+        name = other.get('name') if other else got
+        out.append('%s %s' % (got, name) if how == 'exact' else '%s %s (from «%s»)' % (got, name, ref))
+    return out
+
+
+# The three states a layer can carry that are not pass or fail. They come from the table's own
+# ingredient, never from a list written here: money is his, a format can be gone, and a search
+# phrase is decided before anything is made.
+MONEY = 'budget'
+AVAILABILITY = 'available'
+EARLY = 'search_intent'
+CONSENT = 'consent'
+CAPACITY = 'capacity'
+
+
+def layer_state(layer):
+    """What this layer is, when it is not something the tool can pass or fail.
+
+    A budget layer is waiting on him: the money is his decision and the tool records it. A layer
+    that checks the format still exists can stop the piece: if it is gone, the later layers do not
+    apply. A search layer is early work: it changes the brief rather than the copy.
+    """
+    ing = str(layer.get('ingredient') or '')
+    rule = json.dumps(layer.get('prompt') or {}, ensure_ascii=False)
+    if ing == MONEY:
+        return {'state': 'waiting on him', 'blocks': True,
+                'why': 'the money is his decision. The tool records the budget, the flight and the '
+                       'cap and never sets them, so this layer is not passed or failed and the piece '
+                       'cannot be stamped while it is unset.'}
+    if ing == AVAILABILITY and re.search(r'archiv|no longer|not a current format', rule, re.I):
+        return {'state': 'can stop the piece', 'blocks': True,
+                'why': 'the table says this format may be gone. If it is, the piece stops at this '
+                       'layer with that reason and the layers after it do not apply.'}
+    if ing == CONSENT:
+        return {'state': 'waiting on his consent', 'blocks': True,
+                'why': 'a business may only start a message to someone who agreed, in a way that can '
+                       'be proved. The tool does not know whether this person opted in and does not '
+                       'assume either way: with no consent on record the piece cannot be stamped.'}
+    if ing == CAPACITY:
+        return {'state': 'reads his day', 'blocks': False,
+                'why': 'a number about his day, not about the copy: it reads his logged hours and '
+                       'prints the sum. The tool does not invent the hours, and it does not decide '
+                       'how many replies he can answer.'}
+    if ing == EARLY:
+        return {'state': 'early work', 'blocks': False,
+                'why': 'decided before anything is made: it changes the brief rather than the copy.'}
+    return {'state': '', 'blocks': False, 'why': ''}
+
+
+HOOK = 'hook_shape'
+
+
+def tool_candidates(layer):
+    """How many candidates the layer's own text says the tool produces.
+
+    A layer whose output is one value he supplies gives a count of zero, or names his own record
+    ('Pick list', 'His pillars') without a count. That is not a layer the tool proposes anything
+    for, and printing the candidate line on it would read as if the tool would write it.
+    """
+    t = str((layer.get('prompt') or {}).get('candidates') or '').strip().lower()
+    if not t or t.startswith('0'):
+        return 0
+    m = re.search(r'up to (\d+)', t)
+    if m:
+        return int(m.group(1))
+    m = re.match(r'(\d+)\b', t)
+    if m:
+        return int(m.group(1))
+    m = re.search(r'ceiling[^0-9]*(\d+)', t)
+    if m:
+        return int(m.group(1))
+    return 0
+
+# what each decider means for this layer's text, so a layer he decides does not read like a layer
+# the tool decides. The tool never asks itself to write his words.
+ASKS = {
+    'tool': 'The tool decides this one and states its reason; he can overrule it.',
+    'him': 'This one is his. The tool does not write it: it says what to write and what it will be '
+           'judged on, and it checks the edges.',
+    'both': 'The tool proposes and he confirms or changes it. Nothing is settled until he does.',
+}
+
+
+def _def(field, value):
+    """The index's own definition of a field's value, printed as the table wrote it."""
+    text = str((layers.field_definitions().get(field) or ''))
+    m = re.search(r'\b%s: ([^.]*\.)' % re.escape(value), text)
+    return m.group(1).strip() if m else text
+
+
+def layer_prompt(table, layer, declared=None, thin=None):
+    p = layer.get('prompt') or {}
+    reads = _reads(layer, table, declared)
+    n = [L['id'] for L in table['layers']].index(layer['id']) + 1
+    L = []
+    L.append('LAYER %d OF %d · %s %s' % (n, len(table['layers']), layer['id'], layer.get('name') or ''))
+    L.append('Piece type: %s.' % (table.get('piece_type') or ''))
+    if thin:
+        L.append('THIN TYPE: %s Read this layer\u2019s output harder before you trust it.'
+                 % (thin if isinstance(thin, str) else
+                    'the book and the platforms publish little for this type.'))
+    L.append('')
+    L.append('1. WHAT IT PRODUCES')
+    L.append('   The question it answers: %s' % p.get('role'))
+    L.append('')
+    L.append('2. WHAT IT MAY READ')
+    L.append('   %s' % (', '.join(reads) if reads else 'Nothing. This is the first layer.'))
+    L.append('   It may not read: %s.' % (p.get('must_not_read') or 'the layers after it'))
+    recs = p.get('reads_records') or layer.get('reads_records') or []
+    if recs:
+        L.append('   It also reads his record, and not a layer: %s.' % ', '.join(str(x) for x in recs))
+    L.append('')
+    # who chooses and who judges are two different questions, and the table's own definitions are
+    # printed with them: a reader who does not know the difference will read one as the other
+    who = str(layer.get(layers.DECIDES) or '').strip().lower()
+    kind = str(layer.get('kind') or '').strip().lower()
+    L.append('WHO DECIDES THIS LAYER: %s. %s' % (who, _def('who_decides', who)))
+    L.append('   %s' % ASKS[who])
+    L.append('WHO JUDGES THE RESULT: %s. %s' % (kind, _def('kind', kind)))
+    if who == 'him' and kind == 'check':
+        L.append('   This is a check, not a judgement of the work: the machine reads what is there '
+                 'against the rule above and says whether it holds. Whether it is good is his.')
+    L.append('')
+    L.append('3. THE RULE')
+    L.append('   %s' % p.get('rule'))
+    L.append('   Source: %s (%s).' % (p.get('source'), p.get('basis')))
+    reason = layer.get('tool_rule_reason') or layer.get('conditional')
+    if reason and 'tool rule' in str(p.get('basis') or ''):
+        L.append('   Why it is a rule of this tool: %s' % reason)
+    L.append('')
+    L.append('4. THE OUTPUT SHAPE')
+    L.append('   %s' % (p.get('output_shape') if who != 'him'
+                         else 'What he writes: %s' % p.get('output_shape')))
+    L.append('   %s' % p.get('candidates'))
+    ncand = tool_candidates(layer)
+    if ncand:
+        L.append('   Every candidate comes with its reason. A candidate without its reason is not an output.')
+    else:
+        # one value, and his: the candidate line on this layer would read as if the tool would
+        # produce something for him
+        L.append('   ' + {'him': 'He supplies this one. The tool proposes nothing of its own here.',
+                          'tool': 'The tool settles this one and states it. There are no candidates to '
+                                  'choose between.',
+                          'both': 'Nothing to choose between here: the tool states it and he confirms '
+                                  'or changes it.'}.get(who, 'One value, and it is his.'))
+        machine = (p.get('judged_by') or {}).get('machine')
+        if machine:
+            L.append('   What it is checked against: %s' % machine)
+    if str(layer.get('ingredient') or '') == HOOK and who == 'tool':
+        L.append('   The shape and its reason are printed together. A shape on its own is not an '
+                 'output, and the tool never prints one without the other.')
+    L.append('')
+    L.append('5. HOW IT IS JUDGED')
+    jb = p.get('judged_by') or {}
+    if jb.get('machine'):
+        L.append('   Read here: %s' % jb['machine'])
+    if jb.get('human'):
+        L.append('   Read by him: %s' % jb['human'])
+    L.append('')
+    L.append('6. WHAT SENDS IT BACK')
+    L.append('   %s' % p.get('sent_back_by'))
+    if str(layer.get('preparation') or '').strip():
+        L.append('')
+        L.append('THE PREPARATION FOR THIS LAYER, IN ITS OWN TERMS')
+        L.append('   %s' % layer['preparation'])
+    if layer.get('function'):
+        L.append('')
+        L.append('Its function in the piece: %s.' % layer['function'])
+    st = layer_state(layer)
+    if st['state']:
+        L.append('')
+        L.append('STATE: %s. %s' % (st['state'].upper(), st['why']))
+    # a rule about how often a type may be used is printed and not enforced: the engine has no
+    # notion of frequency, and dropping the rule would be worse than saying so
+    if re.search(r'frequency|how often|every post', json.dumps(p, ensure_ascii=False), re.I):
+        L.append('')
+        L.append('NOTE: this rule is about how often the type may be used, not about how well one '
+                 'piece is made. The tool prints the rule and does not enforce it: it has no count '
+                 'of what he has published, and it will not pretend to check it.')
+    return '\n'.join(L)
+
+
+def assembly_prompt(table):
+    L = []
+    L.append('THE ASSEMBLY · %s' % (table.get('piece_type') or ''))
+    L.append('')
+    L.append('Collect these, in this order, and nothing else:')
+    for i, layer in enumerate(table['layers'], 1):
+        L.append('  %d. %s %s · %s' % (i, layer['id'], layer.get('name'),
+                                       (layer.get('prompt') or {}).get('output_shape')))
+    L.append('')
+    steps = table.get('steps_not_layers') or []
+    if steps:
+        L.append('Then, and not as a layer:')
+        for s in steps:
+            L.append('  - %s' % s)
+    goals = table.get('order_by_goal') or {}
+    if goals:
+        L.append('')
+        L.append('The order the piece reads in, by where the reader starts:')
+        for k, v in goals.items():
+            L.append('  %s: %s' % (k, v))
+    return '\n'.join(L)
+
+
+def prompts_for(piece_type, directory=None):
+    """Every layer prompt for a type, then the assembly prompt. A refused table gives none."""
+    table = layers.table_for(piece_type, directory)
+    if table is None:
+        return {'ok': False, 'why': 'There is no layer table for %r.' % piece_type}
+    declared = layers.declared_for(piece_type, directory)
+    thin = layers.thin_for(piece_type, directory)
+    v = layers.validate(table, declared)
+    if not v['ok']:
+        return {'ok': False, 'why': 'The %s table is refused, so it produces no prompts.' % piece_type,
+                'problems': v['problems'], 'unresolved': v['unresolved']}
+    states = []
+    for L in table['layers']:
+        st = layer_state(L)
+        if st['state']:
+            states.append({'id': L['id'], 'name': L.get('name'), 'state': st['state'],
+                           'blocks': st['blocks'], 'why': st['why']})
+    return {'ok': True, 'piece_type': table.get('piece_type'),
+            'prompts': [layer_prompt(table, L, declared, thin) for L in table['layers']],
+            'thin': thin,
+            'assembly': assembly_prompt(table), 'layers': len(table['layers']),
+            'states': states,
+            'blocking': [x for x in states if x['blocks']],
+            # a format the table says is gone is unavailable rather than merely blocked: the piece
+            # stops at that layer and the layers after it do not apply
+            'unavailable': next(({'id': x['id'], 'name': x['name'], 'why': x['why']}
+                                 for x in states if x['state'] == 'can stop the piece'), None),
+            'consent': next(({'id': x['id'], 'name': x['name'], 'why': x['why']}
+                             for x in states if x['state'] == 'waiting on his consent'), None),
+            'early': [x for x in states if x['state'] == 'early work']}
