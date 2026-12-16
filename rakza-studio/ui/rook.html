@@ -100,6 +100,10 @@
   .mixrow{display:grid;grid-template-columns:64px 1fr 84px 16px;gap:8px;align-items:center;
     margin-bottom:6px}
   .mixrow input{padding:8px;font-size:14px}
+  .organ{display:flex;align-items:baseline;gap:8px;font-size:14px;opacity:.72;margin:0 0 6px}
+  .organ b{font-weight:600}
+  .organ .ostate{opacity:.85}
+  .organ .odoes{opacity:.8}
   .statepill{font-size:14px;letter-spacing:.02em;border:1px solid var(--line);border-radius:999px;
     padding:0 7px;opacity:.8;font-weight:600}
   .calcref{border-bottom:1px dotted currentColor;cursor:pointer}
@@ -153,13 +157,13 @@
 <body>
 <header><h1>Rook</h1><span class="v" id="ver"></span></header>
 <main>
-  <section id="alertSec" style="display:none;border-color:rgba(194,85,43,.55)">
+  <section id="alertSec" style="display:none;border-color:rgba(194,85,43,.55)" data-organ="memory">
     <h2 style="color:var(--warm)">The record</h2>
     <div id="alertLines"></div>
     <div class="stack" id="alertActs" style="margin-top:8px"></div>
   </section>
 
-  <section id="assign">
+  <section id="assign" data-organ="hand">
     <h2>Today</h2>
     <div id="assignBody" class="note">Loading...</div>
     <div class="briefbox">
@@ -216,7 +220,7 @@
     </div>
   </section>
 
-  <section>
+  <section data-organ="mind">
     <h2>The judgment</h2>
     <div class="note" style="margin-bottom:8px">The engine's judgments on your own numbers, one
       platform at a time. A number here always carries the page it was read from and the date.</div>
@@ -260,7 +264,7 @@
     </details>
   </section>
 
-  <section>
+  <section data-organ="memory">
     <h2>The shelf</h2>
     <div class="note" id="shelfNote" style="margin-bottom:8px"></div>
     <div id="shelfList"></div>
@@ -283,13 +287,13 @@
     </details>
   </section>
 
-  <section>
+  <section data-organ="memory">
     <h2>What it remembers</h2>
     <div class="note" style="margin-bottom:8px">From your own record. Nothing invented, and it says when the record is too thin to call something a pattern.</div>
     <div id="memLines"></div>
   </section>
 
-  <section>
+  <section data-organ="soul">
     <h2>The brand</h2>
     <div class="note" id="brandLine">Loading...</div>
     <div class="note" id="brandCounts" style="margin-top:4px"></div>
@@ -305,13 +309,13 @@
     <div id="auditLines" style="margin-top:4px"></div>
   </section>
 
-  <section>
+  <section data-organ="blood">
     <h2>The chain</h2>
     <div class="note" style="margin-bottom:8px">Every row is what the row under it was chosen from.</div>
     <div id="chain"></div>
   </section>
 
-  <section>
+  <section data-organ="hand">
     <h2>The month</h2>
     <div class="note" style="margin-bottom:8px">A direction, not a cage. Topics can be added, dropped or replaced without reopening the theme.</div>
     <label class="fldl" for="mAnchor">Annual anchor</label>
@@ -326,7 +330,7 @@
     <div id="mRes"></div>
   </section>
 
-  <section>
+  <section data-organ="hand">
     <h2>The week</h2>
     <div class="note" style="margin-bottom:10px">Cadence comes from your capacity, not from anyone else's feed.</div>
     <div class="stack">
@@ -347,7 +351,7 @@
     <div class="note" id="wGaps" style="margin-top:10px"></div>
   </section>
 
-  <section>
+  <section data-organ="hand">
     <h2>The planned mix</h2>
     <div class="note" style="margin-bottom:8px">The share of posts each pillar should get. The card
       picks the pillar furthest below its share, which is the book's mix gap (Ch 238 §3).</div>
@@ -358,7 +362,7 @@
     <div id="mixRes"></div>
   </section>
 
-  <section>
+  <section data-organ="hand">
     <h2>The pipeline</h2>
     <div class="note" style="margin-bottom:8px">Where each piece is, and how long it has been there. The box belongs to the business stage, and the screen names which one it used.</div>
     <div id="pipeList"></div>
@@ -368,7 +372,7 @@
     </details>
   </section>
 
-  <section>
+  <section data-organ="memory">
     <h2>What actually happened</h2>
     <div class="note" style="margin-bottom:8px">Nothing is connected. Rook reads nothing until you tick a platform and finish its setup, and it never reads a platform it cannot reach. Ticking records the setup, not a read.</div>
     <div id="platRows"></div>
@@ -386,14 +390,14 @@
     <div id="rdRes"></div>
   </section>
 
-  <section>
+  <section data-organ="eye">
     <h2>Readings</h2>
     <div class="note" style="margin-bottom:10px">From your own records, not from a feeling. The stage is read from these, and until a platform is read this is where the numbers come from.</div>
     <div class="stack">
       <label class="fldl" for="rStrangers">Strangers who bought</label>
-      <input type="number" id="rStrangers" placeholder="0" min="0">
+      <input type="number" id="rStrangers" placeholder="not recorded yet" min="0">
       <label class="fldl" for="rRepeats">Repeat buyers, bought again without being chased</label>
-      <input type="number" id="rRepeats" placeholder="0" min="0">
+      <input type="number" id="rRepeats" placeholder="not recorded yet" min="0">
       <label class="fldl" for="rObjection">One objection you heard (optional)</label>
       <input type="text" id="rObjection" placeholder="in his words">
       <button class="btn" id="rSave">Save readings</button>
@@ -402,7 +406,7 @@
     <div id="rRes"></div>
   </section>
 
-  <section>
+  <section data-organ="hand">
     <h2>Log a piece</h2>
     <div class="note" style="margin-bottom:10px">Nothing is connected yet, so this is how the state knows. One line per piece, and the brand gate reads it here.</div>
     <div>
@@ -437,7 +441,7 @@
     <div id="logRes"></div>
   </section>
 
-  <section>
+  <section data-organ="hand">
     <h2>The approval gate</h2>
     <div class="note" style="margin-bottom:8px">Before it goes out. Give it the video, the images, the document, the text or a screenshot of the design. It checks what it can see and says what it could not check. It never passes something it did not look at.</div>
     <div class="note" id="gateTarget" style="margin-bottom:8px"></div>
@@ -449,7 +453,7 @@
     <div id="gateRes" style="margin-top:10px"></div>
   </section>
 
-  <section>
+  <section data-organ="hand">
     <h2>The reply block</h2>
     <div class="note" id="replyQuote"></div>
     <div class="note" id="replyWhy" style="margin-top:6px"></div>
@@ -462,7 +466,7 @@
     <div id="replyRes" style="margin-top:8px"></div>
   </section>
 
-  <section>
+  <section data-organ="memory">
     <h2>Your record</h2>
     <div class="note" style="margin-bottom:6px">Where it lives, what is in it, and where the copy is.</div>
     <div id="recLines"></div>
@@ -471,13 +475,13 @@
     <div id="bkRes"></div>
   </section>
 
-  <section>
+  <section data-organ="body">
     <h2>Phone</h2>
     <div class="note">Same Wi-Fi, same app, same version.</div>
     <div id="phone" style="margin-top:6px"></div>
   </section>
 
-  <section>
+  <section data-organ="feet">
     <h2>Morning message</h2>
     <div class="note" style="margin-bottom:8px">1. In Telegram, open @BotFather, send /newbot, and copy the token it gives you.<br>
     2. Paste it here, press Save, then send your new bot any message and press Connect. Rook reads the chat from that message.</div>
@@ -494,7 +498,7 @@
     <div class="note" id="tgPreview" style="margin-top:10px;white-space:pre-line"></div>
   </section>
 
-  <section>
+  <section data-organ="arteries">
     <h2>Update</h2>
     <div class="note" id="updVer"></div>
     <input type="text" id="zipPath" placeholder="Path to the update zip">
@@ -951,6 +955,18 @@ function calcRows(ids, cm){
 }
 
 const READ_ORDER=['reach','engagement','likes','comments','shares','saves'];
+
+function paintOrgans(){
+  const org=(S.organs&&S.organs.map)||{};
+  document.querySelectorAll('section[data-organ]').forEach(sec=>{
+    const key=sec.getAttribute('data-organ'), o=org[key];
+    let line=sec.querySelector(':scope > .organ');
+    if(!line){line=document.createElement('div');line.className='organ';sec.insertBefore(line,sec.firstChild);}
+    if(!o){line.innerHTML='';return;}
+    line.innerHTML='<b dir="rtl">'+esc(o.ar)+'</b><span class="ostate">· '+esc(o.state||'')+'</span>'+
+      (o.note?('<span class="odoes">· '+esc(o.note)+'</span>'):'');
+  });
+}
 
 function wireCalcClicks(){
   const head=$('judgeHead');
@@ -1512,7 +1528,7 @@ $('replyDone').onclick=async()=>{
 };
 
 function paintRecord(){
-  paintReply(); paintMix(); paintShelf(); paintJudge();
+  paintReply(); paintMix(); paintShelf(); paintJudge(); paintOrgans();
   const h=S.health||{}, b=S.backup||{};
   const kb=Math.max(1,Math.round((h.bytes||0)/1024));
   const row=(k,v)=>'<div class="row"><span class="k">'+k+'</span><span class="v" style="font-weight:500;text-align:right;word-break:break-all">'+v+'</span></div>';

@@ -61,6 +61,46 @@ jobs:
           if (-not $j.engine) { throw "the engine did not load: $($j.why)" }
           if ($j.why) { throw "the section reports a missing module: $($j.why)" }
 
+          Write-Host "--- the organ line above each section title ---"
+          $edge = @(
+            (Join-Path ${env:ProgramFiles(x86)} "Microsoft\Edge\Application\msedge.exe"),
+            (Join-Path $env:ProgramFiles "Microsoft\Edge\Application\msedge.exe")
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $edge) { throw "no Edge on this runner to render the page with" }
+          Write-Host "rendering with $edge"
+          $dom = & $edge --headless=new --disable-gpu --no-sandbox --dump-dom $url 2>$null | Out-String
+          Write-Host "rendered DOM bytes: $($dom.Length)"
+          if (-not $dom) { throw "the headless render produced no DOM" }
+          $sections = [regex]::Matches($dom, '<section[^>]*data-organ="([a-z]+)"[^>]*>')
+          $organDivs = [regex]::Matches($dom, '<div class="organ">(.*?)</div>')
+          $withText = @($organDivs | Where-Object { $_.Groups[1].Value -match '<b' })
+          Write-Host "sections that name an organ: $($sections.Count)"
+          Write-Host "organ lines rendered: $($organDivs.Count), of them carrying words: $($withText.Count)"
+          $first = $withText | Select-Object -First 1
+          if ($first) { Write-Host "first organ line: $($first.Groups[1].Value)" }
+          if ($organDivs.Count -lt $sections.Count) { throw "not every section got an organ line" }
+          if ($withText.Count -eq 0) { throw "the organ lines rendered empty" }
+          $above = 0
+          $empty = @()
+          foreach ($sec in $sections) {
+            $start = $sec.Index
+            $next = $dom.IndexOf('</section>', $start)
+            if ($next -lt 0) { continue }
+            $chunk = $dom.Substring($start, $next - $start)
+            $organAt = $chunk.IndexOf('<div class="organ"')
+            $h1 = $chunk.IndexOf('<h1'); $h2 = $chunk.IndexOf('<h2')
+            $title = if ($h1 -ge 0) { $h1 } elseif ($h2 -ge 0) { $h2 } else { -1 }
+            if ($organAt -ge 0 -and $title -gt $organAt) { $above++ }
+            $m = [regex]::Match($chunk, '<div class="organ">(.*?)</div>')
+            if (-not $m.Success -or $m.Groups[1].Value -notmatch '<b') { $empty += $sec.Groups[1].Value }
+          }
+          Write-Host "sections where the organ line comes before the title: $above of $($sections.Count)"
+          if ($above -eq 0) { throw "no section renders the organ line above its title" }
+          $named = @($sections | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+          Write-Host "organ keys the sections ask for: $($named -join ', ')"
+          if ($empty.Count) { Write-Host "FINDING: these sections render an empty organ line: $((($empty | Sort-Object -Unique)) -join ', ')" }
+          else { Write-Host "every section that names an organ also prints its words" }
+
           Write-Host "--- the engine's own tests, from the tree root ---"
           Push-Location $root
           $out = python burhan-engine/run_tests.py 2>&1 | Out-String
@@ -76,11 +116,11 @@ jobs:
         shell: pwsh
         run: |
           $src = Join-Path $env:GITHUB_WORKSPACE "rakza-studio"
-          $zip = Join-Path $env:RUNNER_TEMP "rook-1.6.1.zip"
+          $zip = Join-Path $env:RUNNER_TEMP "rook-1.7.0.zip"
           Push-Location $src
           $mk = python tools/make_zip.py $zip 2>&1
           Pop-Location
-          Write-Host "make_zip 1.6.1: $mk"
+          Write-Host "make_zip 1.7.0: $mk"
           if (-not (Test-Path $zip)) { throw "make_zip produced no 1.6.1 zip" }
 
           $old = Join-Path $env:RUNNER_TEMP "Rook 1.6.0 Folder"
@@ -126,7 +166,7 @@ jobs:
           Write-Host ("update messages: {0}" -f ($res.messages -join ' | '))
           if ($res.line) { Write-Host "update line: $($res.line)" }
           Write-Host "after the update the folder says: $((Get-Content (Join-Path $old 'VERSION'))[0])"
-          if (-not $res.ok) { throw "the updater refused the 1.6.1 zip" }
+          if (-not $res.ok) { throw "the updater refused the 1.7.0 zip" }
 
           $state = Invoke-RestMethod -Uri ($url + "api/state")
           Write-Host ("the running app still answers after its files were replaced: judge.engine={0}" -f $state.judge.engine)

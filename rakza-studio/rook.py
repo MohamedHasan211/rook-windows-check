@@ -387,6 +387,31 @@ def add_claim(title, url, date, quote, claim, test=None):
     return {'ok': True, 'shelf': shelf()}
 
 
+# الأجهزة بكلامه هو، من 12 ديسمبر: «عين وإيد وعقل وذاكرة وقدامين وجسد ودماء وأعصاب
+# وشرايين وأعضاء». كل قسم في التطبيق بيقول هو تبع أنهي جهاز، وحالته بصراحة.
+ORGANS = [
+    ('eye', 'العين', 'not built',
+     'reads the platforms: the numbers and the comments. The numbers here are typed in by hand'),
+    ('mind', 'العقل', 'built', 'Burhan judges the number'),
+    ('memory', 'الذاكرة', 'built', "his own record, on this machine"),
+    ('hand', 'الإيد', 'half built', 'the piece and the prompt'),
+    ('soul', 'الروح', 'half built',
+     'brand.json is read here and by the approval gate; the rest of the brand bundle is still outside Rook'),
+    ('blood', 'الدماء', 'typed in by hand', 'the data moving between the organs'),
+    ('nerves', 'الأعصاب', 'not built', "no organ reads another organ's data yet"),
+    ('arteries', 'الشرايين', 'built', 'the updater'),
+    ('feet', 'القدمان', 'half built', 'the message sends; the tool does not run its day alone'),
+    ('body', 'الجسد', 'built', 'the same app on the phone'),
+]
+
+
+def organs_state():
+    return {'map': {key: {'ar': ar, 'state': state, 'note': note}
+                    for key, ar, state, note in ORGANS},
+            'list': [{'key': key, 'ar': ar, 'state': state, 'note': note}
+                     for key, ar, state, note in ORGANS]}
+
+
 JUDGE_METRICS = ('reach', 'engagement')          # اللي القسم بيحكم عليه
 READING_METRICS = ('reach', 'engagement', 'likes', 'comments', 'shares', 'saves')
 
@@ -3117,6 +3142,7 @@ def build_state(token, port):
         'spec_checks': {s['id']: spec_check_state(s['id']) for s in platform_specs()},
         'shelf': shelf(),
         'judge': judge_section(),
+        'organs': organs_state(),
         'reply_block': reply_block_state(),
         'telegram': telegram_state(),
     }
