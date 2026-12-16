@@ -150,13 +150,25 @@ async function extract(zipFile) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rook-upd-'));
   let r;
   if (process.platform === 'win32') {
-    r = await runCmd('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-      "Expand-Archive -LiteralPath '" + zipFile.replace(/'/g, "''") + "' -DestinationPath '" + dir.replace(/'/g, "''") + "' -Force"]);
+    /* tar.exe ships with Windows 10 1803 and later and reads zip. Expand-Archive is not
+       used: on PowerShell 7 it can throw and still exit 0 with an empty folder. */
+    r = await runCmd('tar.exe', ['-xf', zipFile, '-C', dir]);
+    if (r.code !== 0) {
+      const q = function (p) { return String(p).replace(/'/g, "''"); };
+      r = await runCmd('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        "Add-Type -AssemblyName System.IO.Compression.FileSystem; " +
+        "[System.IO.Compression.ZipFile]::ExtractToDirectory('" + q(zipFile) + "','" + q(dir) + "')"]);
+    }
   } else {
     r = await runCmd('unzip', ['-q', '-o', zipFile, '-d', dir]);
   }
   if (r.code !== 0) return { ok: false, error: 'Unpacking failed: ' + (r.error || ('code ' + r.code)), dir: dir };
-  return { ok: true, dir: dir };
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch (e) {
+    return { ok: false, error: 'The unpacked folder cannot be read: ' + e.message, dir: dir };
+  }
+  if (!names.length) return { ok: false, error: 'The archive unpacked to an empty folder, so nothing was swapped.', dir: dir };
+  return { ok: true, dir: dir, files: names.length };
 }
 
 function findAppDir(dir) {

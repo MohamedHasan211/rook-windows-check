@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const https = require('https');
+const { extractZip } = require('./unzip');
 
 const VERSION = '3.12.8';
 const URL = 'https://www.python.org/ftp/python/' + VERSION + '/python-' + VERSION + '-embed-amd64.zip';
@@ -50,16 +51,9 @@ async function ensureEmbed(appDir, log) {
   fs.rmSync(dest, { recursive: true, force: true });
   fs.mkdirSync(dest, { recursive: true });
   const tmp = path.join(CACHE, 'unpack-' + VERSION);
-  fs.rmSync(tmp, { recursive: true, force: true });
-  fs.mkdirSync(tmp, { recursive: true });
-  const { execFileSync } = require('child_process');
-  if (process.platform === 'win32') {
-    execFileSync('powershell.exe', ['-NoProfile', '-Command',
-      'Expand-Archive -LiteralPath "' + zip + '" -DestinationPath "' + tmp + '" -Force']);
-  } else {
-    execFileSync('unzip', ['-q', '-o', zip, '-d', tmp]);
-  }
-  for (const f of fs.readdirSync(tmp)) {
+  const files = extractZip(zip, tmp, ['python.exe', 'python312.dll', 'python312.zip']);
+  log('interpreter unpacked: ' + files.length + ' files');
+  for (const f of files) {
     fs.cpSync(path.join(tmp, f), path.join(dest, f), { recursive: true });
   }
 

@@ -260,6 +260,16 @@ jobs:
           } else {
             Write-Host "RESULT: the process ended after the tray's Quit Rook was invoked."
           }
+      - name: the packages, kept for the publish job
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rook-packages
+          path: |
+            rook-app/build/out/Rook-Setup-*.zip
+            rook-app/build/out/Rook-App-*.zip
+            rook-app/build/out/build.json
+          if-no-files-found: error
       - name: the app's log, whatever happened
         if: always()
         shell: pwsh
@@ -268,3 +278,41 @@ jobs:
           Write-Host "--- startup.log ---"
           if (Test-Path $log) { Get-Content $log } else { Write-Host "(no log at $log)" }
           Get-Process Rook, python, pythonw -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
+  publish:
+    needs: pass
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: rook-packages
+          path: pkgs
+      - name: what the pass built
+        run: |
+          ls -l pkgs
+          cat pkgs/build.json
+      - name: create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ver=$(python3 -c "import json;print(json.load(open('pkgs/build.json'))['version'])")
+          tag="v$ver"
+          echo "version=$ver tag=$tag"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release $tag already exists; nothing was published"
+            exit 1
+          fi
+          cd pkgs
+          for f in Rook-Setup-*.zip Rook-App-*.zip; do
+            sha256sum "$f" | awk '{print $1"  "$2}' > "$f.sha256"
+            cat "$f.sha256"
+          done
+          note=$(sed -n '2p' ../rook-app/VERSION)
+          if [ -z "$note" ]; then note="Rook $ver"; fi
+          echo "notes: $note"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "Rook $ver" --notes "$note" Rook-Setup-*.zip Rook-App-*.zip Rook-Setup-*.zip.sha256 Rook-App-*.zip.sha256
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,assets -q '.tagName, .isDraft, (.assets[] | .name + " " + (.size|tostring))'

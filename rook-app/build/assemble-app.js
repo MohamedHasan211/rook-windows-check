@@ -12,6 +12,7 @@ const crypto = require('crypto');
 const https = require('https');
 const { execFileSync } = require('child_process');
 const { makeManifest } = require('./make-manifest');
+const { extractZip } = require('./unzip');
 const { ensureEmbed } = require('./fetch-python');
 
 const ROOT = path.join(__dirname, '..');
@@ -46,13 +47,7 @@ function download(url, file) {
 }
 
 function unzip(zip, dir) {
-  fs.mkdirSync(dir, { recursive: true });
-  if (process.platform === 'win32') {
-    execFileSync('powershell.exe', ['-NoProfile', '-Command',
-      'Expand-Archive -LiteralPath "' + zip + '" -DestinationPath "' + dir + '" -Force']);
-  } else {
-    execFileSync('unzip', ['-q', '-o', zip, '-d', dir]);
-  }
+  extractZip(zip, dir, ['electron.exe', path.join('resources', 'default_app.asar')]);
 }
 
 function zipDir(dir, outFile) {
