@@ -19,9 +19,113 @@ test('main.js: a renderer that draws nothing gets a sentence, not a blank window
   });
   try {
     const text = await app.waitFor(
-      '(document.body && document.body.innerText.indexOf("interface stayed empty") >= 0) ? document.body.innerText : ""', 14000);
+      '(document.body && /interface stayed empty|script never ran|never drew/.test(document.body.innerText))' +
+      ' ? document.body.innerText : ""', 40000);
     if (!text) throw new Error('no sentence about the empty interface. The window said: ' +
       JSON.stringify((await app.js('document.body.innerText')).slice(0, 300)));
+  } finally { app.close(); }
+});
+
+/* 1b — a start gated on a slow core must not read as a dead window, and must never be replaced by a
+   failure page: this is the fault that shipped in 2.1.0, reproduced with a core that answers late */
+test('main.js: a slow core shows the start line and its step, and never a failure page', async function () {
+  const fs2 = require('fs');
+  const os2 = require('os');
+  const slow = fs2.mkdtempSync(path.join(os2.tmpdir(), 'rook-slowpy-'));
+  const wrapper = path.join(slow, 'python3');
+  /* a python3 on PATH that answers nine seconds late: the shape of a cold Windows start */
+  fs2.writeFileSync(wrapper, '#!/bin/sh\nsleep 9\nexec ' + (process.env.ROOK_REAL_PYTHON || '/usr/bin/python3') + ' "$@"\n');
+  fs2.chmodSync(wrapper, 0o755);
+  const before = process.env.PATH;
+  process.env.PATH = slow + ':' + before;
+  const app = await boot({ fixture: FIXTURE, args: [] });
+  try {
+    const line = await app.waitFor('(function(){var n=document.getElementById("firstPaintLine");' +
+      'return n?n.textContent:"";})()', 8000);
+    if (!line) throw new Error('the window showed no start line while the core was still starting');
+    const steps = await app.waitFor('(function(){var t=document.body.innerText;' +
+      'return t.indexOf("Starting Rook")>=0?"Starting Rook":"";})()', 8000);
+    if (!steps) throw new Error('the first paint does not say Rook is starting');
+    /* and when the core answers, the screens arrive without the failure page ever appearing */
+    const drew = await app.waitFor('document.querySelectorAll(".step").length >= 5', 30000);
+    if (!drew) throw new Error('the screens never arrived after the slow core answered');
+    const body = await app.js('document.body.innerText');
+    if (/never ran|stayed empty|never drew/i.test(body)) throw new Error('a slow start ended on a failure page: ' + String(body).slice(0, 200));
+  } finally {
+    process.env.PATH = before;
+    app.close();
+  }
+});
+
+/* 1c — a renderer that never reports a step is the one case the guard must still call a failure,
+   and the page it shows carries the reason it recorded */
+test('main.js: a script that never runs is a failure page that carries the reason', async function () {
+  process.env.ROOK_GUARD_MS = '5000';
+  const app = await boot({
+    fixture: FIXTURE,
+    mutate: function (dir) {
+      fs.writeFileSync(path.join(dir, 'ui', 'app.js'), 'throw new Error("the interface script broke on purpose");\n');
+    }
+  });
+  try {
+    const said = await app.waitFor('(function(){var t=document.body?document.body.innerText:"";' +
+      'return /never ran|broke on purpose/i.test(t)?t:"";})()', 20000);
+    if (!said) throw new Error('a script that never ran produced no failure page: ' + JSON.stringify(String(await app.js('document.body.innerText')).slice(0, 200)));
+    if (said.indexOf('broke on purpose') < 0) throw new Error('the failure page does not carry the reason: ' + JSON.stringify(String(said).slice(0, 300)));
+  } finally {
+    delete process.env.ROOK_GUARD_MS;
+    app.close();
+  }
+});
+
+/* 1d — a throw after the start line must not leave the window on the start panel: the panel itself
+   carries the error, in words, and the same line goes to startup.log */
+test('ui/app.js: a top-level throw after the start line says so on the panel', async function () {
+  const app = await boot({
+    fixture: FIXTURE,
+    mutate: function (dir) {
+      /* the throw lands after the start line and before the rest of the file evaluates: that is
+         the case the reviewer described, a window left sitting on the start panel */
+      const real = fs.readFileSync(path.join(ROOT, 'ui', 'app.js'), 'utf8');
+      const mark = "try { console.log('[start] renderer script started'); } catch (e) {}";
+      if (real.indexOf(mark) < 0) throw new Error('app.js no longer starts with its start line');
+      fs.writeFileSync(path.join(dir, 'ui', 'app.js'),
+        real.replace(mark, mark + "\nthrow new Error('top level boom after the start line');\n"));
+    }
+  });
+  try {
+    const said = await app.waitFor('(function(){var n=document.getElementById("firstPaintLine");' +
+      'return n && /script stopped/i.test(n.textContent) ? n.textContent : "";})()', 20000);
+    if (!said) throw new Error('a top-level throw left the window on the start panel: ' +
+      JSON.stringify(String(await app.js('document.body.innerText')).slice(0, 200)));
+    if (said.indexOf('top level boom after the start line') < 0) {
+      throw new Error('the panel does not carry the error: ' + JSON.stringify(said));
+    }
+    const retry = await app.js('!!document.getElementById("startRetry")');
+    if (!retry) throw new Error('the panel carries an error and no way to try again');
+  } finally { app.close(); }
+});
+
+/* 1e — a throw inside boot ends on a readable screen, not on the start panel */
+test('ui/app.js: a throw inside boot ends on a screen that says what failed', async function () {
+  const app = await boot({
+    fixture: FIXTURE,
+    mutate: function (dir) {
+      const real = fs.readFileSync(path.join(ROOT, 'ui', 'app.js'), 'utf8');
+      fs.writeFileSync(path.join(dir, 'ui', 'app.js'),
+        real.replace('S.version = await window.rook.version();', "throw new Error('boot boom inside the start');"));
+    }
+  });
+  try {
+    const drew = await app.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
+    if (!drew) throw new Error('a throw inside boot drew no screens: ' +
+      JSON.stringify(String(await app.js('document.body.innerText')).slice(0, 200)));
+    const gone = await app.js('!!document.getElementById("firstPaint")');
+    if (gone) throw new Error('the start panel is still on screen after boot threw');
+    const body = await app.js('document.body.innerText');
+    if (!/boot boom inside the start/.test(String(body))) {
+      throw new Error('the screen does not name the error: ' + JSON.stringify(String(body).slice(0, 300)));
+    }
   } finally { app.close(); }
 });
 

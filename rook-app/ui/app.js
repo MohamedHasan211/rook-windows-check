@@ -1,4 +1,61 @@
 'use strict';
+/* installed before any other statement, so a script that stops says so where he is looking: the
+   start panel on screen, in plain words, and the same line in startup.log under [start]. Without
+   this a throw after the first start line leaves the window sitting on "Starting Rook" forever,
+   which is the same dead window in a quieter form. */
+(function () {
+  function stopped(what) {
+    try { console.log('[start] ' + what); } catch (e) {}
+    try {
+      var line = document.getElementById('firstPaintLine');
+      if (line) {
+        line.textContent = what;
+        if (!document.getElementById('startRetry')) {
+          var box = document.getElementById('firstPaint');
+          if (box) {
+            var b = document.createElement('button');
+            b.className = 'btn';
+            b.type = 'button';
+            b.id = 'startRetry';
+            b.textContent = 'Try again';
+            b.onclick = function () { location.reload(); };
+            box.appendChild(b);
+          }
+        }
+        return;
+      }
+      /* the screens are already drawn: the fault still goes on the page, above them */
+      var main = document.getElementById('main');
+      if (!main) return;
+      var d = document.getElementById('scriptStopped');
+      if (!d) {
+        d = document.createElement('section');
+        d.className = 'card';
+        d.id = 'scriptStopped';
+        main.insertBefore(d, main.firstChild);
+      }
+      d.textContent = what;
+    } catch (e) {}
+  }
+  window.onerror = function (message, source, lineNo, colNo, error) {
+    var where = (error && error.stack) ? String(error.stack).split('\n')[1] || '' : '';
+    if (!where && source) where = source + ':' + lineNo;
+    stopped('Rook\u2019s script stopped: ' + (message || 'an error') +
+      (where ? ' (' + String(where).trim().slice(0, 160) + ')' : ''));
+    return false;
+  };
+  window.onunhandledrejection = function (ev) {
+    var r = ev && ev.reason;
+    var msg = (r && (r.message || String(r))) || 'a step never finished';
+    var where = (r && r.stack) ? String(r.stack).split('\n')[1] || '' : '';
+    stopped('Rook\u2019s script stopped: ' + msg +
+      (where ? ' (' + String(where).trim().slice(0, 160) + ')' : ''));
+  };
+})();
+/* the first line that proves the script ran at all: if this is missing from startup.log, the
+   renderer never executed the file, and that is a different fault from a script that ran and
+   stopped. Nothing is read, nothing is awaited, nothing can throw here. */
+try { console.log('[start] renderer script started'); } catch (e) {}
 /* Rook's screens. English chrome; the organ names are the only Arabic.
    Every decision is a pick. Free text survives only where the value cannot be a list:
    a number he reads off a platform, the name or link of a piece, a date, and his own
@@ -1500,20 +1557,62 @@ async function loadBrief() {
 
 window.rookToast = function (msg) { toast(msg); };
 
+/* the line inside #main that is painted before this script runs. Every step of the start writes
+   what it is doing, so a slow start reads as a slow start instead of a blank window, and a start
+   that never finishes says so where he is looking. */
+function startLine(text, stuck) {
+  /* every step goes to the console, which main.js writes into startup.log by name: the next log
+     names the step that stalled instead of leaving us to guess */
+  try { console.log('[start] ' + text); } catch (e) {}
+  const n = document.getElementById('firstPaintLine');
+  if (!n) return;
+  n.textContent = text;
+  if (stuck) {
+    const box = document.getElementById('firstPaint');
+    if (box && !document.getElementById('startRetry')) {
+      const b = el('button', { class: 'btn', type: 'button', id: 'startRetry',
+        onclick: function () { location.reload(); } }, ['Try again']);
+      box.appendChild(b);
+    }
+  }
+}
+
 async function boot() {
+  let step = 'the window';
+  /* if the start has not finished in 20 seconds, the window says which step it is waiting on
+     rather than looking dead. It does not fail the screen: the step may still answer. */
+  const watchdog = setTimeout(function () {
+    startLine('This is taking longer than it should. Rook is still waiting on ' + step +
+      '. Nothing is lost; it will carry on as soon as that answers.', true);
+  }, 20000);
   try {
+  startLine('Reading the version.');
   S.version = await window.rook.version();
+  step = 'the background run';
+  startLine('Checking the background run.');
   const w = await window.rook.worker.status();
   S.worker = w.status;
   S.login = await window.rook.worker.loginGet();
+  step = 'your record';
+  startLine('Reading your record.');
   S.state = await api('state');
+  step = 'today';
+  startLine('Reading today.');
   S.today = await api('today');
+  step = 'notifications';
+  startLine('Checking notifications.');
   S.notify = await window.rook.notify.status();
+  step = 'the update folder';
+  startLine('Checking the update folder.');
   const us = await window.rook.update.status();
   S.update = Object.assign(S.update || {}, { folder: (us && us.folder) || '',
     feed: (us && us.feed) || '', last_check: (us && us.last_check) || null });
+  step = 'the briefs';
+  startLine('Reading the briefs.');
   await loadBriefSet();
   /* the checks run on every launch; a failure shows as one quiet line, never a modal */
+  step = 'the engine';
+  startLine('Checking the engine.');
   const sc = await api('self-check');
   if (sc && sc.ok === false) {
     S.check = sc;
@@ -1527,9 +1626,18 @@ async function boot() {
   }
   } catch (e) {
     S.coreError = String((e && e.message) || e);
+  } finally {
+    clearTimeout(watchdog);
   }
   if (S.state && S.state.ok === false) S.coreError = S.state.error || 'The core did not answer.';
-  render();
+  /* the screen is drawn whatever happened above: a start that failed ends on a screen that says
+     what failed, never on the line it was painted with */
+  try {
+    render();
+  } catch (e) {
+    startLine('Rook could not draw its screens: ' + String((e && e.message) || e) +
+      '. This is a fault in Rook, not in your record.', true);
+  }
 }
 
 boot();

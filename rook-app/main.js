@@ -88,9 +88,28 @@ function checkUiFiles() {
   return uiProblems;
 }
 
+/* the last things the renderer and the bridge said, kept so a failure page can carry the reason
+   rather than only the symptom */
+const REASONS = [];
+/* how many boot steps the renderer has reported. Zero after the guard has waited is the one state
+   that is a fault in the machine rather than a slow start: the script never ran. */
+let rendererSteps = 0;
+const GUARD_MS = Math.max(2000, Number(process.env.ROOK_GUARD_MS || 30000));
+function reason(kind, text) {
+  try {
+    REASONS.push({ at: new Date().toISOString().slice(11, 19), kind: kind, text: String(text || '').slice(0, 400) });
+    while (REASONS.length > 40) REASONS.shift();
+  } catch (e) {}
+  return REASONS;
+}
+
 function showFailurePage(title, detail, url) {
   if (!win) return;
   const esc = function (t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+  const said = REASONS.slice(-8).map(function (r) {
+    return '<li><code>' + esc(r.at + ' ' + r.kind + ': ' + r.text) + '</code></li>';
+  }).join('');
+  const why = said ? '<p>What Rook recorded before this:</p><ul>' + said + '</ul>' : '';
   const list = uiProblems.length
     ? '<p>These files are missing or empty in the app folder:</p><ul>' +
       uiProblems.map(function (p) { return '<li><code>' + esc(p) + '</code></li>'; }).join('') + '</ul>'
@@ -102,6 +121,7 @@ function showFailurePage(title, detail, url) {
     '<div class="box"><h1>' + esc(title) + '</h1>' +
     '<p>The window opened, but the interface could not be loaded.</p>' +
     '<p><code>' + esc(detail || '') + '</code></p><p><code>' + esc(url || '') + '</code></p>' + list +
+    why +
     '<p>Unzip the download again, keeping the whole Rook folder together, then open Rook.exe from inside it.</p></div>';
   win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
   win.show();
@@ -114,6 +134,7 @@ function probeRenderer() {
     'return {url:String(location.href),ready:String(document.readyState),' +
     'children:(m?m.children.length:-1),' +
     'bodyLen:(document.body?document.body.innerText.length:-1),' +
+    'waiting:!!document.getElementById("firstPaint"),' +
     'head:(document.body?document.body.innerText.replace(/\\s+/g," ").slice(0,140):"")};' +
     '}catch(e){return {probeError:String(e)}}})()';
   win.webContents.executeJavaScript(code).then(function (r) {
@@ -167,9 +188,14 @@ function createWindow() {
     if (isMainFrame) showFailurePage('Rook could not open its interface', desc, url);
   });
   win.webContents.on('render-process-gone', function (evt, details) { log('render-process-gone ' + JSON.stringify(details)); });
-  win.webContents.on('preload-error', function (evt, p, err) { log('preload-error ' + p + ' ' + (err && err.message || err)); });
+  win.webContents.on('preload-error', function (evt, p, err) {
+    log('preload-error ' + p + ' ' + (err && err.message || err));
+    reason('preload', p + ' ' + (err && err.message || err));
+  });
   win.webContents.on('console-message', function (evt, level, message, line, source) {
     log('renderer console[' + level + '] ' + source + ':' + line + ' ' + message);
+    if (String(message || '').indexOf('[start]') === 0) rendererSteps += 1;
+    if (Number(level) >= 2) reason('renderer', source + ':' + line + ' ' + message);
   });
   win.once('ready-to-show', function () {
     painted = true;
@@ -189,13 +215,46 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(function () { return { action: 'deny' }; });
   win.show();
   setTimeout(probeRenderer, 2500);
+  /* A window that is still on its start line is a window that is still starting, and the start is
+     gated on the core answering. Replacing the page there was what turned a slow start into a dead
+     window: the page it replaced was the one that was going to draw. So at 6s it is logged, and only
+     at 30s, still not drawn, is it a failure, with the reasons attached. */
   setTimeout(function () {
-    if (!lastProbe) { log('no probe answer after 6s'); showFailurePage('The renderer did not answer', 'The page never replied to a script call.', win.webContents.getURL()); }
-    else if (lastProbe.probeError || lastProbe.children === 0 || (lastProbe.bodyLen || 0) <= 0) {
-      log('interface still empty after 6s: ' + JSON.stringify(lastProbe));
-      showFailurePage('The window opened but the interface stayed empty', JSON.stringify(lastProbe), win.webContents.getURL());
+    if (!lastProbe) {
+      log('no probe answer after 6s');
+      reason('probe', 'the page never replied to a script call');
+    } else {
+      log('probe at 6s: ' + JSON.stringify(lastProbe));
+      if (lastProbe.probeError || lastProbe.children === 0) {
+        reason('probe', 'the window has no content: ' + JSON.stringify(lastProbe));
+      }
     }
   }, 6000);
+  setTimeout(function () {
+    probeRenderer();
+    setTimeout(function () {
+      const empty = !lastProbe || lastProbe.probeError || lastProbe.children === 0;
+      if (!rendererSteps) {
+        /* not one boot step, and the guard has waited: the renderer never ran its script */
+        log('the renderer reported no boot step in ' + Math.round(GUARD_MS / 1000) + 's: ' +
+            JSON.stringify(lastProbe || {}));
+        reason('renderer', 'the renderer script never reported a step');
+        showFailurePage('The window opened but Rook\u2019s script never ran',
+          'Not one start step was reported in ' + Math.round(GUARD_MS / 1000) + 's. ' +
+          'That is the machine holding the script back, not a slow start. ' + JSON.stringify(lastProbe || {}),
+          win.webContents.getURL());
+      } else if (empty) {
+        log('interface still empty after ' + Math.round(GUARD_MS / 1000) + 's: ' + JSON.stringify(lastProbe || {}));
+        showFailurePage('The window opened but the interface never drew', JSON.stringify(lastProbe || {}),
+          win.webContents.getURL());
+      } else if (lastProbe.waiting) {
+        /* drawn, but still on the start line: the screen says which step it is on, and the log
+           says the same. Not a failure page, because the app is still working. */
+          log('still starting after ' + Math.round(GUARD_MS / 1000) + 's, on the start line: ' +
+            JSON.stringify(lastProbe) + ' · steps reported: ' + rendererSteps);
+      }
+    }, 400);
+  }, GUARD_MS);
 }
 
 /* ------------------------------------------------------------------ the bridge the screens use */
@@ -208,6 +267,7 @@ ipcMain.handle('core:call', async function (evt, cmd, payload) {
     return { ok: true, result: result };
   } catch (e) {
     log('core call failed: ' + cmd + ' · ' + e.message);
+    reason('core', cmd + ' failed: ' + e.message);
     return { ok: false, error: e.message, trace: e.trace || [] };
   }
 });

@@ -20,7 +20,14 @@
   <div class="top-actions"><span id="health" class="bad" style="display:none;font-size:13px;cursor:pointer"></span></div>
 </header>
 
-<main class="main" id="main"></main>
+<main class="main" id="main">
+  <!-- painted before app.js runs: the window says what it is doing, so a slow start is never a
+       blank screen, and a screen that stays on this line is a screen that never started -->
+  <section class="card" id="firstPaint">
+    <h2>Starting Rook</h2>
+    <p class="hint" id="firstPaintLine">Opening the window.</p>
+  </section>
+</main>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
