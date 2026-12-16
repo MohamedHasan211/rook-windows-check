@@ -63,8 +63,17 @@ jobs:
           $exe = Join-Path $env:ROOK_STAGE "Rook.exe"
           $out = Join-Path $env:RUNNER_TEMP "rook-smoke.txt"
           $err = Join-Path $env:RUNNER_TEMP "rook-smoke.err.txt"
-          $p = Start-Process -FilePath $exe -ArgumentList "--core-smoke" -WorkingDirectory $env:ROOK_STAGE -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -Wait
-          Write-Host "Rook.exe --core-smoke exit code: $($p.ExitCode)"
+          $p = Start-Process -FilePath $exe -ArgumentList "--core-smoke" -WorkingDirectory $env:ROOK_STAGE -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
+          $waited = 0
+          while (-not $p.HasExited -and $waited -lt 180) { Start-Sleep -Seconds 2; $waited += 2; $p.Refresh() }
+          if ($p.HasExited) {
+            Write-Host "Rook.exe --core-smoke exit code: $($p.ExitCode) (after ${waited}s)"
+          } else {
+            Write-Host "FINDING: Rook.exe --core-smoke had not exited after ${waited}s; stopping it so its output can be read."
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          }
+          $smokeExited = $p.HasExited
+          $smokeCode = if ($smokeExited) { $p.ExitCode } else { $null }
           Write-Host "--- ROOK-SMOKE output, verbatim ---"
           if (Test-Path $out) { Get-Content $out }
           if (Test-Path $err) { $e = Get-Content $err -Raw; if ($e) { Write-Host "--- stderr ---"; Write-Host $e } }
@@ -91,7 +100,8 @@ jobs:
           if ($interpLine -notmatch 'python\.exe 3\.12\.8') { throw "the interpreter line does not read python.exe 3.12.8: $interpLine" }
           if ($summaryLine -notmatch '7 of 7 checks passed') { throw "the self-check is not 7 of 7: $summaryLine" }
           if ($text -match 'ROOK-SMOKE FAIL \|') { throw "a self-check line is marked FAIL" }
-          if ($p.ExitCode -ne 0) { throw "Rook.exe --core-smoke exited $($p.ExitCode)" }
+          if (-not $smokeExited) { throw "Rook.exe --core-smoke never exited; the lines above are what it printed" }
+          if ($smokeCode -ne 0) { throw "Rook.exe --core-smoke exited $smokeCode" }
       - name: 3 the window comes up and stays up
         shell: pwsh
         run: |
