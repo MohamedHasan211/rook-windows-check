@@ -479,32 +479,48 @@ ipcMain.handle('update:set-folder', function (evt, folder) {
    can call it on an installed build and read the answer. */
 
 async function coreSmoke() {
+  /* No tray, no window, no login item, no worker: this path only asks the core and
+     then ends the process explicitly. app.exit() is used rather than app.quit(),
+     because quit runs the close-to-tray path and that is what held the process open. */
+  let code = 1;
   ensureDirs();
   migrateOldRecord();
   const started = startCore();
   console.log('ROOK-SMOKE start ' + JSON.stringify(started));
-  if (!started.ok) { console.log('ROOK-SMOKE FAILED ' + started.error); app.exit(1); return; }
-  try {
-    const ping = await bridge.call('ping');
-    console.log('ROOK-SMOKE ping ' + JSON.stringify(ping));
-    const state = await bridge.call('state', {}, 180000);
-    console.log('ROOK-SMOKE state keys=' + Object.keys(state).length +
-      ' version=' + state.app.version +
-      ' engine=' + ((state.judge || {}).engine_version || 'none'));
-    const sc = await bridge.call('self-check', {}, 300000);
-    console.log('ROOK-SMOKE self-check ' + sc.summary);
-    sc.lines.forEach(function (l) {
-      console.log('ROOK-SMOKE ' + (l.ok ? 'PASS' : 'FAIL') + ' | ' + l.check + ' | ' + l.detail);
-    });
-    console.log('ROOK-SMOKE app ' + JSON.stringify({
-      version: app.getVersion(), electron: process.versions.electron,
-      platform: process.platform, arch: process.arch,
-      resources: process.resourcesPath, data: DATA_DIR }));
-    app.exit(sc.ok ? 0 : 2);
-  } catch (e) {
-    console.log('ROOK-SMOKE FAILED ' + (e && e.message || e));
-    app.exit(1);
+  if (!started.ok) {
+    console.log('ROOK-SMOKE FAILED ' + started.error);
+  } else {
+    try {
+      const ping = await bridge.call('ping');
+      console.log('ROOK-SMOKE ping ' + JSON.stringify(ping));
+      const state = await bridge.call('state', {}, 180000);
+      console.log('ROOK-SMOKE state keys=' + Object.keys(state).length +
+        ' version=' + state.app.version +
+        ' engine=' + ((state.judge || {}).engine_version || 'none'));
+      const sc = await bridge.call('self-check', {}, 300000);
+      console.log('ROOK-SMOKE self-check ' + sc.summary);
+      sc.lines.forEach(function (l) {
+        console.log('ROOK-SMOKE ' + (l.ok ? 'PASS' : 'FAIL') + ' | ' + l.check + ' | ' + l.detail);
+      });
+      console.log('ROOK-SMOKE app ' + JSON.stringify({
+        version: app.getVersion(), electron: process.versions.electron,
+        platform: process.platform, arch: process.arch,
+        resources: process.resourcesPath, data: DATA_DIR }));
+      code = sc.ok ? 0 : 2;
+    } catch (e) {
+      console.log('ROOK-SMOKE FAILED ' + (e && e.message || e));
+      try {
+        const lines = fs.readFileSync(LOG_FILE, 'utf8').trim().split('\n').slice(-12);
+        lines.forEach(function (l) { console.log('ROOK-SMOKE log ' + l); });
+      } catch (e2) {}
+      code = 1;
+    }
   }
+  /* the core is a child process: if it is left running it holds this process's pipes
+     open and the caller waits for an exit that never looks like one */
+  try { if (bridge) bridge.stop(); } catch (e) {}
+  console.log('ROOK-SMOKE exit path: app.exit(' + code + '), core stopped, no tray, no window, no login item');
+  setTimeout(function () { app.exit(code); }, 150);
 }
 
 /* ------------------------------------------------------------------ start */
@@ -525,7 +541,11 @@ if (!gotLock) {
   });
   app.whenReady().then(function () {
     log('app ready');
-    if (process.argv.indexOf('--core-smoke') >= 0) { coreSmoke(); return; }
+    if (process.argv.indexOf('--core-smoke') >= 0) {
+      log('smoke mode: no tray, no window, no login item, no worker');
+      coreSmoke();
+      return;
+    }
     ensureDirs();
     migrateOldRecord();
     const started = startCore();

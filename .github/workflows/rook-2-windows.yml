@@ -85,6 +85,12 @@ jobs:
           $engineLine = ($lines | Where-Object { $_ -match 'Engine tests' } | Select-Object -First 1)
           $manifestLine = ($lines | Where-Object { $_ -match 'Manifest' } | Select-Object -First 1)
           $summaryLine = ($lines | Where-Object { $_ -match 'ROOK-SMOKE self-check' } | Select-Object -First 1)
+          $exitPathLine = ($lines | Where-Object { $_ -match 'ROOK-SMOKE exit path' } | Select-Object -First 1)
+          Write-Host "exit path line: $exitPathLine"
+          Write-Host "--- processes left behind after the smoke ---"
+          $left = @(Get-Process Rook, python, pythonw -ErrorAction SilentlyContinue)
+          if ($left.Count -eq 0) { Write-Host "none: no Rook and no core process is still running" }
+          else { foreach ($l in $left) { Write-Host "  LEFTOVER $($l.ProcessName) pid $($l.Id)" } }
           Write-Host "start line: $startLine"
           Write-Host "interpreter line: $interpLine"
           Write-Host "engine tests line: $engineLine"
@@ -100,6 +106,8 @@ jobs:
           if ($interpLine -notmatch 'python\.exe 3\.12\.8') { throw "the interpreter line does not read python.exe 3.12.8: $interpLine" }
           if ($summaryLine -notmatch '7 of 7 checks passed') { throw "the self-check is not 7 of 7: $summaryLine" }
           if ($text -match 'ROOK-SMOKE FAIL \|') { throw "a self-check line is marked FAIL" }
+          if (-not $exitPathLine) { throw "the smoke printed no exit-path line" }
+          if ($left.Count -gt 0) { throw "the smoke left $($left.Count) process(es) behind" }
           if (-not $smokeExited) { throw "Rook.exe --core-smoke never exited; the lines above are what it printed" }
           if ($smokeCode -ne 0) { throw "Rook.exe --core-smoke exited $smokeCode" }
       - name: 3 the window comes up and stays up
