@@ -2,14 +2,15 @@
   "name": "rook",
   "productName": "Rook",
   "version": "2.0.0",
-  "description": "Rook — one decision a day, from numbers. A local Windows application.",
+  "description": "Rook \u2014 one decision a day, from numbers. A local Windows application.",
   "main": "main.js",
   "author": "Rook",
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "smoke": "node build/bridge-smoke.js"
+    "smoke": "node build/bridge-smoke.js",
+    "test": "node tests/run.js"
   },
   "devDependencies": {
     "electron": "^45.0.0"

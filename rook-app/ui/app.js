@@ -53,7 +53,7 @@ function chips(options, selected, onpick, multi) {
   options.forEach(function (o) {
     const on = multi ? (selected || []).indexOf(o.id) >= 0 : o.id === selected;
     box.appendChild(el('button', { class: 'chip', type: 'button', 'aria-pressed': String(on),
-      onclick: function () { onpick(o.id); } }, [o.label]));
+      onclick: function () { onpick(o.id, o); } }, [o.label]));
   });
   return box;
 }
@@ -68,6 +68,9 @@ function field(label, input) { return el('div', { class: 'field' }, [el('label',
 function num(id, placeholder) { return el('input', { type: 'number', id: id, min: '0', placeholder: placeholder || 'not recorded yet' }); }
 function txt(id, placeholder) { return el('input', { type: 'text', id: id, placeholder: placeholder || '' }); }
 function val(id) { const n = document.getElementById(id); return n ? n.value : ''; }
+/* a line that has nothing to say is null, and null is skipped: one missing piece of the
+   state must not blank the whole screen */
+function add(parent, node) { if (node) parent.appendChild(node); return parent; }
 
 /* ------------------------------------------------------------------ today */
 
@@ -80,7 +83,7 @@ function screenToday() {
   const pieces = (a.numbers && a.numbers.published_total) || 0;
   s.appendChild(el('p', { class: 'sub', text: 'Stage: ' + (a.stage || 'not set') + ' · ' + pieces +
     (pieces === 1 ? ' piece' : ' pieces') + ' in the record' }));
-  s.appendChild(organLine('hand'));
+  add(s, organLine('hand'));
 
   const c = card(null, null, []);
   c.appendChild(el('h2', { text: a.item || a.duty || 'One thing today' }));
@@ -190,7 +193,7 @@ function screenReadings() {
   const s = el('div', { class: 'screen' });
   s.appendChild(el('h1', { text: 'The two numbers' }));
   s.appendChild(el('p', { class: 'sub', text: 'The stage is read from these, not from a feeling. Book Ch 47 §2.' }));
-  s.appendChild(organLine('eye'));
+  add(s, organLine('eye'));
   const missing = (S.today && S.today.missing_counts) || [];
   if (missing.length) {
     s.appendChild(el('p', { class: 'hint', text: 'You could not tell whether it worked because ' +
@@ -223,7 +226,7 @@ function screenPiece() {
   const s = el('div', { class: 'screen' });
   s.appendChild(el('h1', { text: 'Log a piece' }));
   s.appendChild(el('p', { class: 'sub', text: 'One line per published piece. The gate reads it here, and the judgment counts it.' }));
-  s.appendChild(organLine('hand'));
+  add(s, organLine('hand'));
 
   const c = card('What you published', 'Pick from your own pillars and topics. Nothing here is written for you.');
   const pil = S.piece.pillar || (pillars[0] && pillars[0].id);
@@ -279,6 +282,7 @@ function screenPiece() {
       : null;
     const r = await route('piece', {
       pillar: S.piece.pillar, topic: S.piece.topic, shape: S.piece.shape,
+      platform: S.platform,
       words: document.getElementById('pWords').value, colors: S.piece.colors,
       published: S.piece.published, report: report
     });
@@ -341,7 +345,7 @@ function screenJudgment() {
   const s = el('div', { class: 'screen' });
   s.appendChild(el('h1', { text: 'The judgment' }));
   s.appendChild(el('p', { class: 'sub', text: 'Burhan judges your own numbers, one platform at a time. Every figure opens to its arithmetic.' }));
-  s.appendChild(organLine('mind'));
+  add(s, organLine('mind'));
   const head = el('div', { class: 'card' });
   if (!j.engine) head.appendChild(el('p', { class: 'hint bad', text: j.why || 'The engine is not in this build.' }));
   else {
@@ -381,10 +385,36 @@ function screenJudgment() {
   if (!pieces.length) {
     rc.appendChild(el('p', { class: 'hint', text: 'No published piece in the record yet, so there is nothing to read. Log a piece first.' }));
   } else {
+    /* a reading belongs to the platform the piece went out on. The piece carries it now; the
+       pick below is his to change, for a piece logged before this, or one read on a second
+       platform. */
+    const platOf = {};
+    pieces.forEach(function (p) { platOf[p.pid] = p.platform || ''; });
     const sel = el('select', { id: 'jrPid' });
     sel.style.cssText = 'width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff';
     pieces.forEach(function (p) { sel.appendChild(new Option(p.date + ' · ' + (p.topic || p.pid), p.pid)); });
     rc.appendChild(field('The piece', sel));
+    let readPlat = platOf[sel.value] || S.platform || '';
+    const filed = el('p', { class: 'note', id: 'jrFiled' });
+    const sayFiled = function () {
+      filed.textContent = 'Filed under: ' + (readPlat || 'no platform picked yet') + '.';
+    };
+    sel.addEventListener('change', function () {
+      readPlat = platOf[sel.value] || readPlat;
+      sayFiled();
+      renderPlat();
+    });
+    sayFiled();
+    rc.appendChild(filed);
+    const platBox = el('div', { id: 'jrPlat' });
+    const renderPlat = function () {
+      platBox.innerHTML = '';
+      platBox.appendChild(el('h3', { text: 'The platform this reading is from' }));
+      platBox.appendChild(chips(((S.state || {}).platforms || []).map(function (p) { return { id: p.id, label: p.name }; }),
+        readPlat, function (id) { readPlat = id; sayFiled(); renderPlat(); }));
+    };
+    renderPlat();
+    rc.appendChild(platBox);
     rc.appendChild(field('Reach or views', num('jrReach', 'from the page')));
     rc.appendChild(field('Engagement', num('jrEng', 'likes and comments')));
     const more = el('details', {}, [el('summary', { text: 'More numbers from the same page (optional)' })]);
@@ -397,7 +427,8 @@ function screenJudgment() {
     rc.appendChild(field('The date you read it', txt('jrDate', 'YYYY-MM-DD')));
     rc.appendChild(el('button', { class: 'big-btn', type: 'button', onclick: async function () {
       const r = await api('piece-reading', {
-        pid: document.getElementById('jrPid').value, platform: S.platform,
+        pid: document.getElementById('jrPid').value,
+        platform: readPlat || '',
         reach: val('jrReach'), engagement: val('jrEng'),
         likes: val('jr_likes'), comments: val('jr_comments'), shares: val('jr_shares'), saves: val('jr_saves'),
         source: val('jrSource'), date: val('jrDate')
@@ -418,7 +449,7 @@ function screenPlan() {
   const s = el('div', { class: 'screen' });
   s.appendChild(el('h1', { text: 'The plan' }));
   s.appendChild(el('p', { class: 'sub', text: 'Year, month, week, today. Every row says what it was chosen from, and every choice is a pick.' }));
-  s.appendChild(organLine('hand'));
+  add(s, organLine('hand'));
 
   /* the chain */
   const chain = card('The chain', 'Each line names what it was chosen from.');
@@ -441,23 +472,36 @@ function screenPlan() {
   const m = st.month || {};
   const pillars = ((st.pillars || {}).pillars) || [];
   const mc = card('The month', 'A direction, not a cage. The theme is your words; the topics are picked from your pillars.');
-  mc.appendChild(field('What this year is for', txt('mAnchor', 'your words for the year')));
-  if (document.getElementById('mAnchor')) document.getElementById('mAnchor').value = st.anchor || '';
-  mc.appendChild(field('This month’s theme', txt('mTheme', 'what this month is about')));
-  if (document.getElementById('mTheme')) document.getElementById('mTheme').value = m.theme || '';
+  const mAnchorInput = txt('mAnchor', 'your words for the year');
+  mAnchorInput.value = st.anchor || '';
+  mc.appendChild(field('What this year is for', mAnchorInput));
+  const mThemeInput = txt('mTheme', 'what this month is about');
+  mThemeInput.value = m.theme || '';
+  mc.appendChild(field('This month’s theme', mThemeInput));
   const topicOpts = [];
   pillars.forEach(function (p) { (p.topics || []).forEach(function (t) { topicOpts.push({ id: t.id, label: t.title, pillar: p.id }); }); });
   const picked = (m.topics || []).map(function (t) { return t.id || t; });
+  /* the title each pick came with, so a topic whose id is no longer in the pillars file is
+     still written with its name instead of being dropped in silence */
+  const pickedTitles = {};
+  (m.topics || []).forEach(function (t) { if (t && t.id) pickedTitles[t.id] = t.title || ''; });
+  const topicsPayload = function () {
+    return picked.map(function (x) {
+      const fromList = topicOpts.find(function (t) { return t.id === x; });
+      return { id: x, title: (fromList && fromList.label) || pickedTitles[x] || '' };
+    });
+  };
   mc.appendChild(el('h3', { text: 'Topics this month' }));
-  mc.appendChild(chips(topicOpts.slice(0, 24), picked, function (id) {
+  mc.appendChild(chips(topicOpts.slice(0, 24), picked, function (id, opt) {
     const i = picked.indexOf(id);
     if (i >= 0) picked.splice(i, 1); else picked.push(id);
-    route('month', { key: m.key, anchor: val('mAnchor'), theme: val('mTheme'), topics: picked.map(function (x) { return { id: x }; }) })
+    route('month', { key: m.key, anchor: val('mAnchor'), theme: val('mTheme'),
+                     topics: topicsPayload() })
       .then(function (r) { if (!r.ok) { toast('Not saved.'); return; } return api('state').then(function (x) { S.state = x; render(); }); });
   }, true));
   mc.appendChild(el('div', { class: 'row', style: 'margin-top:10px' }, [
     el('button', { class: 'btn ghost', type: 'button', onclick: async function () {
-      const r = await route('month', { key: m.key, anchor: val('mAnchor'), theme: val('mTheme'), topics: picked.map(function (x) { return { id: x }; }) });
+      const r = await route('month', { key: m.key, anchor: val('mAnchor'), theme: val('mTheme'), topics: topicsPayload() });
       if (!r.ok) { toast('Not saved.'); return; }
       S.state = await api('state'); toast('Saved.'); render();
     } }, ['Save the month'])
@@ -549,7 +593,7 @@ function screenGate() {
   const s = el('div', { class: 'screen' });
   s.appendChild(el('h1', { text: 'The gate' }));
   s.appendChild(el('p', { class: 'sub', text: 'Before it goes out. Give it the file or paste the copy; it checks what it can see and says what it could not check.' }));
-  s.appendChild(organLine('hand'));
+  add(s, organLine('hand'));
   const c = card('Check a piece', 'A hashtag, a link on the surface, a banned word, the tagline not word for word: each is named by its rule number.');
   const fileRow = el('div', { class: 'row' }, [
     el('button', { class: 'btn ghost', type: 'button', onclick: async function () {
@@ -577,7 +621,9 @@ function screenGate() {
     if (g.head) box.appendChild(el('p', { class: 'hint', text: g.head }));
     const label = { outside: 'outside the rules', you: 'yours to confirm', 'could not': 'could not check', ok: 'passes' };
     const order = { outside: 0, 'could not': 1, you: 2, ok: 3 };
-    (g.rows || []).slice().sort(function (a, b) { return (order[a.verdict] || 9) - (order[b.verdict] || 9); })
+    /* 0 is a rank, not a missing value: read it with a lookup, not with || */
+    const rank = function (v) { return Object.prototype.hasOwnProperty.call(order, v) ? order[v] : 9; };
+    gateRows(g).slice().sort(function (a, b) { return rank(a.verdict) - rank(b.verdict); })
       .forEach(function (row) {
         box.appendChild(el('div', { class: 'trow' }, [
           el('div', { class: 'role ' + (row.verdict === 'outside' ? 'bad' : ''), text: label[row.verdict] || row.verdict }),
@@ -622,7 +668,7 @@ function screenRecord() {
   const s = el('div', { class: 'screen' });
   s.appendChild(el('h1', { text: 'The record' }));
   s.appendChild(el('p', { class: 'sub', text: 'What Rook remembers, what it checks before it states a number, and the brand rules it reads.' }));
-  s.appendChild(organLine('memory'));
+  add(s, organLine('memory'));
 
   const sh = st.shelf || {};
   const sc = card('The shelf', sh.note || 'What Rook checks before it states a number.');
@@ -702,7 +748,7 @@ function screenReview() {
   const s = el('div', { class: 'screen' });
   s.appendChild(el('h1', { text: 'The week' }));
   s.appendChild(el('p', { class: 'sub', text: 'How the numbers moved, and where the tool was wrong. One page.' }));
-  s.appendChild(organLine('memory'));
+  add(s, organLine('memory'));
   const w = S.weekly || {};
   const c = card('Seven days', 'Counted from your own record, not from a feeling.');
   if (!S.weekly) {
@@ -758,7 +804,7 @@ function screenSetup() {
   const s = el('div', { class: 'screen' });
   s.appendChild(el('h1', { text: 'Setup' }));
   s.appendChild(el('p', { class: 'sub', text: 'The accounts you open, the one notification, the checks, and the update.' }));
-  s.appendChild(organLine('arteries'));
+  add(s, organLine('arteries'));
 
   const r = st.reality || {};
   const pc = card('The platforms', 'Tick the ones you use. Each tick records the setup, not a read: this build cannot read a platform yet, and each row says so.');
@@ -878,10 +924,32 @@ function screenSetup() {
   cc.appendChild(out);
   s.appendChild(cc);
 
-  const uc = card('Update', 'One button, no folders. Rook keeps the build it replaced so it can put it back.');
+  const uc = card('Update', 'Rook keeps the build it replaced so it can put it back.');
   const u = S.update || {};
   uc.appendChild(el('p', { class: 'hint', text: 'This copy: ' + ((S.version && S.version.version) || '?') +
     ' · Electron ' + ((S.version && S.version.electron) || '?') }));
+  /* where the update comes from is set here, in the app: a folder he chooses, or a path he types */
+  uc.appendChild(el('p', { class: 'hint', text: 'The update comes from: ' +
+    (u.folder ? u.folder : 'no folder is set yet, so there is nothing to check against') }));
+  const uf = txt('updFolder', 'the folder that holds the update zip');
+  uf.value = u.folder || '';
+  uc.appendChild(field('The update folder', uf));
+  uc.appendChild(el('div', { class: 'row' }, [
+    el('button', { class: 'btn ghost', type: 'button', onclick: async function () {
+      const pick = await window.rook.pickFolder();
+      if (!pick || !pick.ok) return;
+      const set = await window.rook.update.setFolder(pick.path);
+      S.update = Object.assign(S.update || {}, { folder: set.update_dir || pick.path, check: null });
+      toast('The update folder is set.');
+      render();
+    } }, ['Choose the update folder']),
+    el('button', { class: 'btn ghost', type: 'button', onclick: async function () {
+      const set = await window.rook.update.setFolder(val('updFolder'));
+      S.update = Object.assign(S.update || {}, { folder: set.update_dir || '', check: null });
+      toast(set.update_dir ? 'The update folder is set.' : 'No folder is set.');
+      render();
+    } }, ['Use this folder'])
+  ]));
   uc.appendChild(el('div', { class: 'row' }, [
     el('button', { class: 'btn ghost', type: 'button', onclick: async function () {
       const res = await window.rook.update.check();
@@ -943,7 +1011,8 @@ function render() {
       onclick: function () { go(pair[0]); } }, [pair[1]]));
   });
   let screen;
-  if (S.screen === 'readings') screen = screenReadings();
+  if (S.coreError) screen = screenCoreDown();
+  else if (S.screen === 'readings') screen = screenReadings();
   else if (S.screen === 'piece') screen = screenPiece();
   else if (S.screen === 'judgment') screen = screenJudgment();
   else if (S.screen === 'plan') screen = screenPlan();
@@ -959,6 +1028,33 @@ function render() {
   });
   document.getElementById('ver').textContent = (S.version ? ('Version ' + S.version.version) : '…');
   if (S.screen === 'judgment') wireCalcClicks();
+}
+
+function screenCoreDown() {
+  const s = el('div', { class: 'screen' });
+  s.appendChild(el('h1', { text: 'Rook could not start its core' }));
+  s.appendChild(card('What happened', 'Nothing was lost. Your record is a file on this machine, and it is untouched.',
+    [el('p', { class: 'hint', text: String(S.coreError || 'The core did not answer.') }),
+     el('p', { class: 'hint', text: 'The screens cannot show a number until the core runs. Everything else in the window still works.' }),
+     el('button', { class: 'btn', type: 'button', onclick: function () { S.coreError = null; boot(); } }, ['Try again'])]));
+  return s;
+}
+
+/* the gate answers in two shapes: the check route sends rows, and the check made when a piece
+   is logged sends breaks and unchecked. Both are shown, and a break is never silently dropped. */
+function gateRows(g) {
+  if (!g) return [];
+  if (g.rows) return g.rows;
+  const rows = [];
+  (g.breaks || []).forEach(function (b) {
+    rows.push({ verdict: 'outside', check: b.short || b.line || ('rule ' + b.rule),
+                found: (b.kind === 'locked' ? 'locked rule ' : 'rule ') + b.rule, source: '' });
+  });
+  (g.unchecked || []).forEach(function (u) {
+    rows.push({ verdict: 'could not', check: 'could not check: ' + (u.needs || ''),
+                found: 'rule ' + u.rule, source: '' });
+  });
+  return rows;
 }
 
 function wireCalcClicks() {
@@ -985,6 +1081,7 @@ async function loadBrief() {
 window.rookToast = function (msg) { toast(msg); };
 
 async function boot() {
+  try {
   S.version = await window.rook.version();
   const w = await window.rook.worker.status();
   S.worker = w.status;
@@ -992,8 +1089,9 @@ async function boot() {
   S.state = await api('state');
   S.today = await api('today');
   S.notify = await window.rook.notify.status();
+  const us = await window.rook.update.status();
+  S.update = Object.assign(S.update || {}, { folder: (us && us.folder) || '' });
   await loadBrief();
-  render();
   /* the checks run on every launch; a failure shows as one quiet line, never a modal */
   const sc = await api('self-check');
   if (sc && sc.ok === false) {
@@ -1006,6 +1104,11 @@ async function boot() {
       bar.onclick = function () { go('setup'); };
     }
   }
+  } catch (e) {
+    S.coreError = String((e && e.message) || e);
+  }
+  if (S.state && S.state.ok === false) S.coreError = S.state.error || 'The core did not answer.';
+  render();
 }
 
 boot();

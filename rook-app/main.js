@@ -29,7 +29,8 @@ const LOG_FILE = path.join(USER_DIR, 'startup.log');
 
 const UI_DIR = path.join(__dirname, 'ui');
 const UI_FILES = ['index.html', 'app.js', 'app.css', 'fonts/cairo-400-arabic.woff2',
-                  'fonts/cairo-400-latin.woff2', 'fonts/space-grotesk-500-latin.woff2'];
+                  'fonts/cairo-400-latin.woff2', 'fonts/cairo-400-latin-ext.woff2',
+                  'fonts/space-grotesk-500-latin.woff2', 'fonts/space-grotesk-500-latin-ext.woff2'];
 let uiProblems = [];
 
 function ensureDirs() {
@@ -190,7 +191,10 @@ function createWindow() {
   setTimeout(probeRenderer, 2500);
   setTimeout(function () {
     if (!lastProbe) { log('no probe answer after 6s'); showFailurePage('The renderer did not answer', 'The page never replied to a script call.', win.webContents.getURL()); }
-    else if (lastProbe.mainChildren === 0) { log('interface still empty after 6s'); showFailurePage('The window opened but the interface stayed empty', JSON.stringify(lastProbe), win.webContents.getURL()); }
+    else if (lastProbe.probeError || lastProbe.children === 0 || (lastProbe.bodyLen || 0) <= 0) {
+      log('interface still empty after 6s: ' + JSON.stringify(lastProbe));
+      showFailurePage('The window opened but the interface stayed empty', JSON.stringify(lastProbe), win.webContents.getURL());
+    }
   }, 6000);
 }
 
@@ -465,17 +469,26 @@ ipcMain.handle('update:fetch', async function (evt, info) {
   return { ok: true, version: v.version, appDir: appDir, dir: x.dir, file: r.file };
 });
 
-ipcMain.handle('update:apply', function (evt, payload) {
-  return updater.apply({
+ipcMain.handle('update:apply', async function (evt, payload) {
+  const res = await updater.apply({
     resourcesDir: path.join(process.resourcesPath || ''),
     exePath: app.getPath('exe'),
     newAppDir: (payload && payload.appDir) || ''
   });
+  /* the helper waits for this process to end before it replaces the files: closing to the
+     tray would leave it waiting for an app that never goes away */
+  if (res && res.ok) {
+    log('update: the swap helper started; Rook is quitting so the files can be replaced');
+    isQuitting = true;
+    setTimeout(function () { app.quit(); }, 600);
+  }
+  return res;
 });
 
 ipcMain.handle('update:status', function () {
   const res = path.join(process.resourcesPath || '');
-  return { ok: true, status: updater.readStatus(res), version: app.getVersion() };
+  return { ok: true, status: updater.readStatus(res), version: app.getVersion(),
+           folder: settings().update_dir || '' };
 });
 
 ipcMain.handle('update:set-folder', function (evt, folder) {

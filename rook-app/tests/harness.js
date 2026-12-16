@@ -1,0 +1,193 @@
+'use strict';
+/* A driver for Rook's own tests: starts the app the way a person does, talks to the page
+   over the browser's debug port, and closes it again. No test library, no dependencies. */
+const net = require('net');
+const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
+
+const ROOT = path.join(__dirname, '..');
+const ELECTRON = path.join(ROOT, 'node_modules', 'electron', 'dist', 'electron');
+let nextPort = 9500 + (process.pid % 200);
+
+/* ---------- a small websocket client, enough for the debug protocol ---------- */
+function connect(url) {
+  const u = new URL(url);
+  const sock = net.createConnection({ host: u.hostname, port: Number(u.port) });
+  const key = crypto.randomBytes(16).toString('base64');
+  let buf = Buffer.alloc(0);
+  let open = false;
+  const waiting = [];
+  let seq = 0;
+
+  sock.on('data', function (d) {
+    buf = Buffer.concat([buf, d]);
+    if (!open) {
+      const i = buf.indexOf('\r\n\r\n');
+      if (i < 0) return;
+      buf = buf.slice(i + 4);
+      open = true;
+    }
+    for (;;) {
+      if (buf.length < 2) return;
+      const fin = (buf[0] & 0x80) !== 0;
+      const op = buf[0] & 0x0f;
+      let len = buf[1] & 0x7f;
+      let off = 2;
+      if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); off = 4; }
+      else if (len === 127) { if (buf.length < 10) return; len = Number(buf.readBigUInt64BE(2)); off = 10; }
+      if (buf.length < off + len) return;
+      const payload = buf.slice(off, off + len);
+      buf = buf.slice(off + len);
+      if (!fin) continue;
+      if (op === 8) { sock.end(); return; }
+      let msg = null;
+      try { msg = JSON.parse(payload.toString('utf8')); } catch (e) { continue; }
+      if (msg.id && waiting[msg.id]) { waiting[msg.id](msg); delete waiting[msg.id]; }
+    }
+  });
+
+  sock.write('GET ' + u.pathname + (u.search || '') + ' HTTP/1.1\r\n' +
+    'Host: ' + u.host + '\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
+    'Sec-WebSocket-Key: ' + key + '\r\nSec-WebSocket-Version: 13\r\n\r\n');
+
+  function send(obj) {
+    return new Promise(function (resolve, reject) {
+      const id = ++seq;
+      const data = Buffer.from(JSON.stringify(Object.assign({ id: id }, obj)));
+      const mask = crypto.randomBytes(4);
+      let head;
+      if (data.length < 126) head = Buffer.from([0x81, 0x80 | data.length]);
+      else if (data.length < 65536) { head = Buffer.alloc(4); head[0] = 0x81; head[1] = 0xfe; head.writeUInt16BE(data.length, 2); }
+      else { head = Buffer.alloc(10); head[0] = 0x81; head[1] = 0xff; head.writeBigUInt64BE(BigInt(data.length), 2); }
+      const masked = Buffer.alloc(data.length);
+      for (let i = 0; i < data.length; i++) masked[i] = data[i] ^ mask[i % 4];
+      waiting[id] = resolve;
+      sock.write(Buffer.concat([head, mask, masked]));
+      setTimeout(function () { if (waiting[id]) { delete waiting[id]; reject(new Error('no answer to ' + obj.method)); } }, 30000);
+    });
+  }
+  return { send: send, close: function () { try { sock.destroy(); } catch (e) {} } };
+}
+
+/* ---------- an app folder a test can bend ---------- */
+const COPY = ['main.js', 'preload.js', 'bridge.js', 'worker.js', 'updater.js', 'package.json', 'VERSION', 'MANIFEST.json'];
+const LINK = ['node_modules', 'core', 'seed', 'brand-src', 'platforms', 'tools', 'build'];
+
+function makeAppDir(mutate) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rook-app-'));
+  COPY.forEach(function (n) {
+    const src = path.join(ROOT, n);
+    if (fs.existsSync(src)) fs.copyFileSync(src, path.join(dir, n));
+  });
+  LINK.forEach(function (n) {
+    const src = path.join(ROOT, n);
+    if (fs.existsSync(src)) fs.symlinkSync(src, path.join(dir, n), 'dir');
+  });
+  fs.cpSync(path.join(ROOT, 'ui'), path.join(dir, 'ui'), { recursive: true });
+  if (mutate) mutate(dir);
+  return dir;
+}
+
+function makeHome(fixture) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'rook-home-'));
+  const data = path.join(home, '.config', 'Rook');
+  fs.mkdirSync(data, { recursive: true });
+  if (fixture) {
+    for (const f of fs.readdirSync(fixture)) fs.copyFileSync(path.join(fixture, f), path.join(data, f));
+  }
+  return { home: home, data: data };
+}
+
+/* ---------- start, drive, stop ---------- */
+async function boot(opts) {
+  opts = opts || {};
+  const appDir = opts.appDir || makeAppDir(opts.mutate);
+  const home = opts.home || makeHome(opts.fixture);
+  const port = nextPort++;
+  const args = [appDir, '--no-sandbox', '--remote-debugging-port=' + port].concat(opts.args || []);
+  const env = Object.assign({}, process.env, { HOME: home.home, DISPLAY: process.env.ROOK_TEST_DISPLAY || process.env.DISPLAY || ':95' });
+  const proc = spawn(ELECTRON, args, { env: env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  let out = '';
+  proc.stdout.on('data', function (d) { out += d; });
+  proc.stderr.on('data', function (d) { out += d; });
+  const exited = new Promise(function (resolve) { proc.on('exit', function (code, sig) { resolve({ code: code, signal: sig }); }); });
+
+  /* the window navigates while it loads, and a target that navigates is replaced: connect,
+     prove the connection answers, and start again if it does not. */
+  let ws = null;
+  for (let attempt = 0; attempt < 25 && !ws; attempt++) {
+    await new Promise(function (r) { setTimeout(r, 200); });
+    let page = null;
+    try {
+      const list = await fetchJson('http://127.0.0.1:' + port + '/json/list');
+      const pages = list.filter(function (t) { return t.type === 'page' && !String(t.url).startsWith('devtools'); });
+      page = pages.find(function (t) { return String(t.url).indexOf('index.html') >= 0; }) || pages[0] || null;
+    } catch (e) { continue; }
+    if (!page) continue;
+    const trial = connect(page.webSocketDebuggerUrl);
+    try {
+      const r = await Promise.race([
+        trial.send({ method: 'Runtime.evaluate', params: { expression: '1+1', returnByValue: true } }),
+        new Promise(function (_, rej) { setTimeout(function () { rej(new Error('silent')); }, 1200); })
+      ]);
+      if (r && r.result && r.result.result && r.result.result.value === 2) ws = trial;
+      else trial.close();
+    } catch (e) { trial.close(); }
+  }
+  if (!ws) {
+    try { process.kill(-proc.pid, 'SIGKILL'); } catch (e) { try { proc.kill('SIGKILL'); } catch (e2) {} }
+    if (!opts.retried) {
+      /* a killed instance leaves Electron's single-instance lock behind, and the next start
+         refuses to open a window because of it */
+      ['SingletonLock', 'SingletonCookie', 'SingletonSocket'].forEach(function (n) {
+        try { fs.rmSync(path.join(home.data, n), { force: true }); } catch (e) {}
+      });
+      await new Promise(function (r) { setTimeout(r, 1500); });
+      return boot(Object.assign({}, opts, { appDir: appDir, home: home, retried: true }));
+    }
+    throw new Error('the app did not open a page that answers. output:\n' + out.slice(-1500));
+  }
+  await ws.send({ method: 'Runtime.enable' });
+  await ws.send({ method: 'Page.enable' });
+
+  async function js(code) {
+    const r = await ws.send({ method: 'Runtime.evaluate', params: { expression: code, awaitPromise: true, returnByValue: true } });
+    if (r.result && r.result.exceptionDetails) {
+      throw new Error('page threw: ' + (r.result.exceptionDetails.exception && r.result.exceptionDetails.exception.description || r.result.exceptionDetails.text));
+    }
+    return r.result && r.result.result ? r.result.result.value : undefined;
+  }
+  async function waitFor(expr, ms) {
+    const until = Date.now() + (ms || 15000);
+    for (;;) {
+      let v = null;
+      try { v = await js(expr); } catch (e) { v = null; }
+      if (v) return v;
+      if (Date.now() > until) return null;
+      await new Promise(function (r) { setTimeout(r, 200); });
+    }
+  }
+  function close() {
+    try { ws.close(); } catch (e) {}
+    try { process.kill(-proc.pid, 'SIGKILL'); } catch (e) { try { proc.kill('SIGKILL'); } catch (e2) {} }
+  }
+  return { appDir: appDir, home: home, proc: proc, exited: exited, js: js, waitFor: waitFor, close: close, output: function () { return out; } };
+}
+
+function fetchJson(url) {
+  return new Promise(function (resolve, reject) {
+    const http = require('http');
+    const req = http.get(url, function (res) {
+      let b = '';
+      res.on('data', function (d) { b += d; });
+      res.on('end', function () { try { resolve(JSON.parse(b)); } catch (e) { reject(e); } });
+    });
+    req.on('error', reject);
+    req.setTimeout(2000, function () { req.destroy(new Error('timeout')); });
+  });
+}
+
+module.exports = { boot: boot, makeAppDir: makeAppDir, makeHome: makeHome, connect: connect, ROOT: ROOT };

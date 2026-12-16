@@ -68,7 +68,13 @@ function createWorker(opts) {
     if (!state.on) return;
     const now = new Date();
     let next = state.nextRun ? new Date(state.nextRun) : null;
-    if (!next || isNaN(next.getTime()) || next.getTime() < now.getTime() - 3600000) {
+    if (next && !isNaN(next.getTime()) && next.getTime() <= now.getTime()) {
+      /* the time passed while the app was closed: the run is late, not skipped */
+      log('feet: the run due at ' + next.toISOString() + ' was missed while the app was closed; running it late');
+      timer = setTimeout(run, 5000);
+      return;
+    }
+    if (!next || isNaN(next.getTime())) {
       next = nextOccurrence(now);
       state.nextRun = next.toISOString();
       save();

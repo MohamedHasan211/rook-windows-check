@@ -57,10 +57,16 @@ function createBridge(opts) {
       PYTHONDONTWRITEBYTECODE: '1',
       PYTHONIOENCODING: 'utf-8'
     });
+    // a bare name is found on PATH and cannot be checked here; a path that is given must exist
+    if (!py.exe || (/[\\/]/.test(py.exe) && !fs.existsSync(py.exe))) {
+      lastError = 'there is no Python at ' + (py.exe || '(nothing)');
+      return { ok: false, error: 'The core could not start: ' + lastError };
+    }
     try {
       child = spawn(py.exe, [script], { cwd: path.join(appDir, 'core'), env: env, windowsHide: true });
     } catch (e) {
       lastError = e && e.message || String(e);
+      child = null;
       return { ok: false, error: 'The core could not start: ' + lastError };
     }
     started = Date.now();
@@ -92,6 +98,8 @@ function createBridge(opts) {
     child.on('error', function (e) {
       lastError = e && e.message || String(e);
       log('core spawn error: ' + lastError);
+      child = null;
+      failAll('The core could not start: ' + lastError);
     });
     return { ok: true, interpreter: py };
   }

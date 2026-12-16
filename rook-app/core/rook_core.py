@@ -127,7 +127,10 @@ def _today(payload):
     a = R.decide()
     item = (a.get('item') or '').strip()
     day = R.time.strftime('%Y-%m-%d')
-    if item:
+    # A decision is recorded when the record could support one. "Record two numbers" is not a
+    # decision he made, and the weekly review must not count it as one.
+    decided = bool(item) and (a.get('stage') or 'Not set') != 'Not set'
+    if decided:
         ev = R.read_events()
         already = [e for e in ev if e.get('kind') == 'decision' and e.get('day') == day]
         if not already:

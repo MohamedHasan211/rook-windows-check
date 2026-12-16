@@ -53,13 +53,21 @@ APP_VERSION, VERSION_NOTE = read_version()
 DATA_DIR = os.environ.get('ROOK_DATA') or os.path.join(os.path.expanduser('~'), 'Rook')
 OLD_DATA = os.path.join(os.path.expanduser('~'), 'Rakza')
 try:
-    if not os.path.isdir(DATA_DIR) and os.path.isdir(OLD_DATA):
-        # الترحيل من مجلد 1.0.0. بننسخ مش بننقل، فمفيش حاجة بتضيع لو حصل نص.
-        shutil.copytree(OLD_DATA, DATA_DIR)
-        with open(os.path.join(OLD_DATA, 'MOVED-TO-ROOK.txt'), 'w', encoding='utf-8') as f:
-            f.write('Rook keeps its data in %s now. This folder is a copy from the 1.0.0 install.\n'
-                    % DATA_DIR)
     os.makedirs(DATA_DIR, exist_ok=True)
+    # الترحيل من مجلد 1.0.0. الشرط هو إن مفيش سجل، مش إن المجلد مش موجود: البرنامج بينشئ
+    # مجلد البيانات قبل ما الكور يشتغل، فلو الشرط كان على وجود المجلد كان الترحيل مش بيحصل أبدًا.
+    if not os.path.isfile(os.path.join(DATA_DIR, 'events.jsonl')) and os.path.isdir(OLD_DATA):
+        moved = 0
+        for _name in ('events.jsonl', 'settings.json', 'shelf.json', 'exceptions.jsonl'):
+            _src = os.path.join(OLD_DATA, _name)
+            _dst = os.path.join(DATA_DIR, _name)
+            if os.path.isfile(_src) and not os.path.exists(_dst):
+                shutil.copy2(_src, _dst)
+                moved += 1
+        if moved:
+            with open(os.path.join(OLD_DATA, 'MOVED-TO-ROOK.txt'), 'w', encoding='utf-8') as f:
+                f.write('Rook keeps its data in %s now. This folder is a copy from the 1.0.0 install.\n'
+                        % DATA_DIR)
 except Exception:  # noqa: BLE001
     DATA_DIR = os.path.join(tempfile.gettempdir(), 'Rakza')
     os.makedirs(DATA_DIR, exist_ok=True)
@@ -909,10 +917,18 @@ def decide():
                             'them bought again.', b)
         _line(base, 'duty', 'Every line on this card is decided from your record. With no reading '
                             'in it there is no stage to set and no work to choose.', b)
-        _line(base, 'why', 'No reading has been entered yet, so the stage cannot be decided.', b)
-        _line(base, 'reading', 'strangers bought: not recorded · repeat buyers: not recorded · '
+        if reading_ev:
+            missing = [w for w, v in (('strangers who bought', strangers),
+                                      ('repeat buyers', repeats)) if v is None]
+            _line(base, 'why', 'The reading entered on %s does not carry %s, so the stage cannot '
+                               'be decided on it.' % (reading_ev.get('ts'), ' or '.join(missing)), b)
+        else:
+            _line(base, 'why', 'No reading has been entered yet, so the stage cannot be decided.', b)
+        _line(base, 'reading', 'strangers bought: %s · repeat buyers: %s · '
                                'objections recorded: %d · pieces: %d'
-              % (st['objections'], st['published_total']),
+              % ('not recorded' if strangers is None else strangers,
+                 'not recorded' if repeats is None else repeats,
+                 st['objections'], st['published_total']),
               _basis({'what': 'objections recorded', 'value': st['objections'],
                       'source': 'your record: %d objection lines' % st['objections']},
                      {'what': 'pieces', 'value': st['published_total'],
@@ -1250,8 +1266,11 @@ def brand_check(words, colors, shape, report):
     # L9 — حقول التقرير
     if shape == 'report':
         rep = report or {}
-        missing = [k for k in ('client', 'goal', 'scores', 'report_no', 'date')
+        num = rep.get('report_no') if rep.get('report_no') not in (None, '') else rep.get('no')
+        missing = [k for k in ('client', 'goal', 'scores', 'date')
                    if not str(rep.get(k) or '').strip()]
+        if not str(num or '').strip():
+            missing.append('report_no')
         if missing:
             brk('L9', 'the report page is missing: ' + ', '.join(missing))
     else:
@@ -2084,9 +2103,11 @@ BACKUP_KEEP = 14
 
 
 def second_backup_dir():
-    """النسخة التانية في مجلد تاني. لو اتحدد مسار في الإعدادات، هو اللي يمشي."""
+    """النسخة التانية في مجلد تاني. لو اتحدد مسار في الإعدادات، هو اللي يمشي.
+    ومكانها الافتراضي جوه مجلد بياناته، مش جوه مجلد البرنامج: التحديث بيستبدل مجلد
+    البرنامج، ولو البرنامج متسطب في Program Files الكتابة هناك بتفشل في صمت."""
     d = str(load_config().get('backup_dir') or '').strip()
-    return os.path.expanduser(d) if d else os.path.join(APP_DIR, 'backups')
+    return os.path.expanduser(d) if d else os.path.join(DATA_DIR, 'backups')
 
 
 def data_files():
@@ -3265,6 +3286,7 @@ def dispatch(path, payload):
                           payload.get('report'))
         log_event(kind='piece', pid=pid, pillar=pillar, topic=topic, shape=shape,
                   identity=(payload.get('identity') or 'personal'),
+                  platform=(payload.get('platform') or '').strip(),
                   published=bool(payload.get('published')),
                   flags=chk.get('breaks') or [], unchecked=chk.get('unchecked') or [])
         return _json_passthrough({'ok': True, 'pid': pid, 'check': chk, 'audit': audit(),
@@ -3464,13 +3486,22 @@ def dispatch(path, payload):
         if 'anchor' in payload:
             cfg['anchor'] = (payload.get('anchor') or '').strip()
         if 'topics' in payload and isinstance(payload['topics'], list):
+            known = {}
+            for p_ in pillars_data().get('pillars') or []:
+                for tp in p_.get('topics') or []:
+                    known[tp.get('id')] = (tp.get('title') or '', p_.get('id') or '')
             rows = []
             for t in payload['topics'][:40]:
+                tid = t.get('id') or ''
                 title = (t.get('title') or '').strip()
+                pillar = (t.get('pillar') or '').strip()
+                if not title and tid in known:
+                    title, kp = known[tid]
+                    pillar = pillar or kp
                 if not title:
                     continue
-                rows.append({'id': t.get('id') or ('m%s-%d' % (key.replace('-', ''), len(rows) + 1)),
-                             'title': title, 'pillar': (t.get('pillar') or '').strip()})
+                rows.append({'id': tid or ('m%s-%d' % (key.replace('-', ''), len(rows) + 1)),
+                             'title': title, 'pillar': pillar})
             m['topics'] = rows
         ms[key] = m
         cfg['months'] = ms
@@ -3536,15 +3567,32 @@ def dispatch(path, payload):
         return _json_passthrough({'ok': True, 'week': week_state(), 'assignment': decide()})
 
     if path == '/api/reading':
+        # A box he left empty is a number he did not give. It stays unknown: it is not a zero,
+        # and the stage is not decided on it.
+        def _count(name):
+            raw = payload.get(name)
+            if raw is None or str(raw).strip() == '':
+                return None
+            try:
+                v = int(float(str(raw).strip()))
+            except Exception:  # noqa: BLE001
+                raise ValueError(name)
+            if v < 0:
+                raise ValueError(name)
+            return v
         try:
-            strangers = int(payload.get('strangers') or 0)
-            repeats = int(payload.get('repeats') or 0)
-        except Exception:  # noqa: BLE001
+            strangers = _count('strangers')
+            repeats = _count('repeats')
+        except ValueError:  # noqa: BLE001
             return _json_passthrough({'ok': False, 'messages': ['The readings are numbers.']})
         date = str(payload.get('date') or '').strip()
         if not re.match(r'^\d{4}-\d{2}-\d{2}$', date):
             return _json_passthrough({'ok': False, 'messages': [
                 'A number with no date cannot be compared. Put the day you counted them, as YYYY-MM-DD.']})
+        if strangers is None and repeats is None:
+            return _json_passthrough({'ok': False, 'messages': [
+                'Two boxes are empty: strangers who bought, and repeat buyers. Nothing is filled '
+                'with a zero here, so nothing was recorded.']})
         log_event(kind='reading', strangers=strangers, repeats=repeats, date=date,
                   source='from your own record')
         obj = (payload.get('objection') or '').strip()
@@ -3573,7 +3621,16 @@ def dispatch(path, payload):
         return _json_passthrough(res)
 
     if path == '/api/piece-reading':
-        res = add_piece_reading(payload.get('pid'), payload.get('platform'),
+        # a reading belongs to the platform the piece went out on: if the screen does not say
+        # which, the piece's own record does
+        _plat = (payload.get('platform') or '').strip()
+        if not _plat:
+            for _e in read_events():
+                if (_e.get('kind') == 'piece' and _e.get('pid') == payload.get('pid')
+                        and _e.get('platform')):
+                    _plat = _e.get('platform')
+                    break
+        res = add_piece_reading(payload.get('pid'), _plat,
                                 payload.get('reach'), payload.get('engagement'),
                                 payload.get('source'), payload.get('date'),
                                 likes=payload.get('likes'), comments=payload.get('comments'),

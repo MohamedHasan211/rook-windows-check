@@ -258,7 +258,7 @@ function helperScript() {
   ].join('\r\n');
 }
 
-function apply(opts) {
+async function apply(opts) {
   const resourcesDir = opts.resourcesDir;
   const exePath = opts.exePath;
   const newAppDir = opts.newAppDir;
@@ -276,13 +276,34 @@ function apply(opts) {
   }
   const bat = path.join(helperDir, 'update.bat');
   fs.writeFileSync(bat, helperScript(), 'utf8');
-  try {
-    const child = spawn('cmd.exe', ['/c', bat, resourcesDir, exePath], { detached: true, stdio: 'ignore', windowsHide: true, cwd: helperDir });
-    child.unref();
-  } catch (e) {
-    return { ok: false, error: 'Starting the swap helper failed: ' + e.message };
-  }
-  return { ok: true, helperDir: helperDir };
+  /* The helper either starts or it does not, and that answer arrives a moment later: wait for
+     it, so a blocked helper is a failure here rather than a promise to the person using it. */
+  const started = await new Promise(function (resolve) {
+    let child;
+    try {
+      child = spawn('cmd.exe', ['/c', bat, resourcesDir, exePath], { detached: true, stdio: 'ignore', windowsHide: true, cwd: helperDir });
+    } catch (e) {
+      return resolve({ ok: false, error: 'Starting the swap helper failed: ' + e.message });
+    }
+    let settled = false;
+    child.on('error', function (e) {
+      if (settled) return;
+      settled = true;
+      resolve({ ok: false, error: 'Starting the swap helper failed: ' + (e && e.message || e) });
+    });
+    child.on('spawn', function () {
+      if (settled) return;
+      settled = true;
+      try { child.unref(); } catch (e) {}
+      resolve({ ok: true, helperDir: helperDir });
+    });
+    setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      resolve({ ok: false, error: 'The swap helper did not start within ten seconds.' });
+    }, 10000);
+  });
+  return started;
 }
 
 module.exports = {
