@@ -1,0 +1,185 @@
+name: rook-windows-check
+
+# Windows proof for the Rook 1.6.1 checkpoint. Nothing is published and nothing is built:
+# the tree is run as it arrived.
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  rook:
+    runs-on: windows-latest
+    env:
+      ROOK_DATA: ${{ github.workspace }}\_rook_data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: what arrived
+        shell: pwsh
+        run: |
+          Write-Host "runner image: $env:ImageOS $env:RUNNER_OS"
+          Write-Host "python: $(python --version 2>&1)"
+          $root = Join-Path $env:GITHUB_WORKSPACE "rakza-studio"
+          Write-Host "files in the tree: $((Get-ChildItem $root -Recurse -File).Count)"
+          Write-Host "VERSION: $((Get-Content (Join-Path $root 'VERSION'))[0])"
+          Write-Host "MANIFEST.json present: $(Test-Path (Join-Path $root 'MANIFEST.json'))"
+      - name: 1 it starts with no network and no build step, binds a port, and serves the page
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:GITHUB_WORKSPACE "rakza-studio"
+          $log = Join-Path $env:RUNNER_TEMP "rook-start.log"
+          $p = Start-Process -FilePath "python" -ArgumentList "rook.py" -WorkingDirectory $root -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -WindowStyle Hidden
+          "ROOK_PID=$($p.Id)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $url = $null
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Milliseconds 500
+            if (Test-Path $log) {
+              $m = Select-String -Path $log -Pattern "On this machine: (http://127\.0\.0\.1:\d+/t/\S+)" | Select-Object -First 1
+              if ($m) { $url = $m.Matches[0].Groups[1].Value; break }
+            }
+          }
+          Write-Host "--- the app's own output ---"
+          if (Test-Path $log) { Get-Content $log }
+          if (Test-Path "$log.err") { Write-Host "--- stderr ---"; Get-Content "$log.err" }
+          if (-not $url) { throw "no local url appeared in the app's output" }
+          "ROOK_URL=$url" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "local address: $url"
+          $r = Invoke-WebRequest -Uri $url -UseBasicParsing
+          Write-Host "GET $url -> HTTP $($r.StatusCode), $($r.RawContentLength) bytes"
+          if ($r.StatusCode -ne 200) { throw "the page did not return 200" }
+          $t = [regex]::Match($r.Content, "<title>(.*?)</title>")
+          Write-Host "page title: $($t.Groups[1].Value)"
+          if ($t.Groups[1].Value -ne "Rook") { throw "the page title is not Rook" }
+      - name: 2 the judgment section loads the engine
+        shell: pwsh
+        run: |
+          $state = Invoke-RestMethod -Uri ($env:ROOK_URL + "api/state")
+          $j = $state.judge
+          Write-Host ("judge section: ok={0} engine={1} why='{2}' engine_version='{3}' records={4}" -f $j.ok, $j.engine, $j.why, $j.engine_version, $j.records)
+          if (-not $j.engine) { throw "the engine did not load: $($j.why)" }
+          if ($j.why) { throw "the section reports a missing module: $($j.why)" }
+          Push-Location (Join-Path $env:GITHUB_WORKSPACE "rakza-studio\burhan-engine")
+          $out = python -c "import burhan_engine, burhan_calc, burhan_ratio, burhan_stats, burhan_prob, burhan_trend, burhan_judge, burhan_store; print('imported all eight engine modules, VERSION', getattr(burhan_engine,'VERSION','(no VERSION)')); print('public names:', ', '.join(sorted(n for n in dir(burhan_engine) if not n.startswith('_'))[:8]))" 2>&1
+          Pop-Location
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) { throw "the engine modules did not import on Windows" }
+      - name: 3 the updater replaces a running app's files
+        shell: pwsh
+        run: |
+          $src = Join-Path $env:GITHUB_WORKSPACE "rakza-studio"
+          $zip = Join-Path $env:RUNNER_TEMP "rook-1.6.1.zip"
+          Push-Location $src
+          $mk = python tools/make_zip.py $zip 2>&1
+          Pop-Location
+          Write-Host "make_zip 1.6.1: $mk"
+          if (-not (Test-Path $zip)) { throw "make_zip produced no 1.6.1 zip" }
+
+          # a copy of the same tree that calls itself 1.6.0, with its own manifest,
+          # so the running folder is an older build the updater will accept
+          $old = Join-Path $env:RUNNER_TEMP "Rook 1.6.0 Folder"
+          Copy-Item $src $old -Recurse -Force
+          $lines = @(Get-Content (Join-Path $old "VERSION"))
+          $lines[0] = "1.6.0"
+          Set-Content -Path (Join-Path $old "VERSION") -Value $lines -Encoding utf8
+          $zipOld = Join-Path $env:RUNNER_TEMP "rook-1.6.0.zip"
+          Push-Location $old
+          $mkOld = python tools/make_zip.py $zipOld 2>&1
+          Pop-Location
+          Write-Host "make_zip 1.6.0: $mkOld"
+          $unz = Join-Path $env:RUNNER_TEMP "unz160"
+          python -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" $zipOld $unz
+          Copy-Item (Join-Path $unz "MANIFEST.json") (Join-Path $old "MANIFEST.json") -Force
+          Write-Host "the 1.6.0 folder says: $((Get-Content (Join-Path $old 'VERSION'))[0])"
+
+          # the running app is the 1.6.0 folder
+          Get-Process python -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne [int]$env:ROOK_PID } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Stop-Process -Id ([int]$env:ROOK_PID) -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 1
+          $log = Join-Path $env:RUNNER_TEMP "rook-160.log"
+          $p = Start-Process -FilePath "python" -ArgumentList "rook.py" -WorkingDirectory $old -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -WindowStyle Hidden
+          $url = $null
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Milliseconds 500
+            if (Test-Path $log) {
+              $m = Select-String -Path $log -Pattern "On this machine: (http://127\.0\.0\.1:\d+/t/\S+)" | Select-Object -First 1
+              if ($m) { $url = $m.Matches[0].Groups[1].Value; break }
+            }
+          }
+          if (-not $url) { Get-Content $log; throw "the 1.6.0 folder did not start" }
+          Write-Host "running from the 1.6.0 folder at $url"
+          Write-Host "before the update the folder says: $((Get-Content (Join-Path $old 'VERSION'))[0])"
+          $dataBefore = Get-ChildItem $env:ROOK_DATA -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name):$($_.Length)" }
+          Write-Host "data before: $($dataBefore -join ', ')"
+
+          $body = @{ zip = $zip } | ConvertTo-Json
+          $res = Invoke-RestMethod -Uri ($url + "api/update") -Method Post -Body $body -ContentType "application/json"
+          Write-Host ("update result: ok={0} changed={1}" -f $res.ok, $res.changed)
+          Write-Host ("update messages: {0}" -f ($res.messages -join ' | '))
+          if ($res.line) { Write-Host "update line: $($res.line)" }
+          Write-Host "after the update the folder says: $((Get-Content (Join-Path $old 'VERSION'))[0])"
+          if (-not $res.ok) { throw "the updater refused the 1.6.1 zip" }
+
+          $state = Invoke-RestMethod -Uri ($url + "api/state")
+          Write-Host ("the running app still answers: judge.engine={0} tree={1}" -f $state.judge.engine, ($state.tree | ConvertTo-Json -Compress))
+          $dataAfter = Get-ChildItem $env:ROOK_DATA -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name):$($_.Length)" }
+          Write-Host "data after: $($dataAfter -join ', ')"
+          if (($dataBefore -join ',') -ne ($dataAfter -join ',')) { throw "the data folder changed during the update" }
+          $files = (Get-ChildItem $old -Recurse -File).Count
+          Write-Host "files in the updated folder: $files"
+          Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+      - name: 3b the updated folder still starts and still loads the engine
+        shell: pwsh
+        run: |
+          $old = Join-Path $env:RUNNER_TEMP "Rook 1.6.0 Folder"
+          $log = Join-Path $env:RUNNER_TEMP "rook-161.log"
+          $p = Start-Process -FilePath "python" -ArgumentList "rook.py" -WorkingDirectory $old -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -WindowStyle Hidden
+          $url = $null
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Milliseconds 500
+            if (Test-Path $log) {
+              $m = Select-String -Path $log -Pattern "On this machine: (http://127\.0\.0\.1:\d+/t/\S+)" | Select-Object -First 1
+              if ($m) { $url = $m.Matches[0].Groups[1].Value; break }
+            }
+          }
+          Get-Content $log
+          if (-not $url) { throw "the updated folder did not start" }
+          $state = Invoke-RestMethod -Uri ($url + "api/state")
+          Write-Host ("after restart: judge.engine={0} why='{1}' engine_version='{2}'" -f $state.judge.engine, $state.judge.why, $state.judge.engine_version)
+          Write-Host ("version line in the app's own output: " + ((Get-Content $log | Select-String 'Rook ') | Select-Object -First 1))
+          if (-not $state.judge.engine) { throw "the updated folder does not load the engine" }
+          Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+      - name: 4 Rook.bat opens the default browser
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:GITHUB_WORKSPACE "rakza-studio"
+          $log = Join-Path $env:RUNNER_TEMP "rook-bat.log"
+          $before = @(Get-Process msedge, chrome, firefox, brave, opera -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
+          Write-Host "browser processes before: $($before.Count)"
+          $bat = Start-Process -FilePath (Join-Path $env:SystemRoot "System32\cmd.exe") -ArgumentList "/c","Rook.bat" -WorkingDirectory $root -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -WindowStyle Hidden
+          $url = $null
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Milliseconds 500
+            if (Test-Path $log) {
+              $m = Select-String -Path $log -Pattern "On this machine: (http://127\.0\.0\.1:\d+/t/\S+)" | Select-Object -First 1
+              if ($m) { $url = $m.Matches[0].Groups[1].Value; break }
+            }
+          }
+          Write-Host "--- Rook.bat output ---"
+          if (Test-Path $log) { Get-Content $log }
+          if (-not $url) { throw "Rook.bat did not start the app" }
+          Write-Host "Rook.bat started the app at $url"
+          Start-Sleep -Seconds 8
+          $after = @(Get-Process msedge, chrome, firefox, brave, opera -ErrorAction SilentlyContinue)
+          Write-Host "browser processes after: $($after.Count)"
+          foreach ($b in $after) { Write-Host "  $($b.ProcessName) pid $($b.Id)" }
+          $edge = $after | Where-Object { $_.ProcessName -match "msedge|chrome|firefox|brave|opera" } | Select-Object -First 1
+          if ($edge) {
+            Write-Host "RESULT: a browser process is running ($($edge.ProcessName) pid $($edge.Id)); whether a window is visible on this runner is not something this job can assert."
+          } else {
+            Write-Host "RESULT: no browser process appeared on this runner, so Rook.bat's open-the-browser step cannot be shown here. The app itself did start and print its address."
+          }
+          Stop-Process -Id $bat.Id -Force -ErrorAction SilentlyContinue
+          Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
