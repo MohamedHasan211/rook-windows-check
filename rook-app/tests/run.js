@@ -1196,6 +1196,148 @@ test('the gate: a file from the bank is refused until its licence, date and sour
   } finally { app.close(); }
 });
 
+/* the monitor's cadence as it runs in the app: the timer main.js starts at ready, with its five
+   minutes and its one-minute first tick turned into seconds in this copy so a tick can be watched.
+   What is proven: the timer fires, the core is asked, a due platform with the window closed files
+   one gap in the reader's own ledger, no window is opened, and the next tick does not file another.
+   What is not proven here: the real five-minute cadence over a working day on his machine. */
+test('monitor: the timer in main.js files one gap for a due platform and never opens a window', async function () {
+  const os = require('os');
+  const home = makeHome();
+  const old = new Date(Date.now() - 26 * 3600 * 1000);
+  const pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  const at = old.getFullYear() + '-' + pad(old.getMonth() + 1) + '-' + pad(old.getDate()) + 'T' +
+    pad(old.getHours()) + ':' + pad(old.getMinutes()) + ':' + pad(old.getSeconds());
+  fs.writeFileSync(path.join(home.data, 'reads.json'), JSON.stringify({
+    reads: [{ platform: 'instagram', view: 'the analytics overview', url: 'https://www.instagram.com/insights/',
+      at: at, numbers: [], posts: [], gaps: [] }], gaps: [] }));
+  const app = await boot({
+    home: home,
+    mutate: function (dir) {
+      const f = path.join(dir, 'main.js');
+      let src = fs.readFileSync(f, 'utf8');
+      src = src.replace('const MONITOR_TICK_MS = 5 * 60 * 1000;', 'const MONITOR_TICK_MS = 3000;');
+      src = src.replace('setTimeout(monitorTick, 60 * 1000);', 'setTimeout(monitorTick, 800);');
+      if (src.indexOf('MONITOR_TICK_MS = 3000') < 0) throw new Error('the tick interval was not shortened, so this test would prove nothing');
+      fs.writeFileSync(f, src);
+    }
+  });
+  const ledger = function () { return JSON.parse(fs.readFileSync(path.join(home.data, 'reads.json'), 'utf8')); };
+  const logFile = function () { try { return fs.readFileSync(path.join(home.data, 'startup.log'), 'utf8'); } catch (e) { return ''; } };
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
+    const first = await app.waitFor('(function(){return 1})()', 1000);
+    if (!first) throw new Error('the app never drew');
+    let waited = 0;
+    while (waited < 20000 && ledger().gaps.length < 1) {
+      await new Promise(function (r) { setTimeout(r, 500); });
+      waited += 500;
+    }
+    const d = ledger();
+    if (d.gaps.length !== 1) throw new Error('the timer filed ' + d.gaps.length + ' gaps for one due platform: ' + JSON.stringify(d.gaps));
+    if (d.gaps[0].said !== 'the window was closed at its slot') throw new Error('the gap does not say the window was closed: ' + JSON.stringify(d.gaps[0]));
+    if (d.gaps[0].platform !== 'instagram') throw new Error('the gap was filed on the wrong platform: ' + JSON.stringify(d.gaps[0]));
+    /* the gap spends the platform's slot, and it is not dressed up as a read on the card */
+    const realReads = d.reads.filter(function (r) { return !r.gap_only; });
+    if (realReads.length !== 1) throw new Error('a read was recorded with the window closed: ' + JSON.stringify(d.reads));
+    if (!d.reads.some(function (r) { return r.gap_only; })) throw new Error('the monitor filed its gap as if it had read the platform: ' + JSON.stringify(d.reads));
+    const card = JSON.parse(await app.js('window.rook.call("api",{route:"reader",body:{action:"status"}})').then(function (r) { return JSON.stringify(r.result || r); }));
+    const row = (card.platforms || [])[0] || {};
+    if (/monitor|about:monitor/.test(String(row.view) + String(row.url))) {
+      throw new Error('the card shows the monitor as the last read: ' + JSON.stringify(row));
+    }
+    const log = logFile();
+    if (log.indexOf('the monitor is on') < 0) throw new Error('the monitor was never started at ready; the log said: ' + log.slice(-300));
+    if (log.indexOf('was due and the window was closed') < 0) throw new Error('the tick never reported the closed window: ' + log.slice(-300));
+    if (log.indexOf('the reader window opened') >= 0) throw new Error('the monitor opened the reader window on his screen');
+    /* and the next ticks do not pile gaps on top: the platform waits for its next slot */
+    await new Promise(function (r) { setTimeout(r, 7000); });
+    const later = ledger();
+    if (later.gaps.length !== 1) throw new Error('the monitor filed ' + later.gaps.length + ' gaps over several ticks, so it retried a read that did not happen');
+  } finally { app.close(); }
+});
+
+/* real phone-shaped media through the piece verdict: a portrait video, and a file this machine
+   cannot decode. What cannot be written here: a real phone file (HEIC, HEVC, rotation metadata),
+   which needs his own photos and videos. */
+test('piece: a portrait phone video is measured as portrait, and a file it cannot decode is refused in words', async function () {
+  const app = await boot({ fixture: FIXTURE });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
+    const media = path.join(__dirname, 'media');
+    const portrait = path.join(media, 'phone-portrait.mp4');
+    const facts = JSON.parse(await app.js('window.rookMeasure(' + JSON.stringify(portrait) + ')' +
+      '.then(function(r){return JSON.stringify(r)}).catch(function(e){return JSON.stringify({error:String(e.message||e)})})'));
+    if (facts.error) throw new Error('a portrait phone video was not measured: ' + facts.error);
+    if (facts.file.width !== 720 || facts.file.height !== 1280) {
+      throw new Error('a portrait video was measured as ' + facts.file.width + 'x' + facts.file.height +
+        ', so every phone video would be judged on the wrong shape');
+    }
+    const judged = JSON.parse(await app.js('(function(){var f=' + JSON.stringify(facts) + ';' +
+      'return window.rook.call("api",{route:"judge-piece",body:{file_path:' + JSON.stringify(portrait) + ',' +
+      'file_name:"phone-portrait.mp4",piece_type:"reel",platform:"instagram",facts:f,' +
+      'words:{caption:"a caption"}}}).then(function(r){return JSON.stringify(r.result||r)});})()'));
+    if (!judged.ok) throw new Error('a portrait phone video was not judged: ' + JSON.stringify(judged).slice(0, 200));
+    if (!judged.file || judged.file.width !== 720) throw new Error('the verdict does not carry the portrait size it measured: ' + JSON.stringify(judged.file));
+
+    /* a file this machine cannot decode: a sentence, not a crash and not a verdict */
+    const bad = path.join(media, 'not-a-real.heic');
+    const said = JSON.parse(await app.js('window.rookMeasure(' + JSON.stringify(bad) + ')' +
+      '.then(function(r){return JSON.stringify({ok:true,r:r})}).catch(function(e){return JSON.stringify({ok:false,why:String(e.message||e)})})'));
+    if (said.ok) throw new Error('a file this machine cannot decode was measured anyway');
+    if (!/could not be opened/i.test(said.why)) throw new Error('the refusal does not say the file could not be opened: ' + JSON.stringify(said.why));
+    /* and on the screen: the sentence under the Judge button, with no verdict drawn */
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()==="Gate"){s[i].click();return 1;}}return 0;})()');
+    await app.waitFor('document.getElementById("gatePath") ? 1 : 0', 15000);
+    await app.js('(function(){document.getElementById("gatePath").value=' + JSON.stringify(bad) + ';' +
+      'document.getElementById("judgePiece").click();return 1;})()');
+    const line = await app.waitFor('(function(){var n=document.getElementById("judgeError");return n?n.textContent:"";})()', 25000);
+    if (!line) throw new Error('an undecodable file was judged with nothing said on the screen');
+    if (!/could not be opened/i.test(line)) throw new Error('the screen does not say the file could not be opened: ' + JSON.stringify(line));
+    if (await app.js('document.getElementById("verdictState") ? 1 : 0')) throw new Error('a verdict was drawn for a file that could not be opened');
+
+    /* an audio file is not a piece either */
+    const sound = path.join(media, 'phone-sound.m4a');
+    const no = JSON.parse(await app.js('window.rookMeasure(' + JSON.stringify(sound) + ')' +
+      '.then(function(r){return JSON.stringify({ok:true,r:r})}).catch(function(e){return JSON.stringify({ok:false,why:String(e.message||e)})})'));
+    if (no.ok) throw new Error('a sound file was measured as a piece');
+  } finally { app.close(); }
+});
+
+/* the migration from the browser build's folder: ~/Rook is brought in when there is no record, and
+   never written over a record that is already there */
+test('main.js: the old ~/Rook record is brought in, and never over a newer one', async function () {
+  const os = require('os');
+  const home = makeHome();
+  const old = path.join(home.home, 'Rook');
+  fs.mkdirSync(old, { recursive: true });
+  fs.writeFileSync(path.join(old, 'events.jsonl'),
+    JSON.stringify({ kind: 'piece', pid: 'old-2', platform: 'tiktok', ts: '2026-11-02 10:00' }) + '\n');
+  fs.writeFileSync(path.join(old, 'shelf.json'), JSON.stringify({ items: [] }));
+  const app = await boot({ home: home });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
+    const moved = path.join(home.data, 'events.jsonl');
+    if (!fs.existsSync(moved)) throw new Error('the record in ~/Rook was not brought in');
+    if (fs.readFileSync(moved, 'utf8').indexOf('old-2') < 0) throw new Error('the old record did not arrive whole');
+    if (!fs.existsSync(path.join(home.data, 'shelf.json'))) throw new Error('the rest of the old folder was left behind');
+  } finally { app.close(); }
+
+  /* a record already in place wins: the old folder is not copied over it */
+  const home2 = makeHome(FIXTURE);
+  const old2 = path.join(home2.home, 'Rook');
+  fs.mkdirSync(old2, { recursive: true });
+  fs.writeFileSync(path.join(old2, 'events.jsonl'),
+    JSON.stringify({ kind: 'piece', pid: 'old-3', platform: 'tiktok', ts: '2026-11-03 10:00' }) + '\n');
+  const app2 = await boot({ home: home2 });
+  try {
+    await app2.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
+    const kept = fs.readFileSync(path.join(home2.data, 'events.jsonl'), 'utf8');
+    if (kept.indexOf('old-3') >= 0) throw new Error('the old folder was written over a record that was already there');
+    if (kept.indexOf('r-1') < 0) throw new Error('the record that was already there was lost');
+  } finally { app2.close(); }
+});
+
 /* ---------- runner ---------- */
 (async function () {
   let bad = 0;

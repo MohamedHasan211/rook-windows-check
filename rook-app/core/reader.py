@@ -125,8 +125,11 @@ def can_read(platform, now=None):
     return {'ok': True, 'why': ''}
 
 
-def record(platform, view, url, numbers=None, posts=None, gaps=None, stopped=None):
-    """One read, stored with its page and its time. A read with no page is not a read."""
+def record(platform, view, url, numbers=None, posts=None, gaps=None, stopped=None, gap_only=False):
+    """One read, stored with its page and its time. A read with no page is not a read.
+
+    gap_only is for the monitor: when it cannot go in, it files the gap and the platform waits for
+    its next slot, but nothing was read, so the card must not show it as a read."""
     platform = str(platform or '').strip()
     url = str(url or '').strip()
     if not platform or not url:
@@ -135,6 +138,8 @@ def record(platform, view, url, numbers=None, posts=None, gaps=None, stopped=Non
     d = load()
     entry = {'platform': platform, 'view': str(view or 'the page'), 'url': url, 'at': at,
              'numbers': numbers or [], 'posts': posts or [], 'gaps': gaps or []}
+    if gap_only:
+        entry['gap_only'] = True
     d['reads'].append(entry)
     for g in gaps or []:
         d['gaps'].append({'platform': platform, 'url': url, 'at': at, 'said': g.get('said') or UNKNOWN_SCREEN,
@@ -154,6 +159,8 @@ def status():
     d = load()
     last = {}
     for r in d['reads']:
+        if r.get('gap_only'):
+            continue                      # nothing was read, so the card has no read to show
         last[str(r.get('platform'))] = {'at': r['at'], 'view': r.get('view'), 'url': r.get('url')}
     rows = []
     for p, v in sorted(last.items()):
@@ -286,6 +293,24 @@ def _num(raw):
         return None
 
 
+def _whole(low, label):
+    """Where the label sits as a whole word, or -1.
+
+    A page that renames 'accounts reached' to 'reached accounts' still contains the letters of
+    'reach', and a label found inside a longer word is a number read off the wrong line: drift has
+    to come back as a gap, never as a number under a neighbouring name."""
+    start = 0
+    while True:
+        i = low.find(label, start)
+        if i < 0:
+            return -1
+        before = low[i - 1] if i else ' '
+        after = low[i + len(label):i + len(label) + 1] or ' '
+        if not before.isalnum() and not after.isalnum():
+            return i
+        start = i + 1
+
+
 def found_labels(low, known):
     return [k for k in known if k in low]
 
@@ -323,11 +348,12 @@ def read_page(platform, view, url, text):
     for label in sorted(known, key=len, reverse=True):
         if any(label != other and label in other for other in found_labels(low, known)):
             continue
-        if label not in low:
+        at = _whole(low, label)
+        if at < 0:
             gaps.append({'said': NO_NUMBERS, 'what': 'the page did not show %r' % label})
             continue
         # the number nearest the label, in the text after it
-        i = low.index(label)
+        i = at
         window = body[i:i + 120]
         mm = NUMBER.search(window)
         val = _num(mm.group(2)) if mm else None
@@ -336,8 +362,12 @@ def read_page(platform, view, url, text):
         else:
             found.append({'name': label, 'value': val})
     if not found:
-        return {'ok': False, 'stopped': False, 'numbers': [], 'gaps': gaps or
-                [{'said': UNKNOWN_SCREEN, 'what': 'no number on the page matched what this build knows'}]}
+        # the contract's fourth line promises this page says 'I do not know this screen', so it does,
+        # and the same gap names the labels it looked for, so drift is diagnosable from the ledger
+        return {'ok': False, 'stopped': False, 'numbers': [],
+                'gaps': [{'said': UNKNOWN_SCREEN,
+                          'what': 'no number on the page matched the labels this build was taught for '
+                                  '%s on %s: %s' % (view, platform, ', '.join(sorted(set(known))))}]}
     return {'ok': True, 'stopped': False, 'numbers': found, 'gaps': gaps}
 
 

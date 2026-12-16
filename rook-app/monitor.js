@@ -20,7 +20,7 @@ async function tick(deps) {
 
   const record = function (platform, said, what) {
     return ask('record', { platform: platform, view: 'the monitor', url: 'about:monitor',
-      gaps: [{ said: said, what: what }] });
+      gap_only: true, gaps: [{ said: said, what: what }] });
   };
 
   const seen = await ask('seen', {});

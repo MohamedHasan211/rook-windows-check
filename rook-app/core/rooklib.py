@@ -4424,7 +4424,8 @@ def dispatch(path, payload):
             return _json_passthrough(reader.record(payload.get('platform'), payload.get('view'),
                                                    payload.get('url'), payload.get('numbers'),
                                                    payload.get('posts'), payload.get('gaps'),
-                                                   payload.get('stopped')))
+                                                   payload.get('stopped'),
+                                                   bool(payload.get('gap_only'))))
         if action == 'indicator':
             return _json_passthrough(reader.indicator(payload.get('name'), payload.get('posts'),
                                                       payload.get('rule'), payload.get('source'),
