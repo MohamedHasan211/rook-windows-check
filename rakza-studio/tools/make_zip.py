@@ -12,7 +12,7 @@ import zipfile
 
 PARTS = ('rook.py', 'VERSION', 'ui', 'seed', 'tools', 'brand-src', 'platforms', 'burhan-engine',
          'README.md', 'NOTES.md', 'JOB.md', 'Rook.bat', 'start.sh', '.gitignore')
-SKIP_DIRS = ('__pycache__', '.git', 'tests')
+SKIP_DIRS = ('__pycache__', '.git')
 SKIP_NAMES = ('MANIFEST.json',)
 
 

@@ -60,13 +60,14 @@ jobs:
           if (-not $j.engine) { throw "the engine did not load: $($j.why)" }
           if ($j.why) { throw "the section reports a missing module: $($j.why)" }
 
-          Push-Location (Join-Path $root "burhan-engine")
-          $out = python -c "import burhan_engine, burhan_calc, burhan_ratio, burhan_stats, burhan_prob, burhan_trend, burhan_judge, burhan_store; print('imported all eight engine modules; VERSION =', getattr(burhan_engine,'VERSION','(no VERSION)')); print('public names:', ', '.join(sorted(n for n in dir(burhan_engine) if not n.startswith('_'))[:10]))" 2>&1
+          Write-Host "--- the engine's own tests, from the tree root ---"
+          $out = python burhan-engine/run_tests.py 2>&1 | Out-String
           $code = $LASTEXITCODE
-          Pop-Location
           Write-Host $out
-          Write-Host "import exit code: $code"
-          if ($code -ne 0) { throw "the engine modules did not import on Windows" }
+          Write-Host "engine tests exit code: $code"
+          if ($code -ne 0) { throw "the engine's own tests did not pass on Windows (exit $code)" }
+          if ($out -notmatch "Ran 13 tests") { throw "the engine tests did not run 13 tests" }
+          if ($out -notmatch "OK") { throw "the engine tests did not end OK" }
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
       - name: 3 the updater takes a 1.6.0 tree to this one over a running copy
         shell: pwsh
@@ -153,6 +154,15 @@ jobs:
           $state2 = Invoke-RestMethod -Uri ($url2 + "api/state")
           Write-Host ("after restart: app version={0} judge.engine={1} why='{2}' engine_version='{3}'" -f $state2.version, $state2.judge.engine, $state2.judge.why, $state2.judge.engine_version)
           if (-not $state2.judge.engine) { throw "the updated folder does not load the engine" }
+          Write-Host "--- the engine's own tests in the updated tree ---"
+          Push-Location $old
+          $tout = python burhan-engine/run_tests.py 2>&1 | Out-String
+          $tcode = $LASTEXITCODE
+          Pop-Location
+          Write-Host $tout
+          Write-Host "engine tests in the updated tree, exit code: $tcode"
+          if ($tcode -ne 0) { throw "the engine tests do not pass in the updated tree" }
+          if ($tout -notmatch "Ran 13 tests") { throw "the updated tree did not run 13 engine tests" }
           Stop-Process -Id $p2.Id -Force -ErrorAction SilentlyContinue
       - name: 4 Rook.bat reaches the default browser
         shell: pwsh
