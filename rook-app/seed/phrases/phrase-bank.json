@@ -1,0 +1,2978 @@
+{
+ "meta": {
+  "name": "Mohammed Hassan - phrase bank",
+  "purpose": "The words he actually uses, for writing a hook or a line in his market's language instead of generic Arabic.",
+  "built": "2026-12-16",
+  "rule": "No invented phrase. Every entry carries a source and a date. Empty slots stay empty.",
+  "counts": {
+   "book": 20,
+   "voice_note": 58,
+   "post": 2,
+   "message": 41,
+   "transcript": 47
+  },
+  "total": 168,
+  "publish_flags": {
+   "safe": "usable in public copy as it stands",
+   "unsure": "authorship or register needs his eye before it goes out",
+   "internal": "his working talk or an internal rule; do not publish as a client-facing line"
+  },
+  "caveats": [
+   "The book is written in English. Of 478 chapters, 138 paragraphs contain Arabic at all, and the Egyptian lines come almost entirely from ch 140 and ch 432. The book gives the concepts; it does not give the spoken phrases.",
+   "The voice-note transcripts are machine transcripts of his speech, supplied on 16 Dec: 1,496 of them, 1,266 long enough and Arabic enough to mine. They carry filler ('ااا'), repeated words, and occasional dropped or garbled words. Spans were trimmed to the clean part; the wording inside a span is untouched, including his spelling ('مس تقليد تصميم', 'هيبق ازاي').",
+   "Some records in the transcript file are agent text or tool output that happened to be Arabic; they were excluded, but a phrase that reads like a worker's sentence rather than his speech may still have slipped in. Every entry is machine-checked against the source, not against a speaker label.",
+   "The 28 Nov WhatsApp transcripts were relayed by his other Instinct, which warned that some words may be wrong.",
+   "His typed Telegram messages are mostly about building the tool, not about marketing, so the bank leans on speech for selling language and on messages for objections."
+  ],
+  "match": {
+   "exact": "every word appears consecutively in the source, in this order",
+   "unverified": "quoted second-hand in a worker note or report, or truncated there"
+  },
+  "match_counts": {
+   "exact": 166,
+   "unverified": 2
+  }
+ },
+ "pillars": {
+  "language_copy": "Egyptian Arabic as copy: dialect vs MSA, spelling, address forms, promise wording (book ch 140, 432)",
+  "content_social": "Content and social: hooks, formats, platform by platform, comments, lead magnets (book ch 152, 217, 242)",
+  "goals_measurement": "Goals, numbers and measurement: one goal per week, a number not a wish, test before publish (book ch 129, 361, 417)",
+  "selling_clients": "Selling and clients: sequencing, the first question, the offer after trust (book ch 291-313, 411-413)",
+  "outreach": "Outreach and getting seen: give first, no templates, indirect (book ch 449)",
+  "positioning": "Positioning: who he serves, what he is not, the audience named (book ch 77, 409)",
+  "training_design": "Training design and delivery: system not script, outcome not content (book ch 414-417)",
+  "pricing": "Pricing: a quote is not a number (book ch 105-111, 410)",
+  "brand_identity": "Brand and identity: assets the business owns, client-facing rules (book ch 80-95)",
+  "mindset": "Fear, hesitation and starting: the state his reader is in (his own messages; no book chapter in Arabic)"
+ },
+ "entries": [
+  {
+   "id": "AR-001",
+   "phrase": "موبايلك هيرجع زي الأول",
+   "meaning": "Your phone will come back like new / as it was.",
+   "use": [
+    "headline",
+    "proof"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 140 (Writing in Arabic marketing)",
+    "date": "2026-12"
+   },
+   "publish": "safe",
+   "note": "His own example of an Egyptian headline; warranty line under it was MSA.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-002",
+   "phrase": "طلبك عندك في ساعة",
+   "meaning": "Your order is with you within an hour.",
+   "use": [
+    "headline",
+    "proof"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 140",
+    "date": "2026-12"
+   },
+   "publish": "safe",
+   "note": "Middle register: dialect-lite, reads like a person, not a form.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-003",
+   "phrase": "هتلاقيه عندك قبل ما تحس",
+   "meaning": "You'll have it before you even notice.",
+   "use": [
+    "headline"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 140",
+    "date": "2026-12"
+   },
+   "publish": "safe",
+   "note": "Full colloquial; the 'before you feel it' promise shape.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-004",
+   "phrase": "جعان؟ سيب الباقي علينا",
+   "meaning": "Hungry? Leave the rest to us.",
+   "use": [
+    "headline"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 432 (Language, dialects and bilingual marketing)",
+    "date": "2026-12"
+   },
+   "publish": "safe",
+   "note": "His example of rewriting an English promise into Egyptian rhythm.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-005",
+   "phrase": "ما تفوّتش العرض! اطلب دلوقتي والتوصيل ببلاش",
+   "meaning": "Don't miss the offer! Order now, delivery is free.",
+   "use": [
+    "headline",
+    "cta"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 432",
+    "date": "2026-12"
+   },
+   "publish": "safe",
+   "note": "Cairo line he wrote against a Riyadh version: Egyptian negative imperative + 'delwati' + 'beblash'.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-006",
+   "phrase": "التكييف مش بيبرد",
+   "meaning": "The air conditioner isn't cooling.",
+   "use": [
+    "problem_name"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 216 (Search ads: structure and keywords)",
+    "date": "2026-12"
+   },
+   "publish": "safe",
+   "note": "How the customer types his own problem; the search-side name for a problem.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-007",
+   "phrase": "تصليح موبايل",
+   "meaning": "Mobile repair.",
+   "use": [
+    "term"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 435 (Platform use in the region)",
+    "date": "2026-12"
+   },
+   "publish": "safe",
+   "note": "Cairo/Amman wording against the Gulf 'تصليح جوال' and the formal 'صيانة جوالات'.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-008",
+   "phrase": "بكام",
+   "meaning": "How much? (Egyptian)",
+   "use": [
+    "term"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 200, ch 432",
+    "date": "2026-12"
+   },
+   "publish": "safe",
+   "note": "The colloquial price question; 'بكم / كم سعر' is the formal form.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-009",
+   "phrase": "عايز أطلب",
+   "meaning": "I want to order. (Egyptian)",
+   "use": [
+    "term",
+    "cta"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 140",
+    "date": "2026-12"
+   },
+   "publish": "safe",
+   "note": "His dialect test word: 'I want'.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-010",
+   "phrase": "إزيّك",
+   "meaning": "How are you? (Egyptian)",
+   "use": [
+    "term"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 432",
+    "date": "2026-12"
+   },
+   "publish": "safe",
+   "note": "Greeting marker of the dialect; the Levantine/Gulf alternatives are listed beside it.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-011",
+   "phrase": "دلوقتي",
+   "meaning": "Now. (Egyptian)",
+   "use": [
+    "term",
+    "cta"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 140, ch 432",
+    "date": "2026-12"
+   },
+   "publish": "safe",
+   "note": "The Egyptian time word; spelled three ways in his book (دلوقتي / دلوقت / دلوئتي).",
+   "match": "exact"
+  },
+  {
+   "id": "AR-012",
+   "phrase": "دكتور اسنان قريب مني",
+   "meaning": "A dentist near me.",
+   "use": [
+    "term"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 214 (Arabic and bilingual AI visibility)",
+    "date": "2026-12"
+   },
+   "publish": "safe",
+   "note": "How a person actually types it, against the formal 'طبيب أسنان'.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-013",
+   "phrase": "اليوم قبل الخامسة",
+   "meaning": "Today before five.",
+   "use": [
+    "proof",
+    "cta"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 140",
+    "date": "2026-12"
+   },
+   "publish": "safe",
+   "note": "His plain-promise example that beat a hedged delivery promise on complaints.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-014",
+   "phrase": "حضرتك",
+   "meaning": "You (respectful, Egyptian).",
+   "use": [
+    "term"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 140",
+    "date": "2026-12"
+   },
+   "publish": "safe",
+   "note": "His note: Egyptian speech has 'حضرتك' where formal Arabic uses the plural to one reader.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-015",
+   "phrase": "يا فندم",
+   "meaning": "Sir / ma'am (Egyptian address).",
+   "use": [
+    "term"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 140",
+    "date": "2026-12"
+   },
+   "publish": "safe",
+   "note": "Address word that carries rank in Egypt; listed with أستاذ and دكتور.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-016",
+   "phrase": "التوصيل بكرة إن شاء الله",
+   "meaning": "Delivery tomorrow, God willing.",
+   "use": [
+    "proof"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 140",
+    "date": "2026-12"
+   },
+   "publish": "unsure",
+   "note": "He flags this as a hedge inside a promise; use only where the promise is not a commitment.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-017",
+   "phrase": "إن شاء الله",
+   "meaning": "God willing.",
+   "use": [
+    "term"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 140",
+    "date": "2026-12"
+   },
+   "publish": "unsure",
+   "note": "Courtesy in greeting, hedge inside a delivery promise. His chapter says shops split on dropping it.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-018",
+   "phrase": "نحيطكم علمًا بأن طلبكم سيصل خلال ساعة واحدة",
+   "meaning": "We inform you that your order will arrive within one hour.",
+   "use": [
+    "headline"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 140",
+    "date": "2026-12"
+   },
+   "publish": "internal",
+   "note": "MSA, the form he contrasts against. Keep as the 'what not to write' reference, never as copy.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-019",
+   "phrase": "ضمان لمدة ثلاثة أشهر على قطع الغيار",
+   "meaning": "Three-month warranty on spare parts.",
+   "use": [
+    "proof"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 140",
+    "date": "2026-12"
+   },
+   "publish": "internal",
+   "note": "MSA warranty line from his example; correct as a legal line, not as the hook.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-020",
+   "phrase": "الآن",
+   "meaning": "Now. (MSA)",
+   "use": [
+    "term"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "book",
+    "ref": "ch 432",
+    "date": "2026-12"
+   },
+   "publish": "internal",
+   "note": "The formal counterpart of 'دلوقتي'; belongs in documents, not in a hook.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-021",
+   "phrase": "مش حاجة حلوة وخلاص، حاجة ناجحة",
+   "meaning": "Not just something pretty, something that works.",
+   "use": [
+    "headline",
+    "problem_name"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:26 (Facebook)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "His test for a week's content; the sharpest single line in the notes.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-022",
+   "phrase": "حاجة هتخلي الناس تتفاعل معانا تخلي الناس تتابعنا يجيبوا لنا عملاء",
+   "meaning": "Something that makes people engage with us, follow us, and bring us clients.",
+   "use": [
+    "proof",
+    "headline"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:26 (Facebook)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "His ladder from engagement to clients in one breath.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-023",
+   "phrase": "الهوك بتاعها متاخد من ناس",
+   "meaning": "Its hook is taken from people, not invented by you.",
+   "use": [
+    "rule",
+    "headline"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:22 (X)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "He says this, then 'مش تاليفك' two sentences later. The hook comes from people who speak to the audience.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-024",
+   "phrase": "من ناس بتخاطب الجمهور بتاعنا",
+   "meaning": "From people who speak to our audience.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:22 (X)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "The condition attached to copying a hook: same audience, not just any success.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-025",
+   "phrase": "فما نكتبش بوست عشوائي",
+   "meaning": "We don't write a random post.",
+   "use": [
+    "problem_name",
+    "rule"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:22 (X)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "Names the failure mode he keeps rejecting.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-026",
+   "phrase": "انا عايزهم 50 من الجمهور بتاعنا",
+   "meaning": "We want to turn them into 50 from our own audience.",
+   "use": [
+    "proof",
+    "cta"
+   ],
+   "pillar": "goals_measurement",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:22 (X)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "The number he set for X: 50 real followers from his own audience, against 200, 300, 1000 or 2000.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-027",
+   "phrase": "مش بقول لك 200 و300 و400 ولا 1000 ولا 2000",
+   "meaning": "I'm not telling you 200, 300, 400, or 1000 or 2000.",
+   "use": [
+    "proof"
+   ],
+   "pillar": "goals_measurement",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:22 (X)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "His refusal of inflated targets, in his own phrasing.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-028",
+   "phrase": "أصحاب العمل الحر، فريلانسر وأصحاب مشاريع اس ام اي",
+   "meaning": "The self-employed: freelancers and small-business owners.",
+   "use": [
+    "term"
+   ],
+   "pillar": "positioning",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:22 (X)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "His audience named the way he says it.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-029",
+   "phrase": "وإيه السر اللي بيخلي الناس تعمل فولو",
+   "meaning": "And what's the secret that makes people follow.",
+   "use": [
+    "headline"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:22 (X)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "Curiosity question in his spoken shape.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-030",
+   "phrase": "انت بتشوف ناس نجحت في الكونتنت بتاعها، بنحوله لحاجة اسيت لينا احنا",
+   "meaning": "You look at people who succeeded with their content, and we turn it into an asset of ours.",
+   "use": [
+    "rule",
+    "proof"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:22 (X)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "His method for producing content, said plainly.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-031",
+   "phrase": "فالرد مرفوض انا قلت لك رد بطريقتك بناء على انت فهمته فعلا",
+   "meaning": "The reply is rejected: I told you to answer in your own way, based on what you actually understood.",
+   "use": [
+    "objection"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:26:47 (Facebook)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "His exact rejection of a reply that repeats the brief.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-032",
+   "phrase": "انت كده كل اللي انت ذكرتهم، انت بتقول نفس اللي انا قلته",
+   "meaning": "So everything you listed is you saying the same thing I said.",
+   "use": [
+    "objection"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:26:47 (Facebook)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "The test a line fails when it only mirrors the client.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-033",
+   "phrase": "ده مش اختراعك",
+   "meaning": "That isn't your invention.",
+   "use": [
+    "objection"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:28 (Facebook groups)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "What he says when a tool makes up a format instead of adapting a proven one.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-034",
+   "phrase": "انت المفروض هتدور لي على ليد ماجنتس ناجحه بالفعل على الفيسبوك وتقول لي وتصممها لي",
+   "meaning": "You're supposed to find things that already work, tell me, and design it for me.",
+   "use": [
+    "rule",
+    "cta"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:28",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "The brief for any asset: find what already works, show him, design it for him.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-035",
+   "phrase": "وتحولها لاسيت لينا، يعني أصل من أصولنا",
+   "meaning": "And turn it into an asset of ours, meaning one of our assets.",
+   "use": [
+    "proof"
+   ],
+   "pillar": "brand_identity",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:28",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "'Asset' as he uses it: something the business owns, not a one-off post.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-036",
+   "phrase": "فالموضوع مش صعب يعني",
+   "meaning": "It's not a hard thing, really.",
+   "use": [
+    "transition"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:28",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "His way of lowering the stakes before an instruction.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-037",
+   "phrase": "دي حاجة تافهة",
+   "meaning": "That's a trivial thing.",
+   "use": [
+    "transition"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:28",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "How he shrinks an obstacle. Marked internal-use only if the reader is a client.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-038",
+   "phrase": "مش أزمة",
+   "meaning": "Not a crisis.",
+   "use": [
+    "transition"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:28",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "Same move: deflate the obstacle.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-039",
+   "phrase": "هم بيستفيدوا مني قبل ما انا بستفيد منهم",
+   "meaning": "They benefit from me before I benefit from them.",
+   "use": [
+    "proof",
+    "headline"
+   ],
+   "pillar": "selling_clients",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:39 (LinkedIn)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "The whole logic of his outreach, in one line.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-040",
+   "phrase": "واول ما يبقى في نقاش لحد خمس ست 10 مسدجات",
+   "meaning": "Once there's a discussion of five, six, ten messages, we start making an offer.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "selling_clients",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:39 (LinkedIn)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "The threshold before an offer; he adds that the offer comes after about 1% more trust.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-041",
+   "phrase": "مش نروح نسأله: انت بتكسب كام يا عم؟ ده شغل وحش قوي",
+   "meaning": "We don't go ask him: how much do you make, man? That's really bad work.",
+   "use": [
+    "objection",
+    "problem_name"
+   ],
+   "pillar": "selling_clients",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:39 (LinkedIn)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "The mistake he names, in his voice.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-042",
+   "phrase": "هيعتبرني سبام وخلاص",
+   "meaning": "He'll just take me for spam.",
+   "use": [
+    "objection"
+   ],
+   "pillar": "outreach",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:39 (LinkedIn)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "The fear that shapes his message rules.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-043",
+   "phrase": "سؤال منطقي، مش اللي هو انت بتكسب كام",
+   "meaning": "A logical question, not the 'how much do you make' kind.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "selling_clients",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:39 (LinkedIn)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "Defines the acceptable first question by contrast.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-044",
+   "phrase": "انا عندي اوفر ليكم",
+   "meaning": "I have an offer for you.",
+   "use": [
+    "cta"
+   ],
+   "pillar": "selling_clients",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:39 (LinkedIn)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "His plain offer opener, after trust is built.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-045",
+   "phrase": "نبني معاه علاقة",
+   "meaning": "We build a relationship with him.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "selling_clients",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:39 (LinkedIn)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "Two words for the thing he wants instead of a pitch.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-046",
+   "phrase": "لقينا عنده مشكله ظاهره على السوشيال ميديا وهو بيشتكي منها",
+   "meaning": "Say we found a problem of his visible on social media and he complains about it, that's an entry point.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "outreach",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:39 (LinkedIn)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "His entry point for a conversation: a problem the person already complains about in public.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-047",
+   "phrase": "مبنخش نقول له انت عندك ايه؟ لا",
+   "meaning": "We don't walk in and say 'what's wrong with you?' No.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "selling_clients",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:39 (LinkedIn)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "The blunt question he forbids.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-048",
+   "phrase": "وانا هكون انا اللي ببتدي فببعت لك مثلا بلوج مهم",
+   "meaning": "I'll be the one who starts: I send you, say, an important blog, and here's a summary of it.",
+   "use": [
+    "cta",
+    "proof"
+   ],
+   "pillar": "outreach",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:39 (LinkedIn)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "The give-first opener; the next sentence is 'وده ملخص ليه'.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-049",
+   "phrase": "عايز نقعد مع بعض 10 دقايق في ميتنج اونلاين",
+   "meaning": "I want us to sit together for 10 minutes in an online meeting.",
+   "use": [
+    "cta"
+   ],
+   "pillar": "selling_clients",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:39 (LinkedIn)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "His low-commitment ask, exactly sized.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-050",
+   "phrase": "عندي 3000 كونيكت",
+   "meaning": "I have 3,000 connections.",
+   "use": [
+    "proof"
+   ],
+   "pillar": "outreach",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:39 (LinkedIn)",
+    "date": "2026-11-28"
+   },
+   "publish": "internal",
+   "note": "His own number on LinkedIn. Verify before publishing; it moves.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-051",
+   "phrase": "مش طلبة يعني",
+   "meaning": "Not students, mind you.",
+   "use": [
+    "term"
+   ],
+   "pillar": "positioning",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:39 (LinkedIn)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "How he excludes a segment he doesn't want.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-052",
+   "phrase": "فيسبوك للمصريين، ولينكد ان وانستجرام للخارجيين",
+   "meaning": "Facebook for Egyptians; LinkedIn and Instagram for the outside market.",
+   "use": [
+    "rule",
+    "term"
+   ],
+   "pillar": "positioning",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:39 (LinkedIn)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "His platform/language split, in one line.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-053",
+   "phrase": "لو خطوة التحديد دي وحشة، قولها لي كده في وشي، انت وريني وحشة",
+   "meaning": "If this segmentation step is bad, tell me to my face, show me it's bad.",
+   "use": [
+    "transition"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:39 (LinkedIn)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "How he asks for a straight answer.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-054",
+   "phrase": "كانها قسم لوحده",
+   "meaning": "Each platform on its own, as if it were its own department.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:46 (platform split)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "He says each platform is its own department; the sentence before is 'كل منصه لوحدها'.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-055",
+   "phrase": "مش عشوائية، ليها أرقام",
+   "meaning": "Not random: it has numbers.",
+   "use": [
+    "proof",
+    "rule"
+   ],
+   "pillar": "goals_measurement",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:46 (platform split)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "Measurement in his own words.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-056",
+   "phrase": "نكبر ونتوسع وننتشر ونظهر ونبني ثقة، نعمل تعاونات ونبيع",
+   "meaning": "We need to grow, expand, spread, be seen, build trust, make collaborations and sell.",
+   "use": [
+    "proof"
+   ],
+   "pillar": "selling_clients",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:45 (business development)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "The chain of what growth means to him.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-057",
+   "phrase": "هم لما يلاقوني بساعد ناس كتير وبظهر كتير وشكلي خبير، بيبعتوا لي",
+   "meaning": "When they find me helping a lot of people and showing up a lot and looking like an expert, they message me.",
+   "use": [
+    "proof",
+    "headline"
+   ],
+   "pillar": "outreach",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:41 (Reddit)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "Inbound as a by-product of being seen helping.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-058",
+   "phrase": "اللي عايز يعرفني بقى يخش يبعت لي برايفت",
+   "meaning": "Whoever wants to know me can come and message me privately.",
+   "use": [
+    "cta"
+   ],
+   "pillar": "outreach",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:41 (Reddit)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "A CTA that never says buy.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-059",
+   "phrase": "مش هنعلن عن نفسنا خالص",
+   "meaning": "We won't advertise ourselves at all.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "outreach",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:41 (Reddit)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "His no-promotion stance on a channel that punishes promotion.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-060",
+   "phrase": "ممكن نفهم منهم الحقيقة",
+   "meaning": "We might understand the truth from them.",
+   "use": [
+    "proof"
+   ],
+   "pillar": "positioning",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:40 (Reddit)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "Why he reads other people's problems: research, not selling.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-061",
+   "phrase": "ذكي وغير مباشر",
+   "meaning": "Smartly and indirectly.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "outreach",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:40 (Reddit)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "His adverb for the approach on Reddit and LinkedIn.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-062",
+   "phrase": "مش هيجيلنا عملاء، لكن هنحلل مشاكل العملاء",
+   "meaning": "Clients won't come from it, but we'll analyse clients' problems.",
+   "use": [
+    "proof",
+    "problem_name"
+   ],
+   "pillar": "positioning",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:40 (Reddit)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "Honest expectation-setting; also a good 'what we actually get' line.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-063",
+   "phrase": "النجاح هنا في الريلز، في كل اللي فات، في الهوكات",
+   "meaning": "Success here is in the reels, in everything before, in the hooks.",
+   "use": [
+    "proof"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:32 (Instagram)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "Where he says the win lives.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-064",
+   "phrase": "الناس بتخاطب الجمهور بتاعنا بره مصر",
+   "meaning": "People address our audience outside Egypt; you adapt it and make it fit us.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:32 (Instagram)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "He goes on: adapt it and make it fit us. Localisation as adaptation, not translation.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-065",
+   "phrase": "وتختبر البوست الاول قبل ما يتنشر لو مجابش مبننشرهوش",
+   "meaning": "You test the post before it goes out; if it doesn't land, we don't publish it.",
+   "use": [
+    "rule",
+    "proof"
+   ],
+   "pillar": "goals_measurement",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:32 (Instagram)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "Test-before-publish, in his words.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-066",
+   "phrase": "مش شرط انا اللي اعمل فيديو بوشي بس لازم بشكل ما يعني يبقى في حاجه ريليتد بيا",
+   "meaning": "It doesn't have to be me on camera, but somehow there has to be something related to me.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:33 (TikTok)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "Faceless content that still carries him.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-067",
+   "phrase": "بنجمع افكار من المنافسين ونعملها ونعملها بنفسنا وتبقى اسيت لينا",
+   "meaning": "The step is fixed on every platform: we collect ideas from competitors, do them ourselves, and they become our asset.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:33 (TikTok)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "The method restated across platforms; the transcript repeats 'ونعملها'.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-068",
+   "phrase": "نبدأ نعمل عدد حلو كده يوميا كومنتات وتفاعل",
+   "meaning": "We start doing a decent number of comments and engagement daily.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:40 (Reddit)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "Daily volume, said loosely but as a habit.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-069",
+   "phrase": "مهندس البيزنس",
+   "meaning": "Business engineer.",
+   "use": [
+    "term"
+   ],
+   "pillar": "positioning",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:45 (business development)",
+    "date": "2026-11-28"
+   },
+   "publish": "unsure",
+   "note": "A title he invented on the spot ('I made the title up just now'); confirm before using it as his.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-070",
+   "phrase": "هندسة العميل",
+   "meaning": "Client engineering.",
+   "use": [
+    "term"
+   ],
+   "pillar": "positioning",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:45",
+    "date": "2026-11-28"
+   },
+   "publish": "unsure",
+   "note": "His coined name for mapping the client journey; same caveat as above.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-071",
+   "phrase": "العميل نفسه نبقى دارسينه كويس قوي وبشكل يومي",
+   "meaning": "The client himself, studied well and daily.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "positioning",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:45",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "How he wants the customer understood.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-072",
+   "phrase": "احنا بنوصل رسالة للعميل",
+   "meaning": "We're delivering a message to the client.",
+   "use": [
+    "proof"
+   ],
+   "pillar": "brand_identity",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:45",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "The reason a post repeats across platforms.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-073",
+   "phrase": "فمحتاجين السيرفيس تكون ليها شكل",
+   "meaning": "The service needs to have a shape, and the delivery needs to show its shape.",
+   "use": [
+    "proof"
+   ],
+   "pillar": "training_design",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:45",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "Packaging the service so it can be seen; the next sentence asks what the delivery looks like.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-074",
+   "phrase": "فكر معايا ايه الفروع التانية",
+   "meaning": "Think with me: what other branches do we need?",
+   "use": [
+    "transition"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:45",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "How he brings someone into the thinking.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-075",
+   "phrase": "وقولي ايه اللي انا نسيته",
+   "meaning": "And tell me what I forgot.",
+   "use": [
+    "transition"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:26 (Facebook)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "His standing ask at the end of a brief.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-076",
+   "phrase": "فكرني لو يعني ذاكر كده النقطة ديت واكتبها بطريقتك",
+   "meaning": "Remind me of this point if you noted it, and write it in your own way.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:26 (Facebook)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "His standing ask at the end of a brief.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-077",
+   "phrase": "الكورس خلص. الشهادة وصلت. فتحت شغلك تاني... تعمل إيه بشكل مختلف؟",
+   "meaning": "The course is over. The certificate arrived. You opened your work again... what will you do differently?",
+   "use": [
+    "headline"
+   ],
+   "pillar": "positioning",
+   "source": {
+    "type": "post",
+    "ref": "his LinkedIn post, top performer of the week",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "His own published hook; the best-performing post in the week's analytics (87 impressions, 2 engagements).",
+   "match": "exact"
+  },
+  {
+   "id": "AR-078",
+   "phrase": "عرض سعر التدريب مش مجرد رقم",
+   "meaning": "A training quote is not just a number.",
+   "use": [
+    "headline"
+   ],
+   "pillar": "pricing",
+   "source": {
+    "type": "post",
+    "ref": "his LinkedIn post hook",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "Published hook, second-best post of the week.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-079",
+   "phrase": "تمرين مش جلسة عميل",
+   "meaning": "A drill, not a client session.",
+   "use": [
+    "headline",
+    "term"
+   ],
+   "pillar": "training_design",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-01"
+   },
+   "publish": "unsure",
+   "note": "Read from a list of his post lines in a report; confirm it is his own wording before publishing.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-080",
+   "phrase": "مش موافق لا، لانك هاجمت امور تافهة وتجاهلت شي اساسي",
+   "meaning": "I don't agree, no: you attacked trivial things and ignored something basic.",
+   "use": [
+    "objection"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-03"
+   },
+   "publish": "safe",
+   "note": "His disagreement shape: refuse, name the wrong target, name what was missed.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-081",
+   "phrase": "وهل الخطة موضوعه لتحقيق نتائج تقريبية ام بلا هدف و kpis؟",
+   "meaning": "And is the plan set to reach measurable results, or is it without a goal and KPIs?",
+   "use": [
+    "objection"
+   ],
+   "pillar": "goals_measurement",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-03"
+   },
+   "publish": "safe",
+   "note": "The question he puts to any plan, including a marketing one.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-082",
+   "phrase": "كدا هنقتل روح البزنس",
+   "meaning": "That way we'll kill the spirit of the business.",
+   "use": [
+    "objection",
+    "problem_name"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-03"
+   },
+   "publish": "safe",
+   "note": "His name for over-systemising a service.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-083",
+   "phrase": "مش ك روبوت عشان البزنس ميموتش",
+   "meaning": "Not like a robot, so the business doesn't die.",
+   "use": [
+    "objection"
+   ],
+   "pillar": "training_design",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-03"
+   },
+   "publish": "safe",
+   "note": "The line that separates a system from a script.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-084",
+   "phrase": "بس يبق فيه سيستم، دا كافي",
+   "meaning": "But there should be a system, that's enough.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "training_design",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-03"
+   },
+   "publish": "safe",
+   "note": "His balance point: system yes, robot no.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-085",
+   "phrase": "انا طبعا متلغبط ومش فاهم التعبيرات بتاعتك بس مش مهم",
+   "meaning": "I'm obviously confused and don't get your expressions, but never mind.",
+   "use": [
+    "transition"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-03"
+   },
+   "publish": "safe",
+   "note": "How he reacts to jargon: says it, then moves on.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-086",
+   "phrase": "المهم ان المعايير والمعادلات للمحتوي والسوشيال والدجيتال تتم زي ما كتابنا ذكر وعلمنا",
+   "meaning": "The important thing is that the standards and formulas for content and social follow what our book says.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-03"
+   },
+   "publish": "safe",
+   "note": "His authority for copy rules is the book, not taste.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-087",
+   "phrase": "يعني اي زي ما الكتاب بيقول!",
+   "meaning": "What does 'as the book says' even mean!",
+   "use": [
+    "objection"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-04"
+   },
+   "publish": "safe",
+   "note": "The demand for a rule instead of a slogan.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-088",
+   "phrase": "ال cta مش فعال، الكتاب قال ازاي تصنعه",
+   "meaning": "No to both: the CTA isn't working, the book said how to make it!",
+   "use": [
+    "objection"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-04"
+   },
+   "publish": "safe",
+   "note": "His CTA objection; the message opens with 'لا للاتنين'.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-089",
+   "phrase": "وجرب اكتب بوست زي الكتاب ما بيقول كدا",
+   "meaning": "And try writing a post the way the book says.",
+   "use": [
+    "cta"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-04"
+   },
+   "publish": "safe",
+   "note": "His instruction for producing a post.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-090",
+   "phrase": "راكزا مش شركة تدريب جماعي، انا مش بدرّب، انا بوصل الفرد انه يحقق هدفه",
+   "meaning": "Rakza is not a group-training company. I don't train. I get the individual to reach his goal.",
+   "use": [
+    "identity",
+    "headline"
+   ],
+   "pillar": "positioning",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-13"
+   },
+   "publish": "safe",
+   "note": "His own positioning of his business, in his words.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-091",
+   "phrase": "فريلانسر مش عارف بزنس كويس، بيخرج من التدريب بيعرف يناقش عملاءه فالبزنس ويشرح قيمته",
+   "meaning": "A freelancer who doesn't know business well comes out of the training able to discuss business with his clients and explain his value.",
+   "use": [
+    "proof",
+    "headline"
+   ],
+   "pillar": "training_design",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-13"
+   },
+   "publish": "safe",
+   "note": "His outcome statement, with a named before and after.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-092",
+   "phrase": "قيمة المشروع مش توصيل مدرب بمتدرب، بل اختيار المدرب الانسب",
+   "meaning": "The value isn't connecting a trainer to a trainee, it's choosing the right trainer and the training system that guarantees the result.",
+   "use": [
+    "proof"
+   ],
+   "pillar": "positioning",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-13"
+   },
+   "publish": "safe",
+   "note": "He continues: plus the training system that guarantees a result that gets the trainee to his goal.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-093",
+   "phrase": "مفترض ابدأ اتواصل واشتغل واعلن عن البزنس عشان اجيب عملاء. بس ايدي وعقلي تقيلين اوي اوي، مش بتحرك، وخايف، ومش عارف اقرر ابدا",
+   "meaning": "I'm supposed to start reaching out, working and advertising the business to get clients. But my hand and my head are so heavy, I don't move, I'm scared, and I can't decide at all.",
+   "use": [
+    "problem_name"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-15"
+   },
+   "publish": "internal",
+   "note": "His own state, said to his assistant. The clearest statement of the problem his audience has; too personal to publish as his, usable as the target reader's voice.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-094",
+   "phrase": "واشتغل وابق شاطر ف شغلتي",
+   "meaning": "I want to go out, meet people, travel everywhere, work, and be good at my craft.",
+   "use": [
+    "proof"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-07"
+   },
+   "publish": "safe",
+   "note": "The tail of his aspiration; before it: go out, meet people, travel everywhere.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-095",
+   "phrase": "مش عايز نجاح غيري يخليني ابطل",
+   "meaning": "I don't want someone else's success to make me quit.",
+   "use": [
+    "objection"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-07"
+   },
+   "publish": "safe",
+   "note": "The comparison trap, in his phrasing.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-096",
+   "phrase": "عمر ما حد عمل اوت ريتش بصيغه زي دي ابدا",
+   "meaning": "Nobody has ever done outreach in a format like this, and nobody has ever approached me like that.",
+   "use": [
+    "objection"
+   ],
+   "pillar": "outreach",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-01"
+   },
+   "publish": "safe",
+   "note": "His verdict on templated outreach; next line is 'وعمري ما حد تواصل معايا كدا'.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-097",
+   "phrase": "الصيغة تمبلت",
+   "meaning": "The format is a template.",
+   "use": [
+    "objection",
+    "problem_name"
+   ],
+   "pillar": "outreach",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-01"
+   },
+   "publish": "safe",
+   "note": "The shortest name for what he rejects.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-098",
+   "phrase": "تحسني انسان رخم متطفل ومش هرد عليه",
+   "meaning": "It makes me feel you're an intrusive, rude person, and I won't reply to you.",
+   "use": [
+    "objection"
+   ],
+   "pillar": "outreach",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-01"
+   },
+   "publish": "safe",
+   "note": "The reaction a bad opener earns, said in the reader's voice.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-099",
+   "phrase": "مش فاهمك",
+   "meaning": "I don't understand you.",
+   "use": [
+    "objection"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-16"
+   },
+   "publish": "safe",
+   "note": "Three words; the most frequent thing he says to unclear copy.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-100",
+   "phrase": "انا مش عارف استخدمه ازاي",
+   "meaning": "I don't know how to use it.",
+   "use": [
+    "problem_name"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-16"
+   },
+   "publish": "safe",
+   "note": "His honest reaction to a tool with no obvious first step.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-101",
+   "phrase": "عايز اللي انت وصل لك واللي انت فهمته بطريقتك انت",
+   "meaning": "I want what you arrived at and what you understood, in your own way.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "The instruction that keeps being repeated across the month.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-102",
+   "phrase": "عايز نسخة منه انجليزي، لكن مش مترجمة",
+   "meaning": "I want a copy of it in English, but not translated.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-04"
+   },
+   "publish": "safe",
+   "note": "Written for the reader, not carried across word for word.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-103",
+   "phrase": "انجليزي مش عايز عربي",
+   "meaning": "English, I don't want Arabic.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-12"
+   },
+   "publish": "safe",
+   "note": "His hard line on interface language.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-104",
+   "phrase": "الاداة لازم تبق انجليزي، حتي البرومبت يبق انجليزي",
+   "meaning": "The tool has to be English, even the prompt should be English.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-16"
+   },
+   "publish": "safe",
+   "note": "Same rule, applied to the tool itself.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-105",
+   "phrase": "عشان اكتب محتاج قايمة ب نوع المحتوي، وقايمة باسماء المنصات",
+   "meaning": "To write I need a list of content types, a list of platform names, and the content language should be a list too.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-16"
+   },
+   "publish": "safe",
+   "note": "He continues: content language is a list too, and the platform list is so he picks where the post goes.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-106",
+   "phrase": "الاداة تبق بتحدد الهوك، وتحدده في البرومبت",
+   "meaning": "The tool should decide the hook, and state it in the prompt.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-16"
+   },
+   "publish": "safe",
+   "note": "The hook is decided, not left to chance.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-107",
+   "phrase": "الهدف اللي في دماغك مش هدف",
+   "meaning": "The goal in your head is not a goal.",
+   "use": [
+    "headline",
+    "problem_name"
+   ],
+   "pillar": "goals_measurement",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-16"
+   },
+   "publish": "unsure",
+   "note": "Read in a caption draft written for him by a tool (built from his book), not his own typed words. Strong line; confirm authorship before publishing.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-108",
+   "phrase": "مفيش عليه رقم ولا تاريخ، ومش مكتوب في أي مكان",
+   "meaning": "It has no number on it, no date, and it isn't written anywhere.",
+   "use": [
+    "proof"
+   ],
+   "pillar": "goals_measurement",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-16"
+   },
+   "publish": "unsure",
+   "note": "Same draft as above; the definition of a non-goal.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-109",
+   "phrase": "مفيش رقم لاتيني في أي حاجة بتوصل للعميل",
+   "meaning": "No Latin digits in anything that reaches the client.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "brand_identity",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-10"
+   },
+   "publish": "internal",
+   "note": "His standing rule relayed in a report, not typed by him directly. Applies to client-facing documents.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-110",
+   "phrase": "قول لي رأيك، لو وافقتيني من مجاملة هتعيدي الرد",
+   "meaning": "Give me your opinion; if you agree with me out of politeness, redo the answer.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-11-27"
+   },
+   "publish": "safe",
+   "note": "Quoted by his assistant in its working notes, not in a message he typed here. Treat as his until he says otherwise.",
+   "match": "unverified"
+  },
+  {
+   "id": "AR-111",
+   "phrase": "الخلاصة مش كفاية",
+   "meaning": "The summary isn't enough.",
+   "use": [
+    "objection"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 (quoted in a report)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "Quoted truncated in a worker's report ('الخلاصه مش كفا...'); confirm the full sentence before use.",
+   "match": "unverified"
+  },
+  {
+   "id": "AR-112",
+   "phrase": "كلمة بتتكرر كتير تحت بوستات البيع: تفاصيل",
+   "meaning": "One word repeats a lot under sales posts: 'details'.",
+   "use": [
+    "problem_name"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-04"
+   },
+   "publish": "unsure",
+   "note": "From a working note; may be his observation or a worker's. Confirm before quoting as his.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-113",
+   "phrase": "أنا موافق على الكلام ده وعايز الناس تعرف",
+   "meaning": "I agree with this and I want people to know.",
+   "use": [
+    "cta",
+    "proof"
+   ],
+   "pillar": "brand_identity",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-16"
+   },
+   "publish": "safe",
+   "note": "His approval of a position to publish; a CTA shape that carries a stance.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-114",
+   "phrase": "لسه مش محسوم",
+   "meaning": "Not settled yet.",
+   "use": [
+    "transition"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-01"
+   },
+   "publish": "safe",
+   "note": "How he marks an open decision.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-115",
+   "phrase": "شوف كدا",
+   "meaning": "Have a look at this.",
+   "use": [
+    "transition"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-01"
+   },
+   "publish": "safe",
+   "note": "His shortest hand-off.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-116",
+   "phrase": "زيه بتوع مستر بيست من حيث الهندسة والتخطيط والتجربة مس تقليد تصميم",
+   "meaning": "Like MrBeast's in terms of engineering, planning and the experience, not copying the design.",
+   "use": [
+    "rule",
+    "headline"
+   ],
+   "pillar": "brand_identity",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-02"
+   },
+   "publish": "safe",
+   "note": "His distinction between borrowing the method and copying the look; 'مس' is his typo for 'مش'.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-117",
+   "phrase": "مش عايز اصلح السؤال، بل اطور الاداة",
+   "meaning": "I don't want to fix the question, I want to develop the tool.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-09"
+   },
+   "publish": "safe",
+   "note": "How he decides where a fix belongs.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-118",
+   "phrase": "عايز اشوف البراند هيبق ازاي علي كل حاجة",
+   "meaning": "I want to see how the brand will look on everything.",
+   "use": [
+    "cta"
+   ],
+   "pillar": "brand_identity",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-15"
+   },
+   "publish": "safe",
+   "note": "What he asks for when he wants the identity proven; 'هيبق' is his spelling.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-119",
+   "phrase": "ازاي ادير البراند؟ ازاي اجهز اشياء عشان البراند يدار يوميا ببساطة؟",
+   "meaning": "How do I run the brand? How do I prepare things so the brand runs daily, simply?",
+   "use": [
+    "problem_name"
+   ],
+   "pillar": "brand_identity",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-16"
+   },
+   "publish": "safe",
+   "note": "His question about keeping an identity alive after the launch.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-120",
+   "phrase": "فهمي لراكزا، وقولي أنا غلط فين",
+   "meaning": "Here's my understanding of Rakza, and tell me where I'm wrong.",
+   "use": [
+    "transition"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "message",
+    "ref": "Telegram",
+    "date": "2026-12-13"
+   },
+   "publish": "safe",
+   "note": "How he opens a correction.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-121",
+   "phrase": "لو حد بيقول غالي، مش معنى كلمة غالي",
+   "meaning": "If someone says 'expensive', it doesn't mean the word 'expensive'.",
+   "use": [
+    "objection"
+   ],
+   "pillar": "pricing",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 5 Dec",
+    "date": "2026-12-05"
+   },
+   "publish": "safe",
+   "note": "He goes on: people say it in other ways, and the word covers several different problems.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-122",
+   "phrase": "غالي دي بتتقال بطرق تانية",
+   "meaning": "'Expensive' gets said in other ways.",
+   "use": [
+    "objection",
+    "problem_name"
+   ],
+   "pillar": "pricing",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 5 Dec",
+    "date": "2026-12-05"
+   },
+   "publish": "safe",
+   "note": "His warning against writing one objection line for a price problem that arrives in several shapes.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-123",
+   "phrase": "ابقى عارف امتى بكسب وامتى بخسر",
+   "meaning": "I should know when I win and when I lose.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "pricing",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 5 Dec",
+    "date": "2026-12-05"
+   },
+   "publish": "safe",
+   "note": "His rule for discounting: know the point where the deal stops paying.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-124",
+   "phrase": "في حسبة بسيطة كده بتتعمل في دماغي بسرعة عشان اعرف ساعتها ايه انا سعري كام",
+   "meaning": "There's a simple sum done quickly in my head so I know at that moment what my price is.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "pricing",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 5 Dec",
+    "date": "2026-12-05"
+   },
+   "publish": "internal",
+   "note": "How he prices in the moment. Working talk, not copy.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-125",
+   "phrase": "لو مدرب مثلا شاطر اوي والناس طالباه بس سعره عالي",
+   "meaning": "Say a trainer is very good and people want him, but his price is high.",
+   "use": [
+    "objection"
+   ],
+   "pillar": "pricing",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 5 Dec",
+    "date": "2026-12-05"
+   },
+   "publish": "safe",
+   "note": "The anchoring case he sets himself up against.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-126",
+   "phrase": "فانا باقول له من كثر ما انا واثق ده سعره لو ما ظبطش هاخذ فلوسك بزياده",
+   "meaning": "So I tell him: I'm so sure of this price that if it doesn't work I'll take your money back with more on top.",
+   "use": [
+    "headline",
+    "cta"
+   ],
+   "pillar": "pricing",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 5 Dec",
+    "date": "2026-12-05"
+   },
+   "publish": "safe",
+   "note": "The boldest line in the corpus: the guarantee said as a bet on himself.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-127",
+   "phrase": "باراهنك انك هتاخذ فلوسك بزياده",
+   "meaning": "I'll bet you that you get your money back with more.",
+   "use": [
+    "headline",
+    "cta"
+   ],
+   "pillar": "pricing",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 5 Dec",
+    "date": "2026-12-05"
+   },
+   "publish": "safe",
+   "note": "The bet form of the guarantee.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-128",
+   "phrase": "خذ التدريب واشترك فيه وفلوسك هترجع لك بزياده",
+   "meaning": "Take the training, subscribe, and your money comes back to you with more.",
+   "use": [
+    "cta"
+   ],
+   "pillar": "pricing",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 5 Dec",
+    "date": "2026-12-05"
+   },
+   "publish": "safe",
+   "note": "His own CTA shape: subscribe, and the risk sits with him.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-129",
+   "phrase": "فمحدش خد فلوسه فخلاص بقى معانا ضمانات نقدر نسوق عن طريق ضمانات",
+   "meaning": "Nobody took his money, so now we have guarantees and we can sell through guarantees.",
+   "use": [
+    "proof"
+   ],
+   "pillar": "pricing",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 5 Dec",
+    "date": "2026-12-05"
+   },
+   "publish": "safe",
+   "note": "The guarantee as a selling asset, earned from a clean record.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-130",
+   "phrase": "هعتذر وارجع له فلوسه واشيل المدرب ده من القائمة بتاعتي",
+   "meaning": "I apologise, give him his money back, and take that trainer off my list.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "pricing",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 10 Dec",
+    "date": "2026-12-10"
+   },
+   "publish": "internal",
+   "note": "His refund policy in his own words. The client-facing sentence still does not exist.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-131",
+   "phrase": "لو في حاجة من الشروط دي خرقت انت كده بتخسر ضمانتك",
+   "meaning": "If any of these conditions is broken, you lose your guarantee.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "pricing",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 10 Dec",
+    "date": "2026-12-10"
+   },
+   "publish": "safe",
+   "note": "The guarantee has conditions; this is how he states them.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-132",
+   "phrase": "مش عايز ضمانات، ما فيش حاجه تضمن",
+   "meaning": "I don't want guarantees: nothing is guaranteed.",
+   "use": [
+    "proof",
+    "objection"
+   ],
+   "pillar": "pricing",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 30 Nov",
+    "date": "2026-11-30"
+   },
+   "publish": "safe",
+   "note": "His honest position, in his words.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-133",
+   "phrase": "الشغل الصح المدروس بيضمن شويه، بيرفع النسب شويه",
+   "meaning": "Correct, studied work guarantees a little; it raises the odds a little.",
+   "use": [
+    "proof",
+    "headline"
+   ],
+   "pillar": "goals_measurement",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 30 Nov",
+    "date": "2026-11-30"
+   },
+   "publish": "safe",
+   "note": "The most publishable proof line in the corpus: no promise, a raised probability.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-134",
+   "phrase": "التدريب بتاعه من 1500 ل 3000",
+   "meaning": "His training goes from 1,500 to 3,000.",
+   "use": [
+    "term"
+   ],
+   "pillar": "pricing",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 27 Nov",
+    "date": "2026-11-27"
+   },
+   "publish": "internal",
+   "note": "His real price band. Never publish a price he has not set for that piece.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-135",
+   "phrase": "ال 3000 ده السعر المناسب اللي يغطي التكاليف",
+   "meaning": "The 3,000 is the price that covers costs.",
+   "use": [
+    "term"
+   ],
+   "pillar": "pricing",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 27 Nov",
+    "date": "2026-11-27"
+   },
+   "publish": "internal",
+   "note": "His cost-floor reasoning, said plainly.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-136",
+   "phrase": "وامتى اقول له السعر وامتى لو ضغط على السعر ما اقولوش",
+   "meaning": "And when do I say the price, and when he pushes on the price, when do I not say it.",
+   "use": [
+    "objection"
+   ],
+   "pillar": "pricing",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 27 Nov",
+    "date": "2026-11-27"
+   },
+   "publish": "internal",
+   "note": "The negotiation question he asks himself. The answer is not in the corpus.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-137",
+   "phrase": "ما عندناش لسه ريفيوهات وكومنتات وشكاوي",
+   "meaning": "We don't have reviews, comments or complaints yet.",
+   "use": [
+    "problem_name"
+   ],
+   "pillar": "selling_clients",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 5 Dec",
+    "date": "2026-12-05"
+   },
+   "publish": "internal",
+   "note": "His own admission of the proof gap. Do not publish as a client-facing line.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-138",
+   "phrase": "لو انا مش بتنازل بفلوس لا، ده انا بطلب حاجة في المقابل",
+   "meaning": "I'm not giving away money: I'm asking for something in return.",
+   "use": [
+    "rule",
+    "proof"
+   ],
+   "pillar": "selling_clients",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 5 Dec",
+    "date": "2026-12-05"
+   },
+   "publish": "safe",
+   "note": "How he frames a discount that buys a video review.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-139",
+   "phrase": "خلاص اعملي فيديو ريفيو",
+   "meaning": "Make me a video review, bring me two or three who record one.",
+   "use": [
+    "cta"
+   ],
+   "pillar": "selling_clients",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 5 Dec",
+    "date": "2026-12-05"
+   },
+   "publish": "safe",
+   "note": "The ask that follows it: two or three recorded reviews in exchange for the discount.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-140",
+   "phrase": "فلازم السوشيال ميديا بتاعتي تبقى فيها نجاح واضح",
+   "meaning": "My social media has to show clear success.",
+   "use": [
+    "proof"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 29 Nov",
+    "date": "2026-11-29"
+   },
+   "publish": "safe",
+   "note": "Why the social presence matters: it is the success the buyer checks before the first conversation.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-141",
+   "phrase": "هيثق فيا، ممكن يسمعني ويديني فرصه",
+   "meaning": "He'll trust me; he might listen to me and give me a chance.",
+   "use": [
+    "proof"
+   ],
+   "pillar": "content_social",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 29 Nov",
+    "date": "2026-11-29"
+   },
+   "publish": "safe",
+   "note": "What the proof is for.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-142",
+   "phrase": "ناس ممكن تاخد الريسك معاهم",
+   "meaning": "People who might take the risk with them.",
+   "use": [
+    "proof"
+   ],
+   "pillar": "selling_clients",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 5 Dec",
+    "date": "2026-12-05"
+   },
+   "publish": "safe",
+   "note": "What a buyer is actually looking for: someone to share the risk.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-143",
+   "phrase": "ولو انت مش محتاجها او انت ماديا مش مستعدلها دلوقتي بس تقدر ترشح الموضوع ده لناس",
+   "meaning": "If you don't need it, or you're not financially ready for it now, you can still pass this on to people.",
+   "use": [
+    "cta"
+   ],
+   "pillar": "outreach",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 6 Dec",
+    "date": "2026-12-06"
+   },
+   "publish": "safe",
+   "note": "A referral ask that works on the people who say no. The clearest CTA in the corpus.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-144",
+   "phrase": "هو بيبقى استثمار في نفسك اكتر او في وقتك",
+   "meaning": "It's more of an investment in yourself, or in your time.",
+   "use": [
+    "proof",
+    "headline"
+   ],
+   "pillar": "selling_clients",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 6 Dec",
+    "date": "2026-12-06"
+   },
+   "publish": "safe",
+   "note": "The reframe he offers instead of arguing about price.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-145",
+   "phrase": "هل المدرب اللي انت هتديهولي هكون انا عارفه ولا لا؟",
+   "meaning": "The trainer you're giving me, will I know him or not?",
+   "use": [
+    "objection"
+   ],
+   "pillar": "selling_clients",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 6 Dec",
+    "date": "2026-12-06"
+   },
+   "publish": "safe",
+   "note": "A real question a prospect asked him, quoted in his own retelling.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-146",
+   "phrase": "ايه اللي يخليني اثق في المدرب اللي انت هترشحهولي؟",
+   "meaning": "What makes me trust the trainer you're recommending?",
+   "use": [
+    "objection"
+   ],
+   "pillar": "selling_clients",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 6 Dec",
+    "date": "2026-12-06"
+   },
+   "publish": "safe",
+   "note": "The trust objection in the buyer's words.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-147",
+   "phrase": "وانا مش عايز اصلا اكون استشاري، انا عندي خبرة في الحتة دي",
+   "meaning": "I don't want to be a consultant at all. I have experience in this area.",
+   "use": [
+    "identity"
+   ],
+   "pillar": "positioning",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 11 Dec",
+    "date": "2026-12-11"
+   },
+   "publish": "safe",
+   "note": "How he refuses a label while claiming the ground under it.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-148",
+   "phrase": "هي اول خطوه من خطوات التدريب",
+   "meaning": "It is the first step of the training.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "training_design",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 11 Dec",
+    "date": "2026-12-11"
+   },
+   "publish": "safe",
+   "note": "Said of the diagnosis.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-149",
+   "phrase": "مش هتاخد تدريب غير لما تكون عملت التشخيص",
+   "meaning": "You don't get training until you've done the diagnosis.",
+   "use": [
+    "rule",
+    "cta"
+   ],
+   "pillar": "training_design",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 11 Dec",
+    "date": "2026-12-11"
+   },
+   "publish": "safe",
+   "note": "The onboarding gate, in his words.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-150",
+   "phrase": "اكتشفت ان الكلام ده صعب والناس بتاخده بطريقه مش بتاخد الكلام ده بجديه",
+   "meaning": "I found that this talk is hard, and people take it in a way that doesn't take it seriously.",
+   "use": [
+    "problem_name"
+   ],
+   "pillar": "training_design",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 4 Dec",
+    "date": "2026-12-04"
+   },
+   "publish": "safe",
+   "note": "His own objection to the word 'diagnosis' as a sales word.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-151",
+   "phrase": "فانت هتخشي تشخيص هتكتشفي ان انت مش عميل",
+   "meaning": "So you'll come into a diagnosis and find out you're not a client.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "positioning",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 13 Dec",
+    "date": "2026-12-13"
+   },
+   "publish": "safe",
+   "note": "Said inside his own worked example (a hypothetical civil engineer who wants to open a small business), and the diagnosis is where she finds out.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-152",
+   "phrase": "لا عندك وقت ولا عندك خبرة ولا عندك فلوس",
+   "meaning": "You have no time, no experience and no money.",
+   "use": [
+    "problem_name"
+   ],
+   "pillar": "positioning",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 13 Dec",
+    "date": "2026-12-13"
+   },
+   "publish": "safe",
+   "note": "From the same worked example: no time, no experience, no money. The three things that make someone not a client yet.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-153",
+   "phrase": "بشتغل في التدريب الفردي، وتدريب جماعي ممكن ادرب شركه ادرب افراد",
+   "meaning": "I work in one-to-one training, and for group training I can train a company, train individuals.",
+   "use": [
+    "term",
+    "identity"
+   ],
+   "pillar": "positioning",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 26 Nov",
+    "date": "2026-11-26"
+   },
+   "publish": "unsure",
+   "note": "Conflicts with 13 Dec: 'Rakza is not a group-training company, I don't train'. Needs his pick before it is published.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-154",
+   "phrase": "احنا كأننا وسطاء زي المواقع بتاع الكورسات",
+   "meaning": "We're like brokers, like the course sites.",
+   "use": [
+    "term"
+   ],
+   "pillar": "positioning",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 5 Dec",
+    "date": "2026-12-05"
+   },
+   "publish": "unsure",
+   "note": "Conflicts with 13 Dec: 'the value isn't connecting a trainer to a trainee'. Needs his pick.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-155",
+   "phrase": "اسمي بدأ يعرف في طلبات بدأت تيجي",
+   "meaning": "My name started to be known; requests started coming.",
+   "use": [
+    "proof"
+   ],
+   "pillar": "goals_measurement",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 27 Nov",
+    "date": "2026-11-27"
+   },
+   "publish": "safe",
+   "note": "What he counts as early success.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-156",
+   "phrase": "مفيش معيار مقياس مش هنقارنه بموديلز تانيه",
+   "meaning": "There's no benchmark measure, we won't compare it to other models.",
+   "use": [
+    "rule"
+   ],
+   "pillar": "goals_measurement",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 27 Nov",
+    "date": "2026-11-27"
+   },
+   "publish": "safe",
+   "note": "His honest caveat about measurement.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-157",
+   "phrase": "اول واحدة هديه مجانيه ورقة سعر خدمتك في 10 دقايق",
+   "meaning": "The first one I'll give free: a pricing sheet for your service in 10 minutes.",
+   "use": [
+    "cta"
+   ],
+   "pillar": "selling_clients",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 27 Nov",
+    "date": "2026-11-27"
+   },
+   "publish": "safe",
+   "note": "His free deliverable, named and timed. The closest thing to a free consultation in the corpus.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-158",
+   "phrase": "كل ما افكر في حد اقول اكيد مش محتاجني",
+   "meaning": "Whenever I think of someone, I say he surely doesn't need me.",
+   "use": [
+    "problem_name"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 13 Dec",
+    "date": "2026-12-13"
+   },
+   "publish": "internal",
+   "note": "His own avoidance, said out loud. The most exact statement of the reader's inner objection; his, not theirs.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-159",
+   "phrase": "البزنس ده مناسب يعني لناس كبيرة وخبرة واغنياء",
+   "meaning": "This business suits big people, experienced people, rich people.",
+   "use": [
+    "objection"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 13 Dec",
+    "date": "2026-12-13"
+   },
+   "publish": "internal",
+   "note": "The false belief he catches himself holding. Usable as the reader's line, not as his.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-160",
+   "phrase": "انا بهرب منه",
+   "meaning": "I'm running away from it.",
+   "use": [
+    "problem_name"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 13 Dec",
+    "date": "2026-12-13"
+   },
+   "publish": "internal",
+   "note": "Two words for the behaviour he is trying to fix.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-161",
+   "phrase": "هو مش هيدفع لي فلوس، خلينا واقعيين",
+   "meaning": "He's not going to pay me, let's be realistic.",
+   "use": [
+    "objection"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 11 Dec",
+    "date": "2026-12-11"
+   },
+   "publish": "internal",
+   "note": "How he talks himself out of an ask.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-162",
+   "phrase": "صح ولا انا غلطان؟",
+   "meaning": "Right, or am I wrong?",
+   "use": [
+    "transition",
+    "headline"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 27 Nov (10 uses in the transcripts)",
+    "date": "2026-11-27"
+   },
+   "publish": "safe",
+   "note": "His signature check-question. It asks the reader to agree without telling them to.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-163",
+   "phrase": "اللي هو ايه؟",
+   "meaning": "Which is what?",
+   "use": [
+    "transition"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 27 Nov (16 uses in the transcripts)",
+    "date": "2026-11-27"
+   },
+   "publish": "safe",
+   "note": "How he stops a sentence to make someone name the thing.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-164",
+   "phrase": "حاجه شبه كده",
+   "meaning": "Something like that.",
+   "use": [
+    "transition"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 30 Nov (9 uses in the transcripts)",
+    "date": "2026-11-30"
+   },
+   "publish": "safe",
+   "note": "His softener. Do not use it where a number is needed.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-165",
+   "phrase": "زي ما انت قلت",
+   "meaning": "As you said.",
+   "use": [
+    "transition"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 27 Nov (19 uses in the transcripts)",
+    "date": "2026-11-27"
+   },
+   "publish": "safe",
+   "note": "How he credits a point before adding to it.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-166",
+   "phrase": "ما احنا اتفقنا",
+   "meaning": "But we agreed.",
+   "use": [
+    "transition"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 30 Nov (15 uses in the transcripts)",
+    "date": "2026-11-30"
+   },
+   "publish": "safe",
+   "note": "His reminder that closes an argument.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-167",
+   "phrase": "انا مش عارف",
+   "meaning": "I don't know.",
+   "use": [
+    "problem_name"
+   ],
+   "pillar": "mindset",
+   "source": {
+    "type": "transcript",
+    "ref": "voice note transcript, 11 Dec (68 uses in the transcripts)",
+    "date": "2026-12-11"
+   },
+   "publish": "internal",
+   "note": "The honest register he actually speaks in. Not a hook; a warning against writing confident copy he would never say.",
+   "match": "exact"
+  },
+  {
+   "id": "AR-168",
+   "phrase": "لو لقيتك بتكتب اللي انا قلته حرفيا هيترفض",
+   "meaning": "If I find you writing what I said, word for word, it's rejected.",
+   "use": [
+    "rule",
+    "objection"
+   ],
+   "pillar": "language_copy",
+   "source": {
+    "type": "voice_note",
+    "ref": "voice note 2026-11-28 15:22 (X)",
+    "date": "2026-11-28"
+   },
+   "publish": "safe",
+   "note": "The rejection rule, stated in advance.",
+   "match": "exact"
+  }
+ ],
+ "empty_slots": [
+  {
+   "concept": "Retainer or monthly package",
+   "why_empty": "Nothing in the transcripts. He sells a training that runs four to six days, and he uses 'اشتراك' for buying it, but there is no monthly arrangement and no phrase for one."
+  },
+  {
+   "concept": "Invoice, deposit or payment terms",
+   "why_empty": "Nothing. The nearest is 'التحويل يجيلي على طول' about a transfer arriving, which is not a payment-terms sentence."
+  },
+  {
+   "concept": "Urgency or scarcity",
+   "why_empty": "Nothing, and it is against his grain: he tells his assistant he is not in a hurry ('انا مش مستعجل'). The only urgency line in the whole bank is the book's example 'ما تفوّتش العرض'."
+  },
+  {
+   "concept": "Case study with a number",
+   "why_empty": "He has the review gap named in his own words ('ما عندناش لسه ريفيوهات'), and the book has a case-study chapter in English, but no client story of his with a result in it."
+  }
+ ],
+ "conflicts": [
+  {
+   "id": "C-1",
+   "topic": "Group training and companies",
+   "what": "On 26 Nov he says he works in one-to-one training and can also train a company and individuals ('بشتغل في التدريب الفردي، وتدريب جماعي ممكن ادرب شركه ادرب افراد'). On 13 Dec he says the opposite about Rakza ('راكزا مش شركة تدريب جماعي، انا مش بدرّب، انا بوصل الفرد انه يحقق هدفه').",
+   "why": "One reading: Rakza the business is not a group-training company, while he personally will still take a company engagement. The bank holds both, flagged unsure, until he picks."
+  },
+  {
+   "id": "C-2",
+   "topic": "What the business actually sells",
+   "what": "On 5 Dec he describes the model as being a broker between trainers and trainees ('احنا كأننا وسطاء زي المواقع بتاع الكورسات'). On 13 Dec he says the value is not connecting a trainer to a trainee ('قيمة المشروع مش توصيل مدرب بمتدرب').",
+   "why": "These are two different businesses in the same month. A hook written from the wrong one sells the wrong thing."
+  }
+ ]
+}

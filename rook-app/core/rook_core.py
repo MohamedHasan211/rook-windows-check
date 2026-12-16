@@ -101,6 +101,31 @@ def _layers(payload):
     return R.dispatch('/api/layers', payload)
 
 
+@cmd('watch')
+def _watch(payload):
+    """What the monitor sees with no accounts: the record, the kit, the bank, the platform pages."""
+    return R.dispatch('/api/watch', payload)
+
+
+@cmd('phrases')
+def _phrases(payload):
+    """His words bank: the phrases he actually uses, each with its source and the day it was read."""
+    return R.dispatch('/api/phrases', payload)
+
+
+@cmd('bank')
+def _bank(payload):
+    """The material bank: his fonts, marks, photographs, clips, music and templates, with the
+    licence, the date and where each came from."""
+    return R.dispatch('/api/bank', payload)
+
+
+@cmd('judge-piece')
+def _judge_piece(payload):
+    """The finished piece judged by its type's own table, from the measurements the window made."""
+    return R.dispatch('/api/judge-piece', payload)
+
+
 @cmd('api')
 def _api(payload):
     """Every route the old server had, through one dispatcher, so there is one implementation."""

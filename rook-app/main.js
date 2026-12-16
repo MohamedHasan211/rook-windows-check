@@ -384,6 +384,12 @@ function dailyJobs() {
       const line = (r && r.read && r.read.line) || (r && r.line) || '';
       return line || 'the read recorded nothing, and invented nothing';
     });
+    await job('watch', async function () {
+      /* the monitor: what can be seen with no accounts. It never claims a platform number. */
+      const w = await bridge.call('api', { route: 'watch' }, 120000);
+      const lines = ((w && w.watch) || []).map(function (x) { return x.what + ': ' + x.seen; });
+      return lines.length ? lines.join(' · ') : 'nothing to watch';
+    });
     await job('notification', async function () {
       const st = await bridge.call('state', {}, 180000);
       const duty = (st.assignment && (st.assignment.item || st.assignment.duty)) || 'Rook is ready.';
@@ -474,27 +480,132 @@ function applyLoginItem() {
 
 let notifyTimer = null;
 
+/* The reminder: a time and a line, and an honest record of whether the system took it.
+   It lives here, in the main process, so it fires with the window closed and after a restart: the
+   timer is rebuilt from the clock at every start, never carried in memory. */
+function reminderSettings() {
+  const s = settings();
+  return {
+    on: s.notify_on !== false,
+    at: String(s.notify_time || ''),
+    text: String(s.notify_text || ''),
+    last: s.notify_last || null
+  };
+}
+
+function recordReminder(ok, why) {
+  const s = settings();
+  s.notify_last = { at: new Date().toISOString(), ok: !!ok, why: String(why || '') };
+  writeJson(SETTINGS_FILE, s);
+  log('reminder ' + (ok ? 'shown' : 'not shown') + (why ? ': ' + why : ''));
+  return s.notify_last;
+}
+
+function fireReminder() {
+  return new Promise(function (resolve) {
+    const r = reminderSettings();
+    const body = r.text || 'Rook is ready.';
+    if (!Notification.isSupported()) {
+      resolve(recordReminder(false, 'this machine has no notification system that Electron can reach'));
+      return;
+    }
+    let settled = false;
+    const settle = function (ok, why) {
+      if (settled) return;
+      settled = true;
+      resolve(recordReminder(ok, why));
+    };
+    try {
+      const n = new Notification({ title: 'Rook', body: body, silent: false });
+      n.on('show', function () { settle(true, ''); });
+      n.on('failed', function (e, err) {
+        /* the system's own words, whatever shape they arrive in */
+        const bits = [];
+        if (err && err.message) bits.push(err.message);
+        if (e && e.error) bits.push(String(e.error));
+        if (err && !err.message) bits.push(String(err));
+        settle(false, bits.filter(Boolean).join(' · ') || 'the system refused it and said nothing');
+      });
+      n.show();
+      /* the system does not always say whether it took it: then it is not claimed */
+      setTimeout(function () { settle(false, 'the system did not confirm it was shown'); }, 5000);
+    } catch (e) {
+      settle(false, (e && e.message) || String(e));
+    }
+  });
+}
+
 function scheduleNotify() {
   if (notifyTimer) { clearTimeout(notifyTimer); notifyTimer = null; }
-  const t = String(settings().notify_time || '');
-  if (!/^\d{1,2}:\d{2}$/.test(t)) return;
+  const r = reminderSettings();
+  if (!r.on) { log('reminder off'); return; }
+  const t = r.at;
+  if (!/^\d{1,2}:\d{2}(:\d{2})?$/.test(t)) { log('reminder: no time set'); return; }
   const parts = t.split(':').map(Number);
   const now = new Date();
   const next = new Date(now);
-  next.setHours(parts[0], parts[1], 0, 0);
+  next.setHours(parts[0], parts[1], parts[2] || 0, 0);
   if (next <= now) next.setDate(next.getDate() + 1);
   const wait = Math.max(2000, next.getTime() - now.getTime());
-  log('notification scheduled for ' + next.toISOString());
+  reminderNext = next.toISOString();
+  log('reminder set for ' + reminderNext);
   notifyTimer = setTimeout(async function () {
-    try {
-      const st = await bridge.call('state', {}, 120000);
-      const duty = (st.assignment && (st.assignment.item || st.assignment.duty)) || 'Rook is ready.';
-      new Notification({ title: 'Rook', body: duty, silent: false }).show();
-      log('notification shown: ' + String(duty).slice(0, 90));
-    } catch (e) { log('notification failed: ' + (e && e.message || e)); }
+    await fireReminder();
     scheduleNotify();
   }, wait);
 }
+
+let reminderNext = '';
+
+ipcMain.handle('reminder:get', function () {
+  return Object.assign({ ok: true }, ipcHandlersReminder());
+});
+
+ipcMain.handle('reminder:set', function (evt, payload) {
+  payload = payload || {};
+  const s = settings();
+  if ('on' in payload) s.notify_on = !!payload.on;
+  if ('at' in payload) {
+    const at = String(payload.at || '').trim();
+    if (at && !/^\d{1,2}:\d{2}(:\d{2})?$/.test(at)) return { ok: false, why: 'A time looks like 09:30.' };
+    s.notify_time = at;
+  }
+  /* a Save with the box empty keeps the line he already wrote rather than wiping it */
+  if ('text' in payload) {
+    const said = String(payload.text || '').slice(0, 200);
+    if (said || !String(s.notify_text || '').trim()) s.notify_text = said;
+  }
+  writeJson(SETTINGS_FILE, s);
+  scheduleNotify();
+  return Object.assign({ ok: true }, ipcHandlersReminder());
+});
+
+/* a time a person reads, in his own local clock, with the day named */
+function humanTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const p = function (n) { return (n < 10 ? '0' : '') + n; };
+  const today = new Date();
+  const sameDay = d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth() &&
+    d.getDate() === today.getDate();
+  return (sameDay ? 'today' : days[d.getDay()] + ' ' + d.getDate() + ' ' + months[d.getMonth()]) +
+    ', ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+function ipcHandlersReminder() {
+  const r = reminderSettings();
+  return { on: r.on, at: r.at, text: r.text, next: reminderNext, next_human: humanTime(reminderNext),
+    last: r.last, last_human: r.last ? humanTime(r.last.at) : '',
+    supported: Notification.isSupported() };
+}
+
+ipcMain.handle('reminder:now', async function () {
+  const last = await fireReminder();
+  return Object.assign({ ok: true, last: last }, ipcHandlersReminder());
+});
 
 ipcMain.handle('notify:set', function (evt, payload) {
   const s = settings();
@@ -681,7 +792,9 @@ if (!gotLock) {
     startWorker();
     makeTray();
     applyLoginItem();
-    setTimeout(scheduleNotify, 4000);
+    /* the reminder does not wait on the core: it is set from the clock as soon as the app is up, so
+       a restart puts it back before anything else has answered */
+    scheduleNotify();
     app.on('activate', function () { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   });
   app.on('before-quit', function () {

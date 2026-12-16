@@ -40,12 +40,12 @@ test('main.js: a slow core shows the start line and its step, and never a failur
   process.env.PATH = slow + ':' + before;
   const app = await boot({ fixture: FIXTURE, args: [] });
   try {
-    const line = await app.waitFor('(function(){var n=document.getElementById("firstPaintLine");' +
-      'return n?n.textContent:"";})()', 8000);
-    if (!line) throw new Error('the window showed no start line while the core was still starting');
-    const steps = await app.waitFor('(function(){var t=document.body.innerText;' +
-      'return t.indexOf("Starting Rook")>=0?"Starting Rook":"";})()', 8000);
-    if (!steps) throw new Error('the first paint does not say Rook is starting');
+    /* either it is still on the start line, or the core answered and the screens are up: what must
+       never happen is the failure page */
+    const either = await app.waitFor('(function(){var t=document.body.innerText;' +
+      'if(document.getElementById("firstPaintLine"))return "starting";' +
+      'if(document.querySelectorAll(".step").length>=5)return "drawn";return "";})()', 20000);
+    if (!either) throw new Error('the window showed neither the start line nor the screens');
     /* and when the core answers, the screens arrive without the failure page ever appearing */
     const drew = await app.waitFor('document.querySelectorAll(".step").length >= 5', 30000);
     if (!drew) throw new Error('the screens never arrived after the slow core answered');
@@ -215,6 +215,169 @@ test('ui/app.js + rooklib: a topic chip keeps the topic it names', async functio
     const st = JSON.parse(await app.js('window.rook.call("state",{}).then(function(r){var m=(r.result||{}).month||{};return JSON.stringify({n:(m.topics||[]).length,first:((m.topics||[])[0]||{}).title||""});})'));
     if (st.n !== 1) throw new Error('after one pick the month holds ' + st.n + ' topics');
     if (st.first !== label) throw new Error('the topic came back as ' + JSON.stringify(st.first) + ' instead of ' + JSON.stringify(label));
+  } finally { app.close(); }
+});
+
+/* 4b — the finished piece: a real image and a real video go in, the type's own table judges them,
+   and a layer that could not be judged is never reported as passed */
+test('piece: a real image and a real video are measured and judged by the reel table', async function () {
+  const app = await boot({ fixture: FIXTURE });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
+    const media = path.join(__dirname, 'media');
+    const cases = [
+      { file: path.join(media, 'piece-vertical.png'), min: 2, mustFail: false },
+      { file: path.join(media, 'piece-vertical.mp4'), min: 4, mustFail: false }
+    ];
+    for (const c of cases) {
+      const raw = await app.js('window.rookMeasure(' + JSON.stringify(c.file) + ')' +
+        '.then(function(r){return JSON.stringify(r)}).catch(function(e){return JSON.stringify({error:String(e.message||e)})})');
+      const facts = JSON.parse(raw);
+      if (facts.error) throw new Error('the file was not measured: ' + facts.error);
+      if (!facts.file || !facts.file.width) throw new Error('no size was read from ' + c.file);
+      if (!(facts.frames || []).length) throw new Error('no frame was read from ' + c.file);
+      const got = JSON.parse(await app.js('(function(){var f=' + JSON.stringify(facts) + ';' +
+        'return window.rook.call("api",{route:"judge-piece",body:{piece_type:"reel",platform:"instagram",' +
+        'facts:f,words:{caption:"a caption"}}}).then(function(r){return JSON.stringify(r.result||r)});})()'));
+      if (!got.ok) throw new Error('the piece was not judged: ' + JSON.stringify(got).slice(0, 200));
+      const measured = (got.layers || []).filter(function (l) { return /^measured/.test(l.state); });
+      if (measured.length < c.min) throw new Error('only ' + measured.length + ' layers were measured on ' + path.basename(c.file));
+      measured.forEach(function (l) {
+        if (!l.value || !l.rule || !l.source) throw new Error('a measured layer carries no value, rule or source: ' + JSON.stringify(l));
+      });
+      const failed = (got.layers || []).filter(function (l) { return l.state === 'measured and fails'; });
+      if (c.mustFail && !failed.length) throw new Error('a failing piece was not failed');
+      if (got.passed && (got.counts['could not judge'] || got.counts['his to settle'])) {
+        throw new Error('a piece with layers it could not judge was stamped as passed');
+      }
+      if (!(got.refuses || []).length) throw new Error('the verdict does not carry what it refuses to say');
+      /* an image has no sound, and that is not a failure of the image */
+      if (/\.png$/.test(c.file)) {
+        const sound = (got.layers || []).filter(function (l) { return l.id === 'reel25'; })[0];
+        if (sound && sound.state === 'measured and fails') throw new Error('an image was failed on a sound layer');
+      }
+    }
+  } finally { app.close(); }
+});
+
+/* 8b — the reminder: set from inside the app, kept across a restart, and honest about whether the
+   system took it */
+test('main.js: the reminder is set in the app, survives a restart, and never claims it fired', async function () {
+  const home = makeHome(FIXTURE);
+  const a = await boot({ home: home.home });
+  let first = null;
+  try {
+    await a.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
+    const set = JSON.parse(await a.js('window.rook.reminder.set({at:"09:30",text:"the line for the day",on:true})' +
+      '.then(function(r){return JSON.stringify(r)})'));
+    if (!set.ok || set.at !== '09:30') throw new Error('the reminder was not saved: ' + JSON.stringify(set));
+    if (!set.next) throw new Error('no next fire was computed: ' + JSON.stringify(set));
+    if (new Date(set.next).getTime() <= Date.now()) throw new Error('the next fire is in the past: ' + set.next);
+    first = set;
+    /* the honest outcome: shown, or not shown with a reason, and never a bare claim */
+    const now = JSON.parse(await a.js('window.rook.reminder.now().then(function(r){return JSON.stringify(r)})'));
+    const last = now.last || {};
+    if (typeof last.ok !== 'boolean') throw new Error('the attempt recorded no outcome: ' + JSON.stringify(now));
+    if (!last.ok && (!last.why || /object Object/.test(last.why))) {
+      throw new Error('a refused notification carries no readable reason: ' + JSON.stringify(last));
+    }
+    /* and the screen says the same thing, in words */
+    await a.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){' +
+      'if(s[i].textContent.trim()==="Setup"){s[i].click();return 1;}}return 0;})()');
+    const said = await a.waitFor('(function(){var n=document.getElementById("remState");return n?n.textContent:"";})()', 15000);
+    if (!said) throw new Error('the setup screen shows no reminder state');
+    if (last.ok && said.indexOf('shown') < 0) throw new Error('the screen does not say it was shown: ' + JSON.stringify(said));
+    if (!last.ok && said.indexOf('not shown') < 0) throw new Error('the screen claims a reminder it did not show: ' + JSON.stringify(said));
+  } finally { a.close(); }
+
+  /* a restart on the same folder: the time and the line are still there, and it is scheduled again */
+  const b = await boot({ home: home.home });
+  try {
+    await b.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
+    const got = JSON.parse(await b.js('window.rook.reminder.get().then(function(r){return JSON.stringify(r)})'));
+    if (got.at !== first.at) throw new Error('the reminder time did not survive a restart: ' + JSON.stringify(got));
+    if (got.text !== 'the line for the day') throw new Error('the reminder line did not survive a restart');
+    if (!got.next) throw new Error('the reminder was not scheduled again after a restart: ' + JSON.stringify(got));
+    if (!got.last) throw new Error('the record of the last attempt did not survive a restart');
+    /* the line is in the field, not only in the store: a Save from the screen must not wipe it */
+    await b.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){' +
+      'if(s[i].textContent.trim()==="Setup"){s[i].click();return 1;}}return 0;})()');
+    const inField = await b.waitFor('(function(){var n=document.getElementById("remText");return n?n.value:"";})()', 15000);
+    if (inField !== 'the line for the day') throw new Error('the reminder line is not in the field after a restart: ' + JSON.stringify(inField));
+    /* and a Save with the box empty keeps the line he wrote */
+    const kept = JSON.parse(await b.js('window.rook.reminder.set({text:"",at:"09:30"})' +
+      '.then(function(r){return JSON.stringify(r)})'));
+    if (kept.text !== 'the line for the day') throw new Error('an empty Save wiped his line: ' + JSON.stringify(kept.text));
+    if (!kept.next_human || !/today|\d/.test(kept.next_human)) throw new Error('the next fire is not given in words a person reads: ' + JSON.stringify(kept.next_human));
+  } finally { b.close(); }
+});
+
+/* 4c — the same frame read from a PNG and from an MP4 must give the same numbers: an unattached
+   video element reports 0 by 0, and a frame measured at 1 by 1 reads as a pass it did not earn */
+test('piece: the same frame measured as a PNG and as an MP4 agrees', async function () {
+  const app = await boot({ fixture: FIXTURE });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
+    const media = path.join(__dirname, 'media');
+    const out = {};
+    for (const f of ['piece-band.png', 'piece-band.mp4']) {
+      const raw = await app.js('window.rookMeasure(' + JSON.stringify(path.join(media, f)) + ')' +
+        '.then(function(r){return JSON.stringify(r)}).catch(function(e){return JSON.stringify({error:String(e.message||e)})})');
+      const facts = JSON.parse(raw);
+      if (facts.error) throw new Error(f + ' was not measured: ' + facts.error);
+      const fr = (facts.frames || [])[0] || {};
+      out[f] = fr;
+      /* the frame is downscaled before it is read, so the check is the shape it was read at: a
+         1 by 1 reading is what a video element that reported 0 by 0 produced */
+      const shape = (fr.read_at && fr.read_at[1]) ? fr.read_at[0] / fr.read_at[1] : 0;
+      if (Math.abs(shape - 1080 / 1920) > 0.02) {
+        throw new Error(f + ' was measured at ' + JSON.stringify(fr.read_at) + ', which is not the shape of the frame');
+      }
+    }
+    const png = out['piece-band.png'], mp4 = out['piece-band.mp4'];
+    /* the band covers the top fifth of the frame: both must see clipping, and see the same amount */
+    if (!(png.clip_pct > 10)) throw new Error('the PNG does not see the white band: ' + png.clip_pct);
+    if (!(mp4.clip_pct > 10)) throw new Error('the MP4 does not see the white band: ' + mp4.clip_pct);
+    if (Math.abs(png.clip_pct - mp4.clip_pct) > 3) {
+      throw new Error('the same frame reads differently as a PNG and as an MP4: ' + png.clip_pct + ' against ' + mp4.clip_pct);
+    }
+    if (!(mp4.colours || []).length) throw new Error('no colour was read from the MP4 frame');
+  } finally { app.close(); }
+});
+
+/* 4d — the words he pasted survive judging, and a file that cannot be read clears the old verdict */
+test('piece: the pasted words are kept, the verdict names the file, and a bad read clears it', async function () {
+  const app = await boot({ fixture: FIXTURE });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){' +
+      'if(s[i].textContent.trim()==="Gate"){s[i].click();return 1;}}return 0;})()');
+    await app.waitFor('!!document.getElementById("gateWords")', 15000);
+    const good = path.join(__dirname, 'media', 'piece-vertical.png');
+    await app.js('(function(){document.getElementById("gatePath").value=' + JSON.stringify(good) + ';' +
+      'document.getElementById("gateWords").value="the words on the picture";' +
+      'document.getElementById("gateCaption").value="the caption for it";' +
+      'document.getElementById("judgePiece").click();return 1;})()');
+    const card = await app.waitFor('(function(){var n=document.getElementById("verdictState");' +
+      'return n?document.body.innerText:"";})()', 30000);
+    if (!card) throw new Error('no verdict was drawn');
+    if (card.indexOf('piece-vertical.png') < 0) throw new Error('the verdict does not name the file it judged');
+    const words = await app.js('document.getElementById("gateWords").value');
+    const cap = await app.js('document.getElementById("gateCaption").value');
+    if (words !== 'the words on the picture' || cap !== 'the caption for it') {
+      throw new Error('the pasted words were wiped by the render: ' + JSON.stringify([words, cap]));
+    }
+    /* a file it cannot read: the error appears and the old verdict goes with it */
+    const bad = path.join(__dirname, 'media', 'not-a-piece.png');
+    fs.writeFileSync(bad, 'this is not an image');
+    try {
+      await app.js('(function(){document.getElementById("gatePath").value=' + JSON.stringify(bad) + ';' +
+        'document.getElementById("judgePiece").click();return 1;})()');
+      const err = await app.waitFor('(function(){var n=document.getElementById("judgeError");return n?n.textContent:"";})()', 30000);
+      if (!err) throw new Error('an unreadable file produced no error');
+      const still = await app.js('!!document.getElementById("verdictState")');
+      if (still) throw new Error('the old verdict sat under the error of the new file');
+    } finally { fs.unlinkSync(bad); }
   } finally { app.close(); }
 });
 

@@ -83,6 +83,32 @@ if sl:
         if label == 'chrome':
             check(False, 'the string %r is chrome in the file that renders, so it must not be there' % k)
 
+# ---- the file that is labelled content and still puts words on the screen
+# rooklib is content: his words and the book's words live there. But the messages the screens print
+# are built in the same file, and they are chrome. Nothing proved that until now, because the file
+# was labelled content and skipped whole. This reads it as a syntax tree and checks only the strings
+# under the keys the screens print.
+import screen_strings  # noqa: E402
+rook = os.path.join(ROOT, 'core', 'rooklib.py')
+screen = screen_strings.screen_strings(rook)
+check(len(screen) > 100, 'the screen-string reader found only %d strings in rooklib, so it is not '
+      'reading the file' % len(screen))
+bad = screen_strings.arabic_screen_strings(rook)
+for b in bad[:10]:
+    check(False, 'a message the screen prints is in Arabic: line %d under %r: %r'
+          % (b['line'], b['key'], b['text'][:60]))
+check(not bad, 'rooklib prints %d Arabic strings on the screen' % len(bad))
+# and the reader would catch one: a synthetic file with an Arabic message must be flagged
+import tempfile
+sample = tempfile.NamedTemporaryFile('w', suffix='.py', delete=False, encoding='utf-8')
+sample.write("x = {'message': 'A reading needs the piece.', 'why': '\u0627\u0644\u0631\u0642\u0645'}\n")
+sample.close()
+try:
+    caught = screen_strings.arabic_screen_strings(sample.name)
+    check(len(caught) == 1, 'the reader did not catch an Arabic message in a synthetic file')
+finally:
+    os.unlink(sample.name)
+
 if fails:
     print('\n'.join(fails[:20]))
     sys.exit(1)

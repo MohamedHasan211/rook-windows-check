@@ -246,7 +246,21 @@
   ],
   "min_px": 14,
   "max_lines_headline": 3,
-  "max_lines_support": 3
+  "max_lines_support": 3,
+  "accent": {
+   "family": "Amiri",
+   "file": "ui/fonts/amiri-400-arabic.ttf",
+   "licence": "SIL Open Font License 1.1 (OFL-Amiri.txt ships beside the file)",
+   "source": "https://github.com/google/fonts/tree/main/ofl/amiri",
+   "checked": "2026-12-17",
+   "where": "the closing line only",
+   "uses_per_piece": 1,
+   "sizes": {
+    "min_px": 40
+   },
+   "why": "Aref Ruqaa was the other candidate and reads worse small: at 40px its letterforms close up and a closing line stops being readable. Amiri holds at phone size and still reads calligraphic, so it is the accent, at the closing line, once per piece.",
+   "refused": "Aref Ruqaa at body or closing size: the ruqaa overlaps make the line hard to read under 64px."
+  }
  },
  "layout": {
   "social": {

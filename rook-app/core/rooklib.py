@@ -443,6 +443,11 @@ def add_claim(title, url, date, quote, claim, test=None):
                                         'sentence you took it from. A paraphrase is not enough.'}
     if not re.match(r'^\d{4}-\d{2}-\d{2}$', date):
         return {'ok': False, 'message': 'The date you read it, as YYYY-MM-DD.'}
+    # a number with no origin does not get stored: it is the one thing that would make the tool
+    # look as if it invents numbers
+    origin = str(origin or 'typed by him').strip()
+    if origin not in ORIGINS:
+        return {'ok': False, 'message': 'Every number says where it came from: ' + ', '.join(ORIGINS) + '.'}
     data = read_json(SHELF_PATH, {}) or {'entries': _shelf_seed(), 'dropped': []}
     entry = {'id': 'claim-%s' % secrets.token_hex(4), 'kind': 'claim', 'title': title,
              'claim': str(claim or '').strip(), 'quote': quote[:600], 'url': url, 'date': date,
@@ -577,8 +582,11 @@ def judge_section():
     return out
 
 
+ORIGINS = ('typed by him', 'imported', 'measured')
+
+
 def add_piece_reading(pid, platform, reach, engagement, source, date,
-                      likes=None, comments=None, shares=None, saves=None):
+                      likes=None, comments=None, shares=None, saves=None, origin=None):
     """الأرقام بتتكتب بس لو معاها الصفحة اللي اتقريت منها والتاريخ."""
     pid = str(pid or '').strip()
     platform = str(platform or '').strip()
@@ -591,6 +599,11 @@ def add_piece_reading(pid, platform, reach, engagement, source, date,
                                         'no page is not a reading.'}
     if not re.match(r'^\d{4}-\d{2}-\d{2}$', date):
         return {'ok': False, 'message': 'The date you read it, as YYYY-MM-DD.'}
+    # a number with no origin does not get stored: it is the one thing that would make the tool
+    # look as if it invents numbers
+    origin = str(origin or 'typed by him').strip()
+    if origin not in ORIGINS:
+        return {'ok': False, 'message': 'Every number says where it came from: ' + ', '.join(ORIGINS) + '.'}
     vals = {}
     for k, v in (('reach', reach), ('engagement', engagement),
                  ('likes', likes), ('comments', comments),
@@ -606,8 +619,47 @@ def add_piece_reading(pid, platform, reach, engagement, source, date,
         vals[k] = num
     if not vals:
         return {'ok': False, 'message': 'Put in at least one number, or there is nothing to judge.'}
-    log_event(kind='piece_reading', pid=pid, platform=platform, source=source, date=date, **vals)
+    log_event(kind='piece_reading', pid=pid, platform=platform, source=source, date=date,
+              origin=origin, **vals)
     return {'ok': True, 'section': judge_section()}
+
+
+def watch_state():
+    """What the tool can watch with no accounts: his record, the kit, the bank's licences, and the
+    platform pages going past the day they were read. It says nothing about his platforms' numbers,
+    because it cannot see them and a greyed promise is still a promise."""
+    out = {'ok': True, 'watch': [], 'why': 'Nothing here reads a platform. These are the four things '
+           'this build can see on its own.'}
+    # 1. the record
+    ev = read_events()
+    pieces = [e for e in ev if e.get('kind') == 'piece']
+    out['watch'].append({'what': 'the record', 'seen': '%d pieces logged' % len(pieces),
+                         'state': 'holding' if pieces else 'empty'})
+    # 2. the kit
+    b = brand()
+    out['watch'].append({'what': 'the kit', 'seen': ('brand.json read, %d rules' % len(b.get('rules') or []))
+                         if b.get('ok') else ('the kit could not be read: %s' % (b.get('why') or '')),
+                         'state': 'holding' if b.get('ok') else 'broken'})
+    # 3. the bank's licences
+    try:
+        import bank as _bank
+        items = _bank.load()['items']
+        stale = [x for x in items if not x.get('date')]
+        out['watch'].append({'what': 'the bank', 'seen': '%d items, %d with no date' % (len(items), len(stale)),
+                             'state': 'needs him' if stale else 'holding'})
+    except Exception as e:  # noqa: BLE001
+        out['watch'].append({'what': 'the bank', 'seen': 'could not be read: %s' % e, 'state': 'broken'})
+    # 4. the platform pages against the day they were read
+    old = []
+    for spec in platform_specs():
+        chk = str(spec.get('checked') or spec.get('spec_read') or '')
+        if chk and chk < time.strftime('%Y-%m-%d', time.localtime(time.time() - 30 * 86400)):
+            old.append(spec.get('name') or spec.get('id'))
+    out['watch'].append({'what': 'the platform pages',
+                         'seen': ('%d past 30 days: %s' % (len(old), ', '.join(old[:4]))) if old
+                         else 'all read inside the last 30 days',
+                         'state': 'needs a read' if old else 'holding'})
+    return out
 
 
 def reply_block_state():
@@ -1241,6 +1293,30 @@ def off_topic_hits(words, ask=''):
         if hit:
             out.append({'what': what, 'why': o.get('why') or '', 'marker': hit})
     return out
+
+
+def accent_plan(words):
+    """Which line carries the calligraphic accent, from the kit's own rule: the closing line, once.
+
+    The type layer owns this, not taste: the kit names one accent face, one place for it, and one
+    use per piece. A piece with no closing line gets no accent and the plan says why.
+    """
+    b = brand()
+    t = (b.get('type') or {}) if b.get('ok') else {}
+    a = t.get('accent') or {}
+    if not a:
+        return {'used': False, 'why': 'The kit names no accent face, so nothing is set in one.'}
+    uses = int(a.get('uses_per_piece') or 1)
+    line = closing_question(str(words or '')) if 'closing_question' in globals() else None
+    if not line:
+        return {'used': False, 'family': a.get('family'), 'why': 'There is no closing line in this '
+                'piece, so the accent is not used. The kit allows %d use per piece, at the %s.'
+                % (uses, a.get('where') or 'closing line')}
+    return {'used': True, 'family': a.get('family'), 'where': a.get('where') or 'the closing line',
+            'uses': 1, 'max_uses': uses, 'line': line,
+            'sizes': a.get('sizes') or {}, 'licence': a.get('licence') or '',
+            'why': 'One use, at the closing line, because the kit says %d and the type layer is what '
+                   'holds it.' % uses}
 
 
 def brand_check(words, colors, shape, report, ask=''):
@@ -4308,6 +4384,48 @@ def dispatch(path, payload):
         res['definitions'] = layer_prompts.layers.field_definitions()
         return _json_passthrough(res)
 
+    if path == '/api/watch':
+        # what the monitor can see with the window closed and no accounts
+        return _json_passthrough(watch_state())
+
+    if path == '/api/phrases':
+        # the words bank: his own phrases, with their sources and dates, and the rules that keep an
+        # internal line out of client copy and an unverified one out of a hook
+        import phrases
+        action = str(payload.get('action') or 'search').strip()
+        if action == 'offers':
+            return _json_passthrough(phrases.offers(payload))
+        return _json_passthrough(phrases.search(payload.get('q') or ''))
+
+    if path == '/api/bank':
+        # the material bank: every item with its licence, its date and where it came from, and
+        # nothing usable in a piece until it has those three
+        import bank
+        action = str(payload.get('action') or 'list').strip()
+        if action == 'list':
+            return _json_passthrough(bank.listing(payload))
+        if action == 'add':
+            return _json_passthrough(bank.add(payload))
+        if action == 'update':
+            return _json_passthrough(bank.update(payload))
+        if action == 'remove':
+            return _json_passthrough(bank.remove(payload))
+        if action == 'scan':
+            return _json_passthrough(bank.scan())
+        return _json_passthrough({'ok': False, 'message': 'The bank does not do %r.' % action})
+
+    if path == '/api/judge-piece':
+        # the finished piece: the renderer measured the file, this applies the type's own table to
+        # what it measured. A layer that could not be judged is never reported as passed.
+        import piece_judge
+        _j = piece_judge.judge((payload.get('piece_type') or '').strip(),
+                               (payload.get('platform') or '').strip(),
+                               payload.get('facts') or {},
+                               payload.get('words') or {})
+        if isinstance(_j, dict):
+            _j['file_name'] = str(payload.get('file_name') or '')
+        return _json_passthrough(_j)
+
     if path == '/api/gate':
         res = gate_report((payload.get('path') or '').strip() or None,
                           (payload.get('platform') or '').strip() or None,
@@ -4616,7 +4734,8 @@ def dispatch(path, payload):
                                 payload.get('reach'), payload.get('engagement'),
                                 payload.get('source'), payload.get('date'),
                                 likes=payload.get('likes'), comments=payload.get('comments'),
-                                shares=payload.get('shares'), saves=payload.get('saves'))
+                                shares=payload.get('shares'), saves=payload.get('saves'),
+                                origin=payload.get('origin'))
         return _json_passthrough(res)
 
     if path == '/api/shelf':

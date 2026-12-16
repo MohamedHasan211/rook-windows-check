@@ -3,6 +3,8 @@
 @font-face{font-family:'Cairo';font-weight:400;src:url('fonts/cairo-400-arabic.woff2') format('woff2');unicode-range:U+0600-06FF}
 @font-face{font-family:'Cairo';font-weight:400;src:url('fonts/cairo-400-latin.woff2') format('woff2');unicode-range:U+0000-00FF}
 
+@font-face{font-family:'Amiri';font-weight:400;src:url('fonts/amiri-400-arabic.ttf') format('truetype');unicode-range:U+0600-06FF}
+
 :root{
   --cream:#F2E6CF; --panel:#FFFDF8; --line:#E2DCCB; --char:#24211D; --muted:#6B6459;
   --teal:#10504F; --teal-deep:#0B3B3A; --ochre:#D9A15C; --orange:#D85D00;

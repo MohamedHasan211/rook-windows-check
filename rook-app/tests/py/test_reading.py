@@ -40,3 +40,17 @@ if fails:
     print('\n'.join(fails))
     sys.exit(1)
 print('blank is not zero, and a typed zero is a zero')
+
+# ---- every number says where it came from, and a number with no known origin is not stored
+import importlib, os as _os
+_os.environ.setdefault('ROOK_DATA', _os.environ.get('ROOK_DATA', '/tmp/rook-origin-test'))
+r_ok = rooklib.add_piece_reading('p-origin', 'instagram', '120', '9', 'https://example.test/page',
+                                 '2026-12-17', origin='imported')
+check(r_ok.get('ok') is True, 'an imported reading was refused: %r' % (r_ok,))
+r_bad = rooklib.add_piece_reading('p-origin', 'instagram', '120', '9', 'https://example.test/page',
+                                  '2026-12-17', origin='invented by the tool')
+check(r_bad.get('ok') is False and 'where it came from' in (r_bad.get('message') or ''),
+      'a number with an invented origin was stored: %r' % (r_bad,))
+r_default = rooklib.add_piece_reading('p-origin', 'instagram', '120', '9', 'https://example.test/page',
+                                      '2026-12-17')
+check(r_default.get('ok') is True, 'a typed reading with no origin argument was refused')

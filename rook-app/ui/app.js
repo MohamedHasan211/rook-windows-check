@@ -805,13 +805,20 @@ function screenJudgment() {
     rc.appendChild(more);
     rc.appendChild(field('The page you read it on', txt('jrSource', 'https://…')));
     rc.appendChild(field('The date you read it', dateIn('jrDate')));
+    /* where the number came from travels with it: typed by him, imported from an export, or
+       measured by the tool. A number with no origin is not recorded. */
+    const orgSel = el('select', { id: 'jrOrigin' });
+    ['typed by him', 'imported', 'measured'].forEach(function (o) {
+      orgSel.appendChild(el('option', { value: o, text: o }));
+    });
+    rc.appendChild(field('Where the numbers came from', orgSel));
     rc.appendChild(el('button', { class: 'big-btn', type: 'button', onclick: async function () {
       const r = await api('piece-reading', {
         pid: document.getElementById('jrPid').value,
         platform: readPlat || '',
         reach: val('jrReach'), engagement: val('jrEng'),
         likes: val('jr_likes'), comments: val('jr_comments'), shares: val('jr_shares'), saves: val('jr_saves'),
-        source: val('jrSource'), date: val('jrDate')
+        source: val('jrSource'), date: val('jrDate'), origin: val('jrOrigin')
       });
       if (!r.ok) { toast(r.message || r.error || 'Not recorded.'); return; }
       S.state = await api('state'); toast('Recorded, with its page and its date.'); render();
@@ -968,6 +975,185 @@ function screenPlan() {
 
 /* ------------------------------------------------------------------ gate */
 
+/* ------------------------------------------------------------------ reading the finished piece
+   The window is the only part of Rook that can decode an image or a video, so the measuring
+   happens here and the rules stay in the core: this reads numbers off the file and nothing else.
+   A frame is downscaled before it is read, so a colour can drift by a point or two; the core
+   compares against the kit with that tolerance and never the other way round. */
+function measureFrame(img, width, height) {
+  /* an unattached video element reports 0 by 0 for width and height, so the size is passed in:
+     a frame measured at 1 by 1 is a measurement of nothing that then reads as a pass */
+  const nw = Number(width || img.naturalWidth || img.videoWidth || img.width || 0);
+  const nh = Number(height || img.naturalHeight || img.videoHeight || img.height || 0);
+  if (!(nw > 0) || !(nh > 0)) throw new Error('This frame reported no size, so it cannot be measured.');
+  const max = 480;
+  const scale = Math.min(1, max / Math.max(nw, nh));
+  const w = Math.max(1, Math.round(nw * scale));
+  const h = Math.max(1, Math.round(nh * scale));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, w, h);
+  const d = ctx.getImageData(0, 0, w, h).data;
+  const n = w * h;
+  let clip = 0, lum = 0, grad = 0;
+  const buckets = new Map();
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    const l = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    lum += l;
+    if (l > 0.98) clip += 1;
+    const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+    const got = buckets.get(key) || { n: 0, r: 0, g: 0, b: 0 };
+    got.n += 1; got.r += r; got.g += g; got.b += b;
+    buckets.set(key, got);
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 1; x < w; x++) {
+      const i = (y * w + x) * 4, j = i - 4;
+      const l1 = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+      const l0 = (0.2126 * d[j] + 0.7152 * d[j + 1] + 0.0722 * d[j + 2]) / 255;
+      grad += Math.abs(l1 - l0);
+    }
+  }
+  const colours = Array.from(buckets.values())
+    .sort(function (a, b) { return b.n - a.n; }).slice(0, 4)
+    .map(function (v) {
+      const hex = '#' + [v.r / v.n, v.g / v.n, v.b / v.n].map(function (x) {
+        return Math.round(x).toString(16).padStart(2, '0');
+      }).join('').toUpperCase();
+      return { hex: hex, share: +(v.n / n).toFixed(3) };
+    });
+  return { clip_pct: +(100 * clip / n).toFixed(2), mean_lum: +(lum / n).toFixed(3),
+    sharpness: +(grad / Math.max(1, n - h)).toFixed(4), colours: colours, read_at: [w, h] };
+}
+
+function loadImage(path) {
+  return new Promise(function (resolve, reject) {
+    const img = new Image();
+    img.onload = function () { resolve(img); };
+    img.onerror = function () { reject(new Error('The image could not be opened. It may not be an image this machine can read.')); };
+    img.src = 'file://' + path.replace(/\\/g, '/');
+  });
+}
+
+function seekFrame(v, t) {
+  return new Promise(function (resolve, reject) {
+    const done = function () { v.removeEventListener('seeked', done); resolve(); };
+    v.addEventListener('seeked', done);
+    v.currentTime = Math.min(Math.max(0, t), Math.max(0, (v.duration || 0) - 0.05));
+    setTimeout(function () { v.removeEventListener('seeked', done); resolve(); }, 4000);
+  });
+}
+
+async function measureFile(path) {
+  const isVideo = /\.(mp4|mov|m4v|webm|avi|mkv)$/i.test(String(path || ''));
+  if (!isVideo) {
+    const img = await loadImage(path);
+    const f = measureFrame(img, img.naturalWidth, img.naturalHeight);
+    return { kind: 'image', file: { width: img.naturalWidth, height: img.naturalHeight,
+      duration_s: null, fps: null }, frames: [f], audio: { has_track: null } };
+  }
+  const v = document.createElement('video');
+  v.preload = 'auto';
+  v.muted = true;
+  v.src = 'file://' + path.replace(/\\/g, '/');
+  await new Promise(function (resolve, reject) {
+    v.onloadedmetadata = function () { resolve(); };
+    v.onerror = function () { reject(new Error('The video could not be opened. Export it as H.264 MP4 and drop it again.')); };
+    setTimeout(function () { reject(new Error('The video did not open in time. Export it as H.264 MP4 and drop it again.')); }, 15000);
+  });
+  const dur = Number(v.duration) || 0;
+  const frames = [];
+  const points = [0, dur * 0.15, dur * 0.4, dur * 0.65, Math.max(0, dur - 0.1)];
+  for (const t of points) {
+    await seekFrame(v, t);
+    frames.push(measureFrame(v, v.videoWidth, v.videoHeight));
+  }
+  let audio = { has_track: null, peak_dbfs: null, rms_dbfs: null, clipped_samples: null };
+  try {
+    const buf = await (await fetch(v.src)).arrayBuffer();
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const decoded = await ac.decodeAudioData(buf.slice(0));
+    const ch = decoded.getChannelData(0);
+    let peak = 0, sum = 0, clipped = 0;
+    for (let i = 0; i < ch.length; i++) {
+      const a = Math.abs(ch[i]);
+      if (a > peak) peak = a;
+      if (a >= 0.999) clipped += 1;
+      sum += ch[i] * ch[i];
+    }
+    const db = function (x) { return x > 0 ? +(20 * Math.log10(x)).toFixed(1) : null; };
+    audio = { has_track: true, peak_dbfs: db(peak), rms_dbfs: db(Math.sqrt(sum / Math.max(1, ch.length))),
+      clipped_samples: clipped };
+    ac.close();
+  } catch (e) {
+    audio = { has_track: null, why: 'The sound could not be decoded from this file.' };
+  }
+  return { kind: 'video', file: { width: v.videoWidth, height: v.videoHeight, duration_s: dur,
+    fps: null }, frames: frames, audio: audio };
+}
+
+window.rookMeasure = measureFile;
+
+/* the verdict of a judged piece: what was measured, what is his, what could not be judged, and the
+   refusals printed on the screen rather than kept in a report */
+function verdictCard(r) {
+  const c = card('The verdict on the piece', (r.file_name ? r.file_name + '. ' : '') +
+    'Judged as ' + (r.piece_type || '') + (r.platform ? ' on ' + r.platform : '') +
+    (r.measured_on ? ', on ' + r.measured_on : '') + '. ' + r.measured + ' of the ' +
+    (r.layers || []).length + ' layers were measured; the rest are yours or could not be judged.');
+  const head = el('div', { class: 'trow', id: 'verdictState' });
+  head.appendChild(el('div', { class: 'role' + (r.passed ? '' : ' bad'), text: r.state }));
+  head.appendChild(el('div', { text: r.counts['measured and holds'] + ' measured and holding · ' +
+    r.counts['measured and fails'] + ' measured and failing · ' + r.counts['his to settle'] + ' yours · ' +
+    r.counts['could not judge'] + ' could not be judged' }));
+  c.appendChild(head);
+  (r.layers || []).forEach(function (L) {
+    if (L.state === 'his to settle' && !L.value) return;      /* the long tail of his calls */
+    const row = el('div', { class: 'trow', id: 'verdict-' + L.id });
+    row.appendChild(el('div', { class: 'role' + (L.state === 'measured and fails' ? ' bad' : ''), text: L.state }));
+    const box = el('div', {});
+    box.appendChild(el('div', { text: L.id + ' ' + L.name }));
+    if (L.value) box.appendChild(el('div', { class: 'src', text: L.value }));
+    if (L.rule) box.appendChild(el('div', { class: 'src', text: L.rule }));
+    if (L.source) box.appendChild(el('div', { class: 'src', text: 'Source: ' + L.source }));
+    if (L.fix) box.appendChild(el('div', { class: 'src', text: L.fix }));
+    if (L.why) box.appendChild(el('div', { class: 'src', text: L.why }));
+    row.appendChild(box);
+    c.appendChild(row);
+  });
+  const ref = el('div', { id: 'verdictRefuses' });
+  ref.appendChild(el('h3', { text: 'What this verdict does not say' }));
+  (r.refuses || []).forEach(function (t) { ref.appendChild(el('p', { class: 'hint', text: t })); });
+  c.appendChild(ref);
+  return c;
+}
+
+async function runJudge() {
+  const path = val('gatePath');
+  S.judgeError = '';
+  if (!path) { S.judgeError = 'Choose the piece first.'; S.pieceJudge = null; render(); return; }
+  toast('Reading the piece…');
+  let facts;
+  try {
+    facts = await measureFile(path);
+  } catch (e) {
+    /* the verdict on the last file must not sit under the error as if it were this file's */
+    S.pieceJudge = null;
+    S.judgeError = String((e && e.message) || e);
+    render();
+    return;
+  }
+  const r = await route('judge-piece', { file_name: String(path).split(/[\\/]/).pop(),
+    piece_type: S.layerType || 'design post',
+    platform: S.platform || '', facts: facts,
+    words: { on_screen: val('gateWords'), caption: val('gateCaption') } });
+  if (r && r.ok === false) { S.judgeError = r.why || 'The piece could not be judged.'; render(); return; }
+  S.pieceJudge = r;
+  render();
+}
+
 function screenGate() {
   const st = S.state || {};
   const s = el('div', { class: 'screen' });
@@ -998,6 +1184,19 @@ function screenGate() {
     render();
   };
   c.appendChild(el('button', { class: 'big-btn', type: 'button', onclick: function () { return runGate(); } }, ['Check it']));
+  /* the finished piece: the file is measured here and judged by the type's own table */
+  c.appendChild(el('h3', { text: 'The words, if you want them judged' }));
+  c.appendChild(el('p', { class: 'hint', text: 'Rook cannot read words off a picture. Paste them and they are measured; leave them out and the layers that need them say so instead of passing.' }));
+  const wOn = el('textarea', { id: 'gateWords', dir: 'auto', rows: '2', placeholder: 'the words on screen' });
+  const wCap = el('textarea', { id: 'gateCaption', dir: 'auto', rows: '2', placeholder: 'the caption' });
+  [wOn, wCap].forEach(function (t) {
+    t.style.cssText = 'width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;margin:6px 0';
+    c.appendChild(t);
+  });
+  c.appendChild(el('button', { class: 'big-btn', type: 'button', id: 'judgePiece', onclick: function () { return runJudge(); } },
+    ['Judge the piece']));
+  if (S.judgeError) c.appendChild(el('p', { class: 'hint bad', id: 'judgeError', text: S.judgeError }));
+  if (S.pieceJudge && S.pieceJudge.ok) c.appendChild(verdictCard(S.pieceJudge));
   if (S.gate) {
     const g = S.gate;
     const box = el('div', { style: 'margin-top:14px' });
@@ -1072,6 +1271,163 @@ function screenGate() {
 
 /* ------------------------------------------------------------------ record (shelf, memory, brand) */
 
+/* the material bank: his fonts, marks, photographs, clips, music and templates. An item is usable
+   in a piece only with a licence, the day it was read or granted, and where it came from; the card
+   shows what each one is missing rather than hiding it. */
+function bankCard() {
+  const b = S.bank || { items: [] };
+  const c = card('The material bank', b.rule || 'Every item with a licence, a date and where it came from. Nothing is usable in a piece without those three.');
+  c.appendChild(el('div', { class: 'row' }, [
+    txt('bankQ', 'search the bank'),
+    el('button', { class: 'btn', type: 'button', id: 'bankSearch', onclick: function () { return loadBank(val('bankQ')); } }, ['Search']),
+    el('button', { class: 'btn ghost', type: 'button', id: 'bankScan', onclick: function () { return scanBank(); } }, ['Scan the kit folder'])
+  ]));
+  c.appendChild(el('p', { class: 'hint', id: 'bankCount', text: (b.count || 0) + ' items, ' +
+    (b.usable || 0) + ' usable. ' + ((b.count || 0) - (b.usable || 0)) + ' kept and not usable yet.' }));
+  (b.items || []).forEach(function (it) {
+    const row = el('div', { class: 'trow', id: 'bank-' + it.id });
+    row.appendChild(el('div', { class: 'role' + (it.usable ? '' : ' bad'), text: it.usable ? 'usable' : 'not usable' }));
+    const box = el('div', {});
+    box.appendChild(el('div', { text: it.name + ' · ' + (it.kind || 'no kind') }));
+    box.appendChild(el('div', { class: 'src', text: (it.licence || 'no licence') + ' · ' +
+      (it.date || 'no date') + ' · ' + (it.from || 'no source') }));
+    if ((it.missing || []).length) box.appendChild(el('div', { class: 'src', text: 'missing: ' + it.missing.join(', ') }));
+    if (it.path) box.appendChild(el('div', { class: 'src', text: it.path }));
+    box.appendChild(el('div', { class: 'row' }, [
+      el('button', { class: 'btn ghost', type: 'button', onclick: function () { return fillBankForm(it); } }, ['Fill it in'])
+    ]));
+    row.appendChild(box);
+    c.appendChild(row);
+  });
+  /* one form, used to add and to fill in what the kit scan found */
+  const f = el('div', { id: 'bankForm' });
+  f.appendChild(el('h3', { text: S.bankEdit ? ('Filling in ' + S.bankEdit.name) : 'Add an item' }));
+  f.appendChild(field('The name', txt('bkName', 'Cairo 700')));
+  const ks = el('select', { id: 'bkKind' });
+  ['font', 'mark', 'photo', 'clip', 'music', 'template', 'other'].forEach(function (k) {
+    ks.appendChild(el('option', { value: k, text: k }));
+  });
+  f.appendChild(field('What it is', ks));
+  f.appendChild(field('The licence', txt('bkLicence', 'SIL Open Font License 1.1')));
+  f.appendChild(field('The day it was read or granted', dateIn('bkDate')));
+  f.appendChild(field('Where it came from', txt('bkFrom', 'fonts.google.com, or the invoice number')));
+  f.appendChild(el('div', { class: 'row' }, [
+    el('button', { class: 'btn ghost', type: 'button', onclick: async function () {
+      const r = await window.rook.pickFile();
+      if (r.ok) document.getElementById('bkPath').value = r.path;
+    } }, ['Choose the file']),
+    txt('bkPath', 'or the path')
+  ]));
+  f.appendChild(el('button', { class: 'btn', type: 'button', id: 'bkSave', onclick: function () { return saveBankItem(); } },
+    [S.bankEdit ? 'Save the fields' : 'Add it to the bank']));
+  c.appendChild(f);
+  return c;
+}
+
+async function loadBank(q) {
+  S.bank = await route('bank', { action: 'list', q: q || '' });
+  render();
+}
+
+async function scanBank() {
+  const r = await route('bank', { action: 'scan' });
+  S.bank = await route('bank', { action: 'list' });
+  toast(r.added ? (r.added + ' found in the kit folder, none of them usable until the licence is written.') :
+    'Nothing new in the kit folder.');
+  render();
+}
+
+function fillBankForm(it) {
+  S.bankEdit = it;
+  render();
+  const set = function (id, v) { const n = document.getElementById(id); if (n) n.value = v || ''; };
+  set('bkName', it.name); set('bkKind', it.kind); set('bkLicence', it.licence);
+  set('bkDate', it.date); set('bkFrom', it.from); set('bkPath', it.path);
+}
+
+async function saveBankItem() {
+  const payload = { action: S.bankEdit ? 'update' : 'add', id: S.bankEdit ? S.bankEdit.id : '',
+    name: val('bkName'), kind: val('bkKind'), licence: val('bkLicence'), date: val('bkDate'),
+    from: val('bkFrom'), path: val('bkPath') };
+  const r = await route('bank', payload);
+  if (r && r.ok === false) { toast(r.message || 'That item was not saved.'); return; }
+  S.bankEdit = null;
+  S.bank = await route('bank', { action: 'list' });
+  toast(r.item && r.item.usable ? 'Saved, and usable in a piece.' : 'Saved. It is still missing something before a piece may use it.');
+  render();
+}
+
+/* the words bank: his own phrases. The rules are on the card, not buried: an internal line is
+   never client copy, an unverified one is never a hook, and where he has no phrase the tool says
+   so and offers nothing. */
+function phrasesCard() {
+  const b = S.phrases || {};
+  const c = card('The words bank', 'The phrases he actually uses, each with its source and the day it was read. The tool picks from these and never invents one.');
+  if (!b.loaded) {
+    c.appendChild(el('p', { class: 'hint bad', id: 'phrasesEmpty',
+      text: b.why || 'The words bank has not been loaded yet.' }));
+    return c;
+  }
+  const k = b.counts || {};
+  c.appendChild(el('p', { class: 'hint', id: 'phrasesCount', text: (k.total || 0) + ' phrases · ' +
+    (k.unverified || 0) + ' quoted second-hand · ' + (k.msa || 0) + ' MSA, his reference for what not ' +
+    'to write · ' + (k.internal || 0) + ' internal, never client copy · ' + (k.unsure || 0) +
+    ' need his eye · ' + (k.empty_slots || 0) + ' concepts he has no phrase for' }));
+  c.appendChild(el('div', { class: 'row' }, [
+    txt('phQ', 'search his words'),
+    el('button', { class: 'btn', type: 'button', id: 'phSearch', onclick: function () { return loadPhrases(val('phQ')); } }, ['Search'])
+  ]));
+  (b.rules || []).forEach(function (r) { c.appendChild(el('p', { class: 'src', text: '· ' + r })); });
+  const rows = (b.rows || []).slice(0, 40);
+  rows.forEach(function (r) {
+    const bad = r.check === 'unverified' || r.publish === 'internal' || r.register === 'MSA';
+    const row = el('div', { class: 'trow', id: 'ph-' + r.id });
+    row.appendChild(el('div', { class: 'role' + (bad ? ' bad' : ''), text: r.check === 'unverified' ? 'unverified'
+      : r.publish === 'internal' ? 'internal' : r.register === 'MSA' ? 'MSA' : (r.publish || 'safe') }));
+    const box = el('div', {});
+    box.appendChild(el('div', { dir: 'rtl', text: r.phrase }));
+    box.appendChild(el('div', { class: 'src', text: (r.use || []).join(', ') + ' · ' + r.pillar +
+      ' · ' + r.source + ' · read ' + r.read_date }));
+    row.appendChild(box);
+    c.appendChild(row);
+  });
+  if ((b.counts || {}).shown > rows.length) {
+    c.appendChild(el('p', { class: 'hint', text: 'Showing ' + rows.length + ' of ' + b.counts.shown + '. Search to narrow it.' }));
+  }
+  const o = S.phrasesOffer;
+  if (o) {
+    const box = el('div', { id: 'phrasesOffer' });
+    box.appendChild(el('h3', { text: 'What the bank offers for ' + (o.use || 'a hook') }));
+    if (o.empty) {
+      box.appendChild(el('p', { class: 'hint bad', text: o.empty + '. ' + (o.why || '') }));
+    }
+    (o.offers || []).slice(0, 8).forEach(function (r) {
+      box.appendChild(el('div', { class: 'trow' }, [
+        el('div', { class: 'role', text: 'offered' }),
+        el('div', {}, [el('div', { dir: 'rtl', text: r.phrase }),
+          el('div', { class: 'src', text: r.source + ' · read ' + r.read_date })])]));
+    });
+    (o.refused || []).slice(0, 6).forEach(function (r) {
+      box.appendChild(el('div', { class: 'trow' }, [
+        el('div', { class: 'role bad', text: 'refused' }),
+        el('div', {}, [el('div', { dir: 'rtl', text: r.phrase }), el('div', { class: 'src', text: r.why })])]));
+    });
+    c.appendChild(box);
+  }
+  return c;
+}
+
+async function loadPhrases(q) {
+  S.phrases = await route('phrases', { action: 'search', q: q || '' });
+  render();
+}
+
+async function offerPhrases(use, purpose) {
+  S.phrasesOffer = await route('phrases', { action: 'offers', use: use, purpose: purpose || 'hook',
+    pillar: (S.state && S.state.assignment && S.state.assignment.pillar) || '' });
+  render();
+}
+
 function screenRecord() {
   const st = S.state || {};
   const s = el('div', { class: 'screen' });
@@ -1079,6 +1435,8 @@ function screenRecord() {
   s.appendChild(el('p', { class: 'sub', text: 'What Rook remembers, what it checks before it states a number, and the brand rules it reads.' }));
   add(s, organLine('memory'));
 
+  s.appendChild(bankCard());
+  s.appendChild(phrasesCard());
   const sh = st.shelf || {};
   const sc = card('The shelf', sh.note || 'What Rook checks before it states a number.');
   const entries = sh.entries || [];
@@ -1239,12 +1597,66 @@ function screenReview() {
 
 /* ------------------------------------------------------------------ setup (platforms, notification, self-check, update) */
 
+async function loadReminder() {
+  try { S.reminder = await window.rook.reminder.get(); } catch (e) { S.reminder = {}; }
+}
+
+async function saveReminder() {
+  const r = await window.rook.reminder.set({ at: val('remAt'), text: val('remText'), on: (S.remOn !== false) });
+  if (r && r.ok === false) { toast(r.why || 'That time could not be saved.'); return; }
+  S.reminder = r;
+  render();
+}
+
+async function sendReminderNow() {
+  const r = await window.rook.reminder.now();
+  S.reminder = r;
+  render();
+  const last = (r && r.last) || {};
+  toast(last.ok ? 'The system showed it.' : ('The system did not show it: ' + (last.why || 'no reason recorded')));
+}
+
 function screenSetup() {
   const st = S.state || {};
   const s = el('div', { class: 'screen' });
   s.appendChild(el('h1', { text: 'Setup' }));
-  s.appendChild(el('p', { class: 'sub', text: 'The accounts you open, the one notification, the checks, and the update.' }));
+  s.appendChild(el('p', { class: 'sub', text: 'The accounts you open, the reminder, the checks, and the update.' }));
   add(s, organLine('arteries'));
+
+  /* the reminder: a time and a line. It is kept by the window that stays open in the tray, so it
+     fires whether or not the window was ever opened that day, and it says plainly whether the
+     system took it rather than claiming it did. */
+  const rem = S.reminder || {};
+  const rc = card('The reminder', 'One line at one time, from the tray. It fires with the window closed, and after a restart it is set again from the clock.');
+  rc.appendChild(field('The time', (function () {
+    const t = el('input', { id: 'remAt', type: 'time', value: rem.at || '' });
+    t.style.cssText = 'padding:9px 11px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff';
+    return t;
+  })()));
+  const remTextInput = el('input', { type: 'text', id: 'remText', placeholder: 'one line, in your words' });
+  remTextInput.value = rem.text || '';
+  rc.appendChild(field('The line', remTextInput));
+  const onBtn = el('button', { class: 'chip', type: 'button', id: 'remOn',
+    'aria-pressed': String(rem.on !== false), onclick: function () {
+      S.remOn = !(S.remOn !== false);
+      onBtn.setAttribute('aria-pressed', String(S.remOn));
+      onBtn.textContent = S.remOn ? 'On' : 'Off';
+    } }, [rem.on !== false ? 'On' : 'Off']);
+  S.remOn = rem.on !== false;
+  rc.appendChild(el('div', { class: 'chips' }, [onBtn]));
+  rc.appendChild(el('div', { class: 'row' }, [
+    el('button', { class: 'btn', type: 'button', id: 'remSave', onclick: function () { return saveReminder(); } }, ['Save the reminder']),
+    el('button', { class: 'btn ghost', type: 'button', id: 'remNow', onclick: function () { return sendReminderNow(); } }, ['Send it now'])
+  ]));
+  const said = [];
+  if (rem.next) said.push('Next: ' + (rem.next_human || rem.next));
+  if (rem.last) {
+    said.push('Last attempt ' + (rem.last_human || String(rem.last.at || '').replace('T', ' ').slice(0, 16)) + ': ' +
+      (rem.last.ok ? 'shown' : 'not shown, ' + (rem.last.why || 'no reason recorded')));
+  }
+  if (rem.supported === false) said.push('This machine has no notification system Electron can reach, so the reminder cannot be shown.');
+  rc.appendChild(el('p', { class: 'hint', id: 'remState', text: said.join(' · ') || 'No reminder set yet.' }));
+  s.appendChild(rc);
 
   const r = st.reality || {};
   const pc = card('The platforms', 'Tick the ones you use. Each tick records the setup, not a read: this build cannot read a platform yet, and each row says so.');
@@ -1281,14 +1693,6 @@ function screenSetup() {
   });
   s.appendChild(specs);
 
-  const nc = card('The one notification', 'Local only: a Windows notification from Rook itself. Telegram stays out.');
-  nc.appendChild(el('h3', { text: 'When' }));
-  const times = ['06:00', '07:00', '08:00', '09:00', '18:00', '20:00'];
-  nc.appendChild(chips(times.map(function (t) { return { id: t, label: t }; }), (S.notify && S.notify.time) || '', function (t) {
-    window.rook.notify.set(t).then(function (res) { S.notify = res; toast('Set for ' + t + '.'); render(); });
-  }));
-  nc.appendChild(el('p', { class: 'note', text: 'It fires while Rook is open. Rook running its own day with nobody there is the feet, and they are not built yet.' }));
-  s.appendChild(nc);
 
   const wk = card('The daily run', 'Rook works while the window is closed: once a day, at a varying hour inside this window, it backs up the record, runs the checks, reads what it can, and sends the one notification.');
   const ws = S.worker || {};
@@ -1449,6 +1853,16 @@ const STEPS = [
 
 function go(screen) {
   S.screen = screen;
+  if (screen === 'record' && !S.bank) {
+    loadBank('').catch(function () {});
+    route('phrases', { action: 'search', q: '' }).then(function (r) { S.phrases = r; render(); })
+      .catch(function () {});
+  }
+  if (screen === 'setup') {
+    /* the reminder is kept by the window that stays open, so the screen asks it every time rather
+       than trusting what was read at start: a fire since then has to show up here */
+    loadReminder().then(function () { render(); });
+  }
   if (screen === 'piece' && !S.layers) {
     /* the layer table is read once, when the screen opens, not on every render */
     loadLayers().then(function () { render(); });
@@ -1459,7 +1873,7 @@ function go(screen) {
 function render() {
   const main = document.getElementById('main');
   const keep = {};
-  ['pWords', 'rStrangers', 'rRepeats', 'rObjection', 'mTheme', 'jrReach', 'jrEng', 'jrSource', 'jrDate',
+  ['pWords', 'gateWords', 'gateCaption', 'phQ', 'bankQ', 'bkName', 'bkKind', 'bkLicence', 'bkDate', 'bkFrom', 'bkPath', 'rStrangers', 'rRepeats', 'rObjection', 'mTheme', 'jrReach', 'jrEng', 'jrSource', 'jrDate', 'jrOrigin',
    'jr_likes', 'jr_comments', 'jr_shares', 'jr_saves', 'gatePath', 'gateText', 'shTitle', 'shUrl', 'shQuote',
    'shClaim', 'shTest', 'rClient', 'rGoal', 'rScores', 'rNo', 'rDate', 'pBudget'].forEach(function (id) {
     const n = document.getElementById(id);
@@ -1602,6 +2016,7 @@ async function boot() {
   step = 'notifications';
   startLine('Checking notifications.');
   S.notify = await window.rook.notify.status();
+  await loadReminder();
   step = 'the update folder';
   startLine('Checking the update folder.');
   const us = await window.rook.update.status();
