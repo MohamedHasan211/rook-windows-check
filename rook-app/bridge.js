@@ -1,0 +1,147 @@
+'use strict';
+/* The bridge to Rook's core: one JSON object per line over a pipe.
+
+   The window never sees an address and never opens a browser. It asks the bridge,
+   the bridge asks the core, the core answers with one JSON object. If the core
+   stops, the bridge says so in a sentence and can start it again. */
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const { spawn } = require('child_process');
+
+function bundledPython(appDir) {
+  const exe = process.platform === 'win32'
+    ? path.join(appDir, 'core', 'python', 'python.exe')
+    : path.join(appDir, 'core', 'python', 'python3');
+  try {
+    if (fs.existsSync(exe) && fs.statSync(exe).size > 0) return exe;
+  } catch (e) {}
+  return null;
+}
+
+function systemPython() {
+  return process.platform === 'win32' ? 'python' : 'python3';
+}
+
+function createBridge(opts) {
+  const appDir = opts.appDir;
+  const dataDir = opts.dataDir;
+  const log = opts.log || function () {};
+  const script = path.join(appDir, 'core', 'rook_core.py');
+
+  let child = null;
+  let seq = 0;
+  let buf = '';
+  const pending = new Map();
+  let lastError = '';
+  let started = 0;
+
+  function interpreter() {
+    const bundled = bundledPython(appDir);
+    return bundled ? { exe: bundled, kind: 'bundled' } : { exe: systemPython(), kind: 'system' };
+  }
+
+  function failAll(reason) {
+    pending.forEach(function (entry) { entry.reject(new Error(reason)); });
+    pending.clear();
+  }
+
+  function start() {
+    if (child) return { ok: true, already: true, interpreter: interpreter() };
+    const py = interpreter();
+    if (!fs.existsSync(script)) {
+      return { ok: false, error: 'The core file is missing: ' + script };
+    }
+    const env = Object.assign({}, process.env, {
+      ROOK_DATA: dataDir,
+      PYTHONDONTWRITEBYTECODE: '1',
+      PYTHONIOENCODING: 'utf-8'
+    });
+    try {
+      child = spawn(py.exe, [script], { cwd: path.join(appDir, 'core'), env: env, windowsHide: true });
+    } catch (e) {
+      lastError = e && e.message || String(e);
+      return { ok: false, error: 'The core could not start: ' + lastError };
+    }
+    started = Date.now();
+    log('core started: ' + py.exe + ' (' + py.kind + ') pid=' + child.pid);
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', function (chunk) {
+      buf += chunk;
+      let idx;
+      while ((idx = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, idx).trim();
+        buf = buf.slice(idx + 1);
+        if (!line) continue;
+        let msg;
+        try { msg = JSON.parse(line); } catch (e) { log('core said something that is not JSON: ' + line.slice(0, 200)); continue; }
+        const entry = pending.get(msg.id);
+        if (!entry) { log('core answered an id nobody asked for: ' + msg.id); continue; }
+        pending.delete(msg.id);
+        if (msg.ok) entry.resolve(msg.result);
+        else entry.reject(Object.assign(new Error(msg.error || 'the core refused'), { trace: msg.trace }));
+      }
+    });
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', function (d) { log('core stderr: ' + String(d).trim().slice(0, 500)); });
+    child.on('exit', function (code, signal) {
+      log('core exited code=' + code + ' signal=' + signal);
+      child = null;
+      failAll('The core stopped (code ' + code + ').');
+    });
+    child.on('error', function (e) {
+      lastError = e && e.message || String(e);
+      log('core spawn error: ' + lastError);
+    });
+    return { ok: true, interpreter: py };
+  }
+
+  function call(cmd, payload, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      if (!child) {
+        const r = start();
+        if (!r.ok) return reject(new Error(r.error));
+      }
+      const id = ++seq;
+      const timer = setTimeout(function () {
+        if (pending.has(id)) {
+          pending.delete(id);
+          reject(new Error('The core did not answer "' + cmd + '" within ' +
+            Math.round((timeoutMs || 60000) / 1000) + ' seconds.'));
+        }
+      }, timeoutMs || 60000);
+      pending.set(id, {
+        resolve: function (v) { clearTimeout(timer); resolve(v); },
+        reject: function (e) { clearTimeout(timer); reject(e); }
+      });
+      try {
+        child.stdin.write(JSON.stringify({ id: id, cmd: cmd, payload: payload || {} }) + '\n');
+      } catch (e) {
+        pending.delete(id);
+        clearTimeout(timer);
+        reject(new Error('The core pipe is closed: ' + (e && e.message || e)));
+      }
+    });
+  }
+
+  function stop() {
+    if (!child) return;
+    try { child.stdin.end(); } catch (e) {}
+    try { child.kill(); } catch (e) {}
+    child = null;
+  }
+
+  function status() {
+    return {
+      running: !!child,
+      interpreter: interpreter(),
+      uptimeMs: started ? Date.now() - started : 0,
+      pending: pending.size,
+      lastError: lastError
+    };
+  }
+
+  return { start: start, call: call, stop: stop, status: status };
+}
+
+module.exports = { createBridge: createBridge, bundledPython: bundledPython };

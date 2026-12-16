@@ -1,0 +1,117 @@
+name: rook-core-smoke
+
+# Early Windows check for the Rook 2.0.0 Electron app: build it the way Rakza is built,
+# run the core smoke through the same bridge the screens will use, then open the window.
+# Nothing is published.
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: what arrived
+        shell: pwsh
+        run: |
+          Write-Host "runner image: $env:ImageOS $env:RUNNER_OS"
+          Write-Host "node: $(node --version)  npm: $(npm --version)"
+          Write-Host "system python on the image: $(python --version 2>&1)"
+          $app = Join-Path $env:GITHUB_WORKSPACE "rook-app"
+          Write-Host "files in the checkpoint: $((Get-ChildItem $app -Recurse -File).Count)"
+          Write-Host "VERSION: $((Get-Content (Join-Path $app 'VERSION'))[0])"
+      - name: 1 build it the way Rakza is built
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:GITHUB_WORKSPACE "rook-app"
+          Push-Location $app
+          Write-Host "--- node build/fetch-python.js ---"
+          node build/fetch-python.js 2>&1 | ForEach-Object { Write-Host $_ }
+          $c1 = $LASTEXITCODE
+          Write-Host "--- node build/assemble-app.js ---"
+          node build/assemble-app.js 2>&1 | ForEach-Object { Write-Host $_ }
+          $c2 = $LASTEXITCODE
+          Pop-Location
+          Write-Host "fetch-python exit: $c1, assemble-app exit: $c2"
+          if ($c1 -ne 0) { throw "fetch-python.js failed with $c1" }
+          if ($c2 -ne 0) { throw "assemble-app.js failed with $c2" }
+          $ver = ((Get-Content (Join-Path $app 'VERSION'))[0]).Trim()
+          $stage = Join-Path $app "build\out\Rook-$ver"
+          Write-Host "assembled folder: $stage"
+          if (-not (Test-Path (Join-Path $stage 'Rook.exe'))) { throw "no Rook.exe in $stage" }
+          $py = Join-Path $stage 'resources\app\core\python\python.exe'
+          Write-Host "bundled interpreter present: $(Test-Path $py)"
+          if (-not (Test-Path $py)) { throw "the bundled interpreter is not in resources\app\core\python" }
+          Write-Host "interpreter bytes: $((Get-Item $py).Length)"
+          Get-ChildItem (Join-Path $stage 'resources\app\core\python') -File |
+            Sort-Object Name | Select-Object -First 8 |
+            ForEach-Object { Write-Host "  core\python\$($_.Name) $($_.Length)" }
+          foreach ($z in @("Rook-Setup-$ver.zip", "Rook-App-$ver.zip")) {
+            $zp = Join-Path $app "build\out\$z"
+            Write-Host "$z : $(Test-Path $zp) $((Get-Item $zp -ErrorAction SilentlyContinue).Length) bytes"
+          }
+          Write-Host "--- build.json ---"
+          if (Test-Path (Join-Path $app 'build\out\build.json')) { Get-Content (Join-Path $app 'build\out\build.json') }
+          "ROOK_STAGE=$stage" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: 2 3 the core smoke, through the same bridge the screens will use
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:ROOK_STAGE "Rook.exe"
+          $out = Join-Path $env:RUNNER_TEMP "rook-smoke.txt"
+          $err = Join-Path $env:RUNNER_TEMP "rook-smoke.err.txt"
+          $p = Start-Process -FilePath $exe -ArgumentList "--core-smoke" -WorkingDirectory $env:ROOK_STAGE -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -Wait
+          Write-Host "Rook.exe --core-smoke exit code: $($p.ExitCode)"
+          Write-Host "--- ROOK-SMOKE output, verbatim ---"
+          if (Test-Path $out) { Get-Content $out }
+          if (Test-Path $err) { $e = Get-Content $err -Raw; if ($e) { Write-Host "--- stderr ---"; Write-Host $e } }
+          if (-not (Test-Path $out)) { throw "the smoke wrote no output at all" }
+          $text = Get-Content $out -Raw
+          $lines = $text -split "`n"
+          $startLine = ($lines | Where-Object { $_ -match 'ROOK-SMOKE start' } | Select-Object -First 1)
+          $interpLine = ($lines | Where-Object { $_ -match '\| Interpreter \|' } | Select-Object -First 1)
+          $engineLine = ($lines | Where-Object { $_ -match 'Engine tests' } | Select-Object -First 1)
+          $manifestLine = ($lines | Where-Object { $_ -match 'Manifest' } | Select-Object -First 1)
+          $summaryLine = ($lines | Where-Object { $_ -match 'ROOK-SMOKE self-check' } | Select-Object -First 1)
+          Write-Host "start line: $startLine"
+          Write-Host "interpreter line: $interpLine"
+          Write-Host "engine tests line: $engineLine"
+          Write-Host "manifest line: $manifestLine"
+          Write-Host "self-check line: $summaryLine"
+          if ($text -match 'ROOK-SMOKE FAILED') { throw "the core smoke reported a failure" }
+          if (-not $startLine) { throw "no ROOK-SMOKE start line" }
+          $json = $startLine.Substring($startLine.IndexOf('{'))
+          $started = $json | ConvertFrom-Json
+          Write-Host "interpreter exe: $($started.interpreter.exe)"
+          Write-Host "interpreter kind: $($started.interpreter.kind)"
+          if ($started.interpreter.kind -ne 'bundled') { throw "the core is not using the bundled interpreter: kind=$($started.interpreter.kind)" }
+          if (-not ($started.interpreter.exe -like '*core\python\python.exe')) { throw "the interpreter is not core\python\python.exe: $($started.interpreter.exe)" }
+          if ($interpLine -notmatch 'python\.exe 3\.12\.8') { throw "the interpreter line does not read python.exe 3.12.8: $interpLine" }
+          if ($summaryLine -notmatch '7 of 7 checks passed') { throw "the self-check is not 7 of 7: $summaryLine" }
+          if ($text -match 'ROOK-SMOKE FAIL \|') { throw "a self-check line is marked FAIL" }
+          if ($engineLine -notmatch '13') { throw "the engine tests line does not name 13 tests: $engineLine" }
+          if ($p.ExitCode -ne 0) { throw "Rook.exe --core-smoke exited $($p.ExitCode)" }
+      - name: 4 the window comes up and stays up
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:ROOK_STAGE "Rook.exe"
+          $p = Start-Process -FilePath $exe -WorkingDirectory $env:ROOK_STAGE -PassThru
+          $win = $null
+          for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep -Milliseconds 500
+            $proc = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+            if (-not $proc) { throw "Rook.exe exited within $($i * 0.5) seconds of starting" }
+            $proc.Refresh()
+            if ($proc.MainWindowHandle -ne 0) { $win = $proc; break }
+          }
+          if (-not $win) {
+            Get-Process -Id $p.Id | Select-Object Id, ProcessName, MainWindowTitle, MainWindowHandle | Format-List | Out-String | Write-Host
+            throw "the process stayed up but no window handle appeared within 20 seconds"
+          }
+          Write-Host "window: pid $($win.Id) handle $($win.MainWindowHandle) title '$($win.MainWindowTitle)'"
+          Start-Sleep -Seconds 5
+          $still = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+          if (-not $still) { throw "Rook.exe died within five seconds of showing its window" }
+          Write-Host "RESULT: the process stayed up and owns a window. What is drawn on it is not asserted here."
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
