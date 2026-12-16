@@ -73,7 +73,7 @@ function connect(url) {
 }
 
 /* ---------- an app folder a test can bend ---------- */
-const COPY = ['main.js', 'preload.js', 'bridge.js', 'worker.js', 'updater.js', 'package.json', 'VERSION', 'MANIFEST.json'];
+const COPY = ['main.js', 'preload.js', 'bridge.js', 'worker.js', 'updater.js', 'monitor.js', 'package.json', 'VERSION', 'MANIFEST.json'];
 const LINK = ['node_modules', 'core', 'seed', 'brand-src', 'platforms', 'tools', 'build'];
 
 function makeAppDir(mutate) {

@@ -80,6 +80,46 @@ def shape(item):
     return out
 
 
+def refusal(item):
+    """Why this item cannot go into a piece yet, in the words the screen shows, or ''."""
+    miss = missing(item)
+    if not miss:
+        return ''
+    return ('This file is in the material bank and cannot go into a piece yet. It needs: %s. '
+            'Write them on the bank card and it can be used.' % '; '.join(miss))
+
+
+def _key(path):
+    return os.path.normcase(os.path.abspath(str(path or '').strip()))
+
+
+def check_use(payload=None):
+    """The gate at the point of use: may this file go into a piece.
+
+    A file that is not in the bank is not the bank's to refuse, and it is not refused here. A file
+    that is in the bank is refused until it carries its licence, the day it was read or granted,
+    and where it came from, and the refusal names what is missing rather than saying no."""
+    payload = payload or {}
+    want = str(payload.get('path') or '').strip()
+    if not want:
+        return {'ok': True, 'in_bank': False, 'why': 'No file was named, so the bank has nothing to '
+                'refuse.'}
+    hit = None
+    for it in load()['items']:
+        p = str(it.get('path') or '').strip()
+        if p and _key(p) == _key(want):
+            hit = it
+            break
+    if hit is None:
+        return {'ok': True, 'in_bank': False}
+    why = refusal(hit)
+    if not why:
+        return {'ok': True, 'in_bank': True, 'item': shape(hit)}
+    return {'ok': False, 'in_bank': True, 'refused_by': 'the material bank',
+            'missing': missing(hit), 'item': shape(hit),
+            'why': why + ' Nothing was judged and nothing was filed.'}
+
+
 def add(payload, directory=None):
     d = load()
     name = str(payload.get('name') or '').strip()

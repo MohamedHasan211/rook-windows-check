@@ -1077,19 +1077,130 @@ test('Layers: a type walks from the pick to a stamped verdict, and a broken tabl
   } finally { app.close(); }
 });
 
+/* the monitor's tick: it never opens the reader window, never retries a failed read, and files
+   exactly one gap when the window was closed at its slot. Driven with fakes, so it needs no screen
+   and no window: the tick is the part that decides when to go in, and it is the part that must be
+   provable without waiting three hours for a real slot. */
+test('monitor.js: the tick never opens the window, never retries a failed read, one gap when closed', async function () {
+  const monitor = require('../monitor');
+  const src = fs.readFileSync(path.join(ROOT, 'monitor.js'), 'utf8');
+  if (/BrowserWindow/.test(src)) throw new Error('the tick can open a window: it holds a window handle');
+
+  /* a core that answers the three questions it is allowed and files what it is given, with a ledger
+     that behaves like the real one: once a gap is filed, that platform stops being due */
+  function fakeCore(platforms, due) {
+    const gaps = [];
+    const asked = [];
+    return {
+      gaps: gaps, asked: asked,
+      ask: async function (action, payload) {
+        asked.push(action);
+        if (action === 'seen') return { ok: true, platforms: platforms.slice() };
+        if (action === 'due') return { due: !!due[payload.platform] };
+        if (action === 'record') { gaps.push(payload); due[payload.platform] = false; return { ok: true }; }
+        throw new Error('the tick asked something it has no business asking: ' + action);
+      }
+    };
+  }
+
+  /* 1. the window is closed: no read at all, and exactly one gap on the platform that was due */
+  const c1 = fakeCore(['instagram', 'tiktok'], { instagram: true, tiktok: false });
+  const reads1 = [];
+  const out1 = await monitor.tick({ ask: c1.ask, windowOpen: function () { return false; },
+    read: async function (p) { reads1.push(p); return { ok: true }; }, log: function () {} });
+  if (reads1.length) throw new Error('the tick read with the window closed: ' + JSON.stringify(reads1));
+  if (c1.gaps.length !== 1) throw new Error('a closed window filed ' + c1.gaps.length + ' gaps, not one');
+  if (c1.gaps[0].gaps[0].said !== monitor.CLOSED) throw new Error('the gap does not say the window was closed: ' + JSON.stringify(c1.gaps[0]));
+  if (out1.closed.join() !== 'instagram') throw new Error('the tick did not report the closed window: ' + JSON.stringify(out1));
+
+  /* 2. a read that fails and files nothing is filed once by the tick, and the next tick does not
+     try again: a failure that is retried every five minutes is a retry, whatever it is called */
+  const c2 = fakeCore(['instagram'], { instagram: true });
+  let tries = 0;
+  const readFail = async function () { tries++; return { ok: false, why: 'the page could not be placed' }; };
+  await monitor.tick({ ask: c2.ask, windowOpen: function () { return true; }, read: readFail, log: function () {} });
+  await monitor.tick({ ask: c2.ask, windowOpen: function () { return true; }, read: readFail, log: function () {} });
+  if (tries !== 1) throw new Error('a failed read was tried ' + tries + ' times: it was retried');
+  if (c2.gaps.length !== 1) throw new Error('a failed read filed ' + c2.gaps.length + ' gaps, not one');
+  if (c2.gaps[0].gaps[0].said !== monitor.FAILED) throw new Error('the gap does not say the read failed: ' + JSON.stringify(c2.gaps[0]));
+
+  /* 3. a read that works files no gap, and asks nothing beyond seen, due and record */
+  const c3 = fakeCore(['instagram'], { instagram: true });
+  const out3 = await monitor.tick({ ask: c3.ask, windowOpen: function () { return true; },
+    read: async function () { return { ok: true, numbers: [{ name: 'reach', value: 3 }] }; }, log: function () {} });
+  if (c3.gaps.length) throw new Error('a good read filed a gap: ' + JSON.stringify(c3.gaps));
+  if (out3.read.join() !== 'instagram') throw new Error('a good read was not reported: ' + JSON.stringify(out3));
+  const odd = c3.asked.filter(function (a) { return a !== 'seen' && a !== 'due' && a !== 'record'; });
+  if (odd.length) throw new Error('the tick asked something beyond seen, due and record: ' + JSON.stringify(odd));
+});
+
+/* the material bank at the point of use: the card said nothing is usable in a piece without its
+   licence, its date and its source, and nothing enforced it. This drives the screen that puts a file
+   into a piece, with a file that is in the bank and has none of the three. */
+test('the gate: a file from the bank is refused until its licence, date and source are written', async function () {
+  const os = require('os');
+  const media = path.join(__dirname, 'media', 'piece-vertical.png');
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'rook-bankfix-'));
+  fs.cpSync(FIXTURE, fixture, { recursive: true });
+  fs.writeFileSync(path.join(fixture, 'bank.json'), JSON.stringify({
+    items: [{ id: 'bk-test0001', name: 'piece-vertical.png', kind: 'photo', path: media,
+      licence: '', date: '', from: '', notes: '', added: '2026-12-17' }], made: '2026-12-17' }));
+  const app = await boot({ fixture: fixture });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()==="Gate"){s[i].click();return 1;}}return 0;})()');
+    const hasBox = await app.waitFor('document.getElementById("gatePath") ? 1 : 0', 15000);
+    if (!hasBox) throw new Error('the gate screen has no path box, so the piece path cannot be driven');
+    await app.js('(function(){document.getElementById("gatePath").value=' + JSON.stringify(media) + ';return 1;})()');
+    await app.js('(function(){var b=document.getElementById("judgePiece");if(!b)return 0;b.click();return 1;})()');
+    const said = await app.waitFor('(function(){var n=document.getElementById("judgeError");return n?n.textContent:"";})()', 30000);
+    if (!said) throw new Error('a file in the bank with no licence was judged with nothing said');
+    ['the licence', 'the day the licence', 'where it came from'].forEach(function (f) {
+      if (said.indexOf(f) < 0) throw new Error('the refusal does not name ' + JSON.stringify(f) + ': ' + JSON.stringify(said));
+    });
+    if (said.indexOf('cannot go into a piece') < 0) throw new Error('the refusal does not say it cannot be used: ' + JSON.stringify(said));
+    const drew = await app.js('document.getElementById("verdictState") ? 1 : 0');
+    if (drew) throw new Error('a verdict was drawn for a file the bank refuses');
+
+    /* the three written in, and the same file goes through: the same call the screen makes */
+    const filled = JSON.parse(await app.js('window.rook.call("api",{route:"bank",body:{action:"update",' +
+      'id:"bk-test0001",licence:"CC BY 4.0",date:"2026-12-17",from:"his own camera"}})' +
+      '.then(function(r){return JSON.stringify(r.result||r)});'));
+    if (!filled.ok) throw new Error('the three fields were not saved: ' + JSON.stringify(filled).slice(0, 200));
+    const raw = await app.js('window.rookMeasure(' + JSON.stringify(media) + ')' +
+      '.then(function(r){return JSON.stringify(r)}).catch(function(e){return JSON.stringify({error:String(e.message||e)})})');
+    const facts = JSON.parse(raw);
+    const got = JSON.parse(await app.js('(function(){var f=' + JSON.stringify(facts) + ';' +
+      'return window.rook.call("api",{route:"judge-piece",body:{file_path:' + JSON.stringify(media) + ',' +
+      'file_name:"piece-vertical.png",piece_type:"reel",platform:"instagram",facts:f,' +
+      'words:{caption:"a caption"}}}).then(function(r){return JSON.stringify(r.result||r)});})()'));
+    if (got.refused_by === 'the material bank') throw new Error('the bank still refuses a file whose three fields are written: ' + JSON.stringify(got.why));
+    if (!got.ok) throw new Error('the piece was not judged after the three were written: ' + JSON.stringify(got).slice(0, 200));
+  } finally { app.close(); }
+});
+
 /* ---------- runner ---------- */
 (async function () {
   let bad = 0;
   const only = process.env.ROOK_TEST_ONLY || '';
-  const list = only ? cases.filter(function (c) { return c.name.indexOf(only) >= 0; }) : cases;
-  for (const c of list) {
+  const all = only ? cases.filter(function (c) { return c.name.indexOf(only) >= 0; }) : cases;
+  /* the whole suite runs longer than one shell call allows, so a run can start partway through and
+     stop after a count. Each line carries its place in the list, so the next run knows where this
+     one stopped instead of starting the suite again from the top. */
+  const from = Math.max(0, Number(process.env.ROOK_TEST_FROM || 0));
+  const max = Number(process.env.ROOK_TEST_MAX || 0);
+  const list = (max > 0 ? all.slice(from, from + max) : all.slice(from));
+  if (from || max) console.log('running ' + (from + 1) + ' to ' + (from + list.length) + ' of ' + all.length);
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    const n = from + i + 1;
     const t0 = Date.now();
     try {
       await c.fn();
-      console.log('PASS  ' + c.name + '  (' + Math.round((Date.now() - t0) / 1000) + 's)');
+      console.log('PASS  ' + n + '/' + all.length + '  ' + c.name + '  (' + Math.round((Date.now() - t0) / 1000) + 's)');
     } catch (e) {
       bad++;
-      console.log('FAIL  ' + c.name + '  (' + Math.round((Date.now() - t0) / 1000) + 's)');
+      console.log('FAIL  ' + n + '/' + all.length + '  ' + c.name + '  (' + Math.round((Date.now() - t0) / 1000) + 's)');
       console.log('      ' + String(e && e.message || e).split('\n').join('\n      '));
     }
   }

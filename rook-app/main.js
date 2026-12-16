@@ -9,6 +9,7 @@ const os = require('os');
 const { createBridge } = require('./bridge');
 const updater = require('./updater');
 const { createWorker } = require('./worker');
+const monitor = require('./monitor');
 
 app.setName('Rook');
 
@@ -30,7 +31,8 @@ const LOG_FILE = path.join(USER_DIR, 'startup.log');
 const UI_DIR = path.join(__dirname, 'ui');
 const UI_FILES = ['index.html', 'app.js', 'app.css', 'fonts/cairo-400-arabic.woff2',
                   'fonts/cairo-400-latin.woff2', 'fonts/cairo-400-latin-ext.woff2',
-                  'fonts/space-grotesk-500-latin.woff2', 'fonts/space-grotesk-500-latin-ext.woff2'];
+                  'fonts/space-grotesk-500-latin.woff2', 'fonts/space-grotesk-500-latin-ext.woff2',
+                  'fonts/amiri-400-arabic.ttf'];
 let uiProblems = [];
 
 function ensureDirs() {
@@ -313,40 +315,70 @@ ipcMain.handle('reader:navigate', async function (evt, payload) {
   }
 });
 
-ipcMain.handle('reader:read', async function (evt, payload) {
-  payload = payload || {};
+async function readerRead(chosenPlatform) {
   if (!readerWin || readerWin.isDestroyed()) return { ok: false, why: 'The reader window is not open.' };
   const url = readerWin.webContents.getURL();
-  /* which platform and which view, from the page itself. A pick that does not match the page is
-     refused before anything is read, so numbers cannot be filed under the wrong account. */
-  const target = await bridge.call('reader', { action: 'target', platform: payload.platform || '',
-    url: url }, 30000);
+  const target = await bridge.call('reader', { action: 'target', platform: chosenPlatform || '', url: url }, 30000);
   if (!target || target.ok === false) return { ok: false, why: (target && target.why) || 'That page could not be placed.' };
-  const platform = target.platform;
-  const view = target.view;
-  const gate = await bridge.call('reader', { action: 'can-read', platform: platform }, 30000);
+  const gate = await bridge.call('reader', { action: 'can-read', platform: target.platform }, 30000);
   if (gate && gate.ok === false) return { ok: false, why: gate.why };
   let text = '';
   try {
-    text = await readerWin.webContents.executeJavaScript(
-      '(document.body && document.body.innerText || "").slice(0, 40000)');
+    text = await readerWin.webContents.executeJavaScript('(document.body && document.body.innerText || "").slice(0, 40000)');
   } catch (e) {
     return { ok: false, why: 'The page could not be read: ' + ((e && e.message) || e) };
   }
-  const parsed = await bridge.call('reader', { action: 'read-page', platform: platform, view: view,
-    url: url, text: text }, 60000);
+  const parsed = await bridge.call('reader', { action: 'read-page', platform: target.platform,
+    view: target.view, url: url, text: text }, 60000);
   if (!parsed || parsed.ok === false) {
-    /* a challenge, an unknown screen or an empty page: recorded as a gap, and not retried */
-    await bridge.call('reader', { action: 'record', platform: platform, view: view, url: url,
+    await bridge.call('reader', { action: 'record', platform: target.platform, view: target.view, url: url,
       gaps: (parsed && parsed.gaps) || [], stopped: parsed && parsed.stopped ? { saw: parsed.saw } : null }, 60000);
     return { ok: false, why: (parsed && parsed.gaps && parsed.gaps[0] && parsed.gaps[0].said) || 'The page could not be read.',
       stopped: !!(parsed && parsed.stopped) };
   }
-  const rec = await bridge.call('reader', { action: 'record', platform: platform, view: view, url: url,
-    numbers: parsed.numbers || [], gaps: parsed.gaps || [] }, 60000);
+  const rec = await bridge.call('reader', { action: 'record', platform: target.platform, view: target.view,
+    url: url, numbers: parsed.numbers || [], gaps: parsed.gaps || [] }, 60000);
   return { ok: true, read: rec && rec.read, numbers: parsed.numbers || [], gaps: parsed.gaps || [],
-    platform: platform, view: view, says: target.says };
+    platform: target.platform, view: target.view, says: target.says };
+}
+
+ipcMain.handle('reader:read', async function (evt, payload) {
+  return readerRead((payload || {}).platform || '');
 });
+
+
+
+/* --------------------------------------------------------------- the monitor, always on
+   It runs while Rook is in the tray, all day, and it has no fixed hour. The only timed thing is when
+   it goes into a platform to read, and that interval varies by itself and is never shown: he asked
+   not to know it. A read that fails is not retried; it waits for the next varied slot. */
+let monitorTimer = null;
+const MONITOR_TICK_MS = 5 * 60 * 1000;
+
+async function monitorTick() {
+  try {
+    /* the tick itself lives in monitor.js, where it can be driven in a test with no screen: it asks
+       the core, reads only inside a window that is already open, and never retries a failed read */
+    await monitor.tick({
+      ask: function (action, payload) {
+        return bridge.call('reader', Object.assign({ action: action }, payload || {}), 60000);
+      },
+      windowOpen: function () { return !!(readerWin && !readerWin.isDestroyed()); },
+      read: readerRead,
+      log: log
+    });
+  } catch (e) {
+    log('monitor tick failed: ' + ((e && e.message) || e));
+  }
+}
+
+function startMonitor() {
+  if (monitorTimer) clearInterval(monitorTimer);
+  monitorTimer = setInterval(monitorTick, MONITOR_TICK_MS);
+  setTimeout(monitorTick, 60 * 1000);
+  log('the monitor is on: every few minutes, and it reads a platform at varying intervals of an '
+      + 'hour or more, never on a fixed hour');
+}
 
 /* ------------------------------------------------------------------ the bridge the screens use */
 
@@ -882,6 +914,7 @@ if (!gotLock) {
     if (!started.ok) log('core did not start: ' + started.error);
     createWindow();
     startWorker();
+    startMonitor();
     makeTray();
     applyLoginItem();
     /* the reminder does not wait on the core: it is set from the clock as soon as the app is up, so

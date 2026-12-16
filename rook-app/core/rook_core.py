@@ -101,6 +101,12 @@ def _layers(payload):
     return R.dispatch('/api/layers', payload)
 
 
+@cmd('growth')
+def _growth(payload):
+    """What Rook has learned: proposals from its own evidence, and nothing adopted unproved."""
+    return R.dispatch('/api/growth', payload)
+
+
 @cmd('reader')
 def _reader(payload):
     """The reader: read only, one read an hour, a gap rather than a guess, and no indicator without

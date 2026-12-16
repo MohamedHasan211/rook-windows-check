@@ -366,6 +366,12 @@ function readerCard() {
   }
   c.appendChild(el('p', { class: 'hint', id: 'readerState', text: (r.reads || 0) + ' reads recorded · ' +
     (r.gaps || 0) + ' gaps' }));
+  /* the monitor is on all day and goes in at times that vary; he asked not to know when, so the card
+     says it read and when it last read, and never when it will next go in */
+  c.appendChild(el('p', { class: 'hint', id: 'readerMonitor',
+    text: 'The monitor is on while Rook is in the tray. It goes into a platform at times that change ' +
+      'each time, never more than once an hour, and it does not say when. A read that fails waits ' +
+      'for the next one instead of trying again.' }));
   (r.platforms || []).forEach(function (p) {
     c.appendChild(el('div', { class: 'trow', id: 'reader-' + p.platform }, [
       el('div', { class: 'role' + (p.state === 'stale' ? ' bad' : ''), text: p.state }),
@@ -379,7 +385,9 @@ function readerCard() {
   /* the first thing he meets, before he has signed in to anything: it says what to do next rather
      than showing a dead card */
   const platSel = el('select', { id: 'readerPlat' });
-  const plats = ['instagram', 'tiktok', 'facebook', 'youtube', 'linkedin', 'x'];
+  /* the list is the reader's own: the platforms it has been taught screens for. A list typed here
+     could offer a platform the reader cannot read, which is a promise the tool cannot keep. */
+  const plats = (r.pickable || []);
   plats.forEach(function (p) {
     const o = el('option', { value: p, text: p });
     if ((S.readerPlatform || '') === p) o.selected = true;
@@ -1240,7 +1248,7 @@ async function runJudge() {
     render();
     return;
   }
-  const r = await route('judge-piece', { file_name: String(path).split(/[\\/]/).pop(),
+  const r = await route('judge-piece', { file_path: String(path), file_name: String(path).split(/[\\/]/).pop(),
     piece_type: S.layerType || 'design post',
     platform: S.platform || '', facts: facts,
     words: { on_screen: val('gateWords'), caption: val('gateCaption') } });
@@ -1373,7 +1381,8 @@ function screenGate() {
    shows what each one is missing rather than hiding it. */
 function bankCard() {
   const b = S.bank || { items: [] };
-  const c = card('The material bank', b.rule || 'Every item with a licence, a date and where it came from. Nothing is usable in a piece without those three.');
+  const c = card('The material bank', (b.rule || 'Every item with a licence, a date and where it came from. Nothing is usable in a piece without those three.') +
+    ' A file from here is refused at the piece gate until those three are written, and the refusal names what is missing.');
   c.appendChild(el('div', { class: 'row' }, [
     txt('bankQ', 'search the bank'),
     el('button', { class: 'btn', type: 'button', id: 'bankSearch', onclick: function () { return loadBank(val('bankQ')); } }, ['Search']),
@@ -1388,7 +1397,11 @@ function bankCard() {
     box.appendChild(el('div', { text: it.name + ' · ' + (it.kind || 'no kind') }));
     box.appendChild(el('div', { class: 'src', text: (it.licence || 'no licence') + ' · ' +
       (it.date || 'no date') + ' · ' + (it.from || 'no source') }));
-    if ((it.missing || []).length) box.appendChild(el('div', { class: 'src', text: 'missing: ' + it.missing.join(', ') }));
+    if ((it.missing || []).length) {
+      box.appendChild(el('div', { class: 'src', text: 'missing: ' + it.missing.join(', ') }));
+      box.appendChild(el('div', { class: 'src', id: 'bankRefused-' + it.id,
+        text: 'The piece gate refuses this file until those are written.' }));
+    }
     if (it.path) box.appendChild(el('div', { class: 'src', text: it.path }));
     box.appendChild(el('div', { class: 'row' }, [
       el('button', { class: 'btn ghost', type: 'button', onclick: function () { return fillBankForm(it); } }, ['Fill it in'])
@@ -1639,6 +1652,58 @@ function screenRecord() {
 
 /* ------------------------------------------------------------------ review (weekly + export) */
 
+/* what Rook has learned. Short on purpose: what changed, why, and what proved it. It changes its
+   rules, its layers and its prompts, never its own code, and nothing is adopted without a check run
+   on his past work. */
+function growthCard() {
+  const g = S.growth;
+  const c = card('What Rook has learned', 'It changes its rules, its layers and its prompts, never its own code. A change stands only after its check has been run on your past work.');
+  if (!g) {
+    c.appendChild(el('p', { class: 'hint', text: 'Reading the log…' }));
+    return c;
+  }
+  c.appendChild(el('p', { class: 'hint', id: 'growthState', text: (g.total || 0) + ' proposals on record · ' +
+    ((g.counts || {}).adopted || 0) + ' adopted · ' + ((g.counts || {}).proposed || 0) + ' waiting on proof · ' +
+    ((g.counts || {})['sent back'] || 0) + ' sent back by their own check' }));
+  c.appendChild(el('div', { class: 'row' }, [
+    el('button', { class: 'btn', type: 'button', id: 'growthPropose', onclick: function () { return proposeGrowth(); } },
+      ['Look for what to change'])
+  ]));
+  (g.changes || []).forEach(function (ch) {
+    const row = el('div', { class: 'trow', id: 'growth-' + ch.id });
+    row.appendChild(el('div', { class: 'role' + (ch.state === 'adopted' ? '' : ' bad'), text: ch.state }));
+    const box = el('div', {});
+    box.appendChild(el('div', { text: ch.what }));
+    box.appendChild(el('div', { class: 'src', text: 'Why: ' + ch.why }));
+    const ev = ch.evidence || {};
+    box.appendChild(el('div', { class: 'src', text: 'From: ' + (ev.kind || '') + ' · ' + (ev.said || '') +
+      (ev.count ? ' · ' + ev.count + ' time' + (ev.count === 1 ? '' : 's') : '') + (ev.where ? ' · ' + ev.where : '') }));
+    box.appendChild(el('div', { class: 'src', text: 'What would prove it: ' + (ch.proof || '') }));
+    if (ch.proved) {
+      box.appendChild(el('div', { class: 'src', text: (ch.proved.passed ? 'Proved' : 'Sent back') + ' at ' +
+        String(ch.proved.at || '').replace('T', ' ').slice(0, 16) + (ch.proved.note ? ' · ' + ch.proved.note : '') }));
+    }
+    row.appendChild(box);
+    c.appendChild(row);
+  });
+  if (!(g.changes || []).length) {
+    c.appendChild(el('p', { class: 'hint', id: 'growthEmpty', text: 'Nothing to change yet. It has no gaps and no notes to act on, and it does not invent work for itself.' }));
+  }
+  return c;
+}
+
+async function loadGrowth() {
+  S.growth = await route('growth', { action: 'state' });
+  render();
+}
+
+async function proposeGrowth() {
+  const r = await route('growth', { action: 'propose' });
+  S.growth = r.state || await route('growth', { action: 'state' });
+  toast((r.made || []).length ? ((r.made || []).length + ' proposal(s) from its own evidence.') : 'Nothing new to propose.');
+  render();
+}
+
 function screenReview() {
   const s = el('div', { class: 'screen' });
   s.appendChild(el('h1', { text: 'The week' }));
@@ -1689,6 +1754,7 @@ function screenReview() {
     ex.appendChild(el('p', { class: 'note', text: 'Summary: ' + S.exported.summary }));
   }
   s.appendChild(ex);
+  s.appendChild(growthCard());
   return s;
 }
 
@@ -1711,7 +1777,7 @@ async function clearReminderLine() {
   const r = await window.rook.reminder.set({ text: '', clear_text: true });
   S.reminder = r;
   render();
-  toast('The line is cleared. The reminder keeps its time and sends "Rook is ready." until you write one.');
+  toast('The line is cleared. The reminder keeps its time and sends its default line until you write one.');
 }
 
 async function sendReminderNow() {
@@ -1960,6 +2026,9 @@ const STEPS = [
 
 function go(screen) {
   S.screen = screen;
+  if (screen === 'review' && !S.growth) {
+    loadGrowth().catch(function () {});
+  }
   if (screen === 'readings' && !S.reader) {
     loadReader().catch(function () {});
   }

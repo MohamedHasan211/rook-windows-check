@@ -1307,10 +1307,13 @@ def accent_plan(words):
     if not a:
         return {'used': False, 'why': 'The kit names no accent face, so nothing is set in one.'}
     uses = int(a.get('uses_per_piece') or 1)
-    line = closing_question(str(words or '')) if 'closing_question' in globals() else None
+    # closing_question answers with a verdict and the sentence inside it: the accent is set on the
+    # sentence, and a piece whose last sentence is empty has no closing line to set anything on
+    cq = closing_question(str(words or '')) if 'closing_question' in globals() else {}
+    line = str((cq or {}).get('line') or '').strip()
     if not line:
         return {'used': False, 'family': a.get('family'), 'why': 'There is no closing line in this '
-                'piece, so the accent is not used. The kit allows %d use per piece, at the %s.'
+                'piece, so the accent is not used. The kit allows %d use per piece, at %s.'
                 % (uses, a.get('where') or 'closing line')}
     return {'used': True, 'family': a.get('family'), 'where': a.get('where') or 'the closing line',
             'uses': 1, 'max_uses': uses, 'line': line,
@@ -4384,6 +4387,20 @@ def dispatch(path, payload):
         res['definitions'] = layer_prompts.layers.field_definitions()
         return _json_passthrough(res)
 
+    if path == '/api/growth':
+        # the brain grows, the code does not: proposals from its own evidence, each with the check
+        # that would prove it, and nothing adopted without that check
+        import growth
+        action = str(payload.get('action') or 'state').strip()
+        if action == 'propose':
+            made = growth.proposals()
+            return _json_passthrough({'ok': True, 'made': made, 'state': growth.state()})
+        if action == 'prove':
+            return _json_passthrough(growth.prove(payload.get('id'), payload.get('passed'), payload.get('note')))
+        if action == 'adopt':
+            return _json_passthrough(growth.adopt(payload.get('id')))
+        return _json_passthrough(growth.state())
+
     if path == '/api/reader':
         # the reader: the allowlist, the ledger, the gaps, the indicators and the decisions. The
         # browser window itself is the next step; every rule it will obey is here and tested.
@@ -4393,6 +4410,10 @@ def dispatch(path, payload):
             return _json_passthrough({'ok': True, 'refused': reader.refuse(payload.get('do'))})
         if action == 'can-read':
             return _json_passthrough(reader.can_read(payload.get('platform')))
+        if action == 'due':
+            return _json_passthrough(reader.due(payload.get('platform')))
+        if action == 'seen':
+            return _json_passthrough({'ok': True, 'platforms': reader.platforms_seen()})
         if action == 'target':
             return _json_passthrough(reader.check_target(payload.get('platform'),
                                                          payload.get('url'), payload.get('text')))
@@ -4441,12 +4462,23 @@ def dispatch(path, payload):
             return _json_passthrough(bank.remove(payload))
         if action == 'scan':
             return _json_passthrough(bank.scan())
+        if action == 'use':
+            # the point of use: may this file go into a piece
+            return _json_passthrough(bank.check_use(payload))
         return _json_passthrough({'ok': False, 'message': 'The bank does not do %r.' % action})
 
     if path == '/api/judge-piece':
         # the finished piece: the renderer measured the file, this applies the type's own table to
         # what it measured. A layer that could not be judged is never reported as passed.
         import piece_judge
+        import bank as _bank
+        # the point of use for the material bank: a file that is in the bank may not go into a piece
+        # until it carries its licence, the day it was read, and where it came from. Refused here,
+        # before anything is measured, with the missing fields named.
+        _use = _bank.check_use({'path': payload.get('file_path') or ''})
+        if isinstance(_use, dict) and _use.get('ok') is False:
+            _use['file_name'] = str(payload.get('file_name') or '')
+            return _json_passthrough(_use)
         _j = piece_judge.judge((payload.get('piece_type') or '').strip(),
                                (payload.get('platform') or '').strip(),
                                payload.get('facts') or {},

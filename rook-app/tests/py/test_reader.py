@@ -183,6 +183,50 @@ gaps = reader.load()['gaps']
 check(len([g for g in gaps if 'We suspect' in (g.get('said') or '')]) == 1,
       'the same stop was recorded more than once: %d' % len([g for g in gaps if 'We suspect' in (g.get('said') or '')]))
 
+
+# ---- when it goes in: varied, inside the hour ceiling, and never shown
+os.environ['ROOK_DATA'] = tempfile.mkdtemp(prefix='rook-reader-due-')
+importlib.reload(reader)
+first = reader.due('instagram')
+check(first['due'] is True, 'a platform never read was not due')
+reader.record('instagram', 'the analytics overview', 'https://www.instagram.com/insights/')
+inside = reader.due('instagram')
+check(inside['due'] is False, 'a read was due inside the hour')
+check('interval' in inside['reason'], 'the refusal does not say it is inside the varied interval: %r' % inside['reason'])
+a = reader._vary('instagram', '2026-12-17T00:00:00')
+b = reader._vary('tiktok', '2026-12-17T00:00:00')
+c = reader._vary('instagram', '2026-12-18T00:00:00')
+check(a >= reader.READ_FLOOR_MIN, 'an interval fell under the one hour floor: %d' % a)
+check(a != b, 'two platforms got the same interval, which is a pattern: %d and %d' % (a, b))
+check(a != c, 'the same platform got the same interval on another day, which is a pattern: %d and %d' % (a, c))
+st2 = reader.status()
+check('next' not in st2 and 'next_read' not in st2 and 'due_at' not in st2,
+      'the status carries a next read time, which he asked not to see')
+check(not any('next' in k.lower() for k in st2.keys()), 'a key on the card names a next time: %r' % list(st2.keys()))
+check(reader.platforms_seen() == ['instagram'], 'the platforms it has read are not listed for the monitor')
+
+# ---- the picker and the recognition are the same list: nothing is claimed that cannot be read
+can = reader.platforms()
+check(bool(can), 'the reader claims no platform at all')
+check(can == sorted(reader.SCREENS), 'the list it offers is not the list of screens it was taught')
+for host, plat in sorted(reader.HOSTS.items()):
+    check(plat in can, 'the reader recognises %s as %r but has no screens for it, so the picker cannot '
+                       'offer it and the claim is a promise it cannot keep' % (host, plat))
+for plat in can:
+    views = reader.SCREENS.get(plat) or {}
+    check(bool(views), '%r is offered but has no view it can read' % plat)
+    for view, labels in views.items():
+        check(bool(labels), '%r on %r was taught no labels, so every read of it is a gap' % (view, plat))
+st3 = reader.status()
+check(st3.get('pickable') == can, 'the card does not carry the list the picker draws: %r' % (st3.get('pickable'),))
+check(reader.check_target('', 'https://www.pinterest.com/whatever')['ok'] is False,
+      'a page on a platform it cannot read was accepted')
+app_js = open(os.path.join(ROOT, 'ui', 'app.js'), encoding='utf-8').read()
+check("const plats = (r.pickable || [])" in app_js,
+      'the picker does not draw the reader\'s own list, so a platform could be offered with no screens')
+check("['instagram', 'tiktok', 'facebook', 'youtube', 'linkedin', 'x']" not in app_js,
+      'the picker still holds a list typed into the screen instead of the reader\'s list')
+
 if fails:
     print('\n'.join(fails))
     sys.exit(1)

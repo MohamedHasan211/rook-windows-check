@@ -164,7 +164,8 @@ def status():
         rows.append({'platform': p, 'last_read': v['at'].replace('T', ' '), 'minutes_ago': age,
                      'view': v.get('view'), 'url': v.get('url'),
                      'state': 'current' if age is not None and age < 60 else 'stale'})
-    return {'ok': True, 'platforms': rows, 'reads': len(d['reads']), 'gaps': len(d['gaps']),
+    return {'ok': True, 'platforms': rows, 'pickable': platforms(),
+            'reads': len(d['reads']), 'gaps': len(d['gaps']),
             'gap_lines': [g['said'] + (': ' + g['what'] if g.get('what') else '') for g in d['gaps'][-6:]],
             'contract': CONTRACT, 'unknown_screen': UNKNOWN_SCREEN, 'no_numbers': NO_NUMBERS,
             'does_not': ['No posting, messaging or settings changes: the allowlist refuses them before '
@@ -344,6 +345,9 @@ def read_page(platform, view, url, text):
 # The platform comes from the page it is on, not from his last pick and not from the top of a list:
 # numbers filed under the wrong account are worse than no numbers, and they burn that platform's
 # hourly read.
+# Only the platforms this build has been taught screens for. A host it can name but not read is a
+# claim it cannot keep, so the four it used to name and could not read are gone: the picker and the
+# recognition both come from SCREENS, which is the one list of what it can actually read.
 HOSTS = {
     'instagram.com': 'instagram',
     'tiktok.com': 'tiktok',
@@ -354,12 +358,13 @@ HOSTS = {
     'linkedin.com': 'linkedin',
     'x.com': 'x',
     'twitter.com': 'x',
-    'pinterest.com': 'pinterest',
-    'snapchat.com': 'snapchat',
-    't.me': 'telegram',
-    'telegram.org': 'telegram',
-    'whatsapp.com': 'whatsapp',
 }
+
+
+def platforms():
+    """The platforms this build can read: the ones it has been taught screens for. One list, so
+    the picker cannot offer a platform the reader has no screens for."""
+    return sorted(SCREENS)
 
 
 def platform_of(url):
@@ -416,3 +421,44 @@ def check_target(chosen, url, text=''):
                        'nothing was filed under the wrong account.' % (chosen, found)}
     return {'ok': True, 'platform': found, 'view': view, 'chosen': chosen,
             'says': 'It read this as %s, %s, from the page itself.' % (found, view)}
+
+
+# ------------------------------------------------------------------ when it goes in
+# The monitor is always on while Rook is in the tray. The only thing with a time is the platform
+# read, and that time varies by itself: a fixed hour is a pattern, and a pattern is what a platform
+# notices. The interval is chosen here and is never shown to him, because he asked not to know it.
+READ_FLOOR_MIN = 60      # the ceiling on reads: one per platform per hour, and it does not move
+READ_SPREAD_MIN = 150    # so the interval lands between an hour and about three and a half
+
+
+def _vary(platform, last_at):
+    """A varied interval for this platform, from its own name and the last read, so the same tool
+    does not go in at the same minute every day. Not random noise: repeatable for the same inputs,
+    different across days and platforms."""
+    seed = 0
+    for ch in (str(platform) + '|' + str(last_at)):
+        seed = (seed * 131 + ord(ch)) % 1000003
+    return READ_FLOOR_MIN + (seed % READ_SPREAD_MIN)
+
+
+def due(platform, now=None):
+    """Whether a read is due on this platform. The interval is never returned to the screen."""
+    d = load()
+    last = None
+    for r in reversed(d['reads']):
+        if str(r.get('platform')) == str(platform):
+            last = r
+            break
+    if not last:
+        return {'due': True, 'reason': 'never read'}
+    try:
+        was = time.mktime(time.strptime(last['at'], '%Y-%m-%dT%H:%M:%S'))
+    except Exception:  # noqa: BLE001
+        return {'due': True, 'reason': 'the last read has no time'}
+    mins = (time.time() - was) / 60.0
+    need = _vary(platform, last['at'])
+    return {'due': mins >= need, 'reason': 'inside the varied interval' if mins < need else 'past it'}
+
+
+def platforms_seen():
+    return sorted({str(r.get('platform')) for r in load()['reads']})
