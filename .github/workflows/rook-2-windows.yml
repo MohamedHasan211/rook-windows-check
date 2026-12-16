@@ -244,8 +244,8 @@ jobs:
       - name: 6 quitting from the tray
         shell: pwsh
         run: |
-          $pid = [int]$env:ROOK_LIVE_PID
-          $proc = Get-Process -Id $pid -ErrorAction SilentlyContinue
+          $appPid = [int]$env:ROOK_LIVE_PID
+          $proc = Get-Process -Id $appPid -ErrorAction SilentlyContinue
           if (-not $proc) { throw "the app is not running to be quit" }
           Write-Host "trying to reach the tray icon through UI Automation"
           Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
@@ -306,11 +306,11 @@ jobs:
               Start-Sleep -Seconds 4
             } else { Write-Host "the tray menu did not show a 'Quit Rook' item" }
           }
-          $still = Get-Process -Id $pid -ErrorAction SilentlyContinue
+          $still = Get-Process -Id $appPid -ErrorAction SilentlyContinue
           if ($still) {
-            Write-Host "RESULT: quitting from the tray could NOT be shown on this runner - the process (pid $pid) is still running after the attempt."
+            Write-Host "RESULT: quitting from the tray could NOT be shown on this runner - the process (pid $appPid) is still running after the attempt."
             Write-Host "That is the honest answer: a tray context menu needs a real desktop session."
-            Stop-Process -Id $pid -Force -ErrorAction SilentlyContinue
+            Stop-Process -Id $appPid -Force -ErrorAction SilentlyContinue
           } else {
             Write-Host "RESULT: the process ended after the tray's Quit Rook was invoked."
           }
