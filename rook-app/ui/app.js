@@ -1252,7 +1252,13 @@ async function runJudge() {
     piece_type: S.layerType || 'design post',
     platform: S.platform || '', facts: facts,
     words: { on_screen: val('gateWords'), caption: val('gateCaption') } });
-  if (r && r.ok === false) { S.judgeError = r.why || 'The piece could not be judged.'; render(); return; }
+  if (r && r.ok === false) {
+    /* a refusal is about this file, so the last file's verdict must not stay on screen under it */
+    S.pieceJudge = null;
+    S.judgeError = r.why || 'The piece could not be judged.';
+    render();
+    return;
+  }
   S.pieceJudge = r;
   /* the accent is asked for where the piece is assembled: one use, at the closing line, or none */
   try { S.accent = await route('accent', { words: val('gateWords') || val('gateCaption') }); } catch (e) { S.accent = null; }

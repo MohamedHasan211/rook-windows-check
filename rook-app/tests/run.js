@@ -1151,6 +1151,23 @@ test('the gate: a file from the bank is refused until its licence, date and sour
     await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()==="Gate"){s[i].click();return 1;}}return 0;})()');
     const hasBox = await app.waitFor('document.getElementById("gatePath") ? 1 : 0', 15000);
     if (!hasBox) throw new Error('the gate screen has no path box, so the piece path cannot be driven');
+    /* a good file first, so a verdict card is on the screen when the refusal arrives: a refusal is
+       about this file and the last file's verdict must not stay under it */
+    const good = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rook-good-')), 'good.png');
+    fs.copyFileSync(media, good);
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()==="Piece"){s[i].click();return 1;}}return 0;})()');
+    const typed = await app.waitFor('(function(){var s=document.getElementById("layerType");' +
+      'if(!s||!s.options.length)return 0;s.value=s.options[0].value;' +
+      's.dispatchEvent(new Event("change"));return s.value;})()', 20000);
+    if (!typed) throw new Error('the piece screen offered no type, so the good file could not be judged');
+    await new Promise(function (r) { setTimeout(r, 2500); });
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()==="Gate"){s[i].click();return 1;}}return 0;})()');
+    await app.waitFor('document.getElementById("gatePath") ? 1 : 0', 15000);
+    await app.js('(function(){document.getElementById("gatePath").value=' + JSON.stringify(good) + ';return 1;})()');
+    await app.js('(function(){document.getElementById("judgePiece").click();return 1;})()');
+    const drew1 = await app.waitFor('document.getElementById("verdictState") ? 1 : 0', 30000);
+    if (!drew1) throw new Error('a file that is not in the bank was not judged, so the stale card cannot be tested');
+
     await app.js('(function(){document.getElementById("gatePath").value=' + JSON.stringify(media) + ';return 1;})()');
     await app.js('(function(){var b=document.getElementById("judgePiece");if(!b)return 0;b.click();return 1;})()');
     const said = await app.waitFor('(function(){var n=document.getElementById("judgeError");return n?n.textContent:"";})()', 30000);
@@ -1160,7 +1177,7 @@ test('the gate: a file from the bank is refused until its licence, date and sour
     });
     if (said.indexOf('cannot go into a piece') < 0) throw new Error('the refusal does not say it cannot be used: ' + JSON.stringify(said));
     const drew = await app.js('document.getElementById("verdictState") ? 1 : 0');
-    if (drew) throw new Error('a verdict was drawn for a file the bank refuses');
+    if (drew) throw new Error('a verdict was drawn for a file the bank refuses, or the last file\'s verdict stayed under the refusal');
 
     /* the three written in, and the same file goes through: the same call the screen makes */
     const filled = JSON.parse(await app.js('window.rook.call("api",{route:"bank",body:{action:"update",' +
