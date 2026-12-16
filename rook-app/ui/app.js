@@ -5,7 +5,8 @@
    words about the brand. */
 
 const S = { version: null, state: null, screen: 'today', lang: 'eg_ar', platform: 'instagram',
-            brief: null, check: null, update: null, piece: { pillar: null, topic: null, shape: 'post',
+            brief: null, briefs: null, pieceCount: 1, check: null, update: null, draftCheck: null,
+            piece: { pillar: null, topic: null, shape: 'post',
             colors: [], published: false }, notify: null, gate: null };
 
 function el(tag, attrs, kids) {
@@ -65,8 +66,24 @@ function card(title, hint, kids) {
   return c;
 }
 function field(label, input) { return el('div', { class: 'field' }, [el('label', { text: label }), input]); }
-function num(id, placeholder) { return el('input', { type: 'number', id: id, min: '0', placeholder: placeholder || 'not recorded yet' }); }
+/* a box he has not filled holds nothing: a number input draws a spinner and can be read as a
+   zero already in the box, which is the one thing this screen must never imply */
+function num(id, placeholder) {
+  return el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', id: id,
+                       placeholder: placeholder || 'not recorded yet' });
+}
 function txt(id, placeholder) { return el('input', { type: 'text', id: id, placeholder: placeholder || '' }); }
+/* the machine's own local date, not a UTC slice of it */
+function localToday() {
+  const d = new Date();
+  const p = function (n) { return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function dateIn(id) {
+  const n = el('input', { type: 'date', id: id });
+  n.value = localToday();
+  return n;
+}
 function val(id) { const n = document.getElementById(id); return n ? n.value : ''; }
 /* a line that has nothing to say is null, and null is skipped: one missing piece of the
    state must not blank the whole screen */
@@ -74,13 +91,63 @@ function add(parent, node) { if (node) parent.appendChild(node); return parent; 
 
 /* ------------------------------------------------------------------ today */
 
+/* The way in: one step at a time, each marked done by what the record holds, and gone once the
+   first piece is logged with a reading. Not a tour, and nothing that stays after the work. */
+function firstRunStep(st) {
+  const m = st.state || {};          /* the record's own model, under the payload */
+  const hasNumbers = (m.strangers !== null && m.strangers !== undefined) &&
+                     (m.repeats !== null && m.repeats !== undefined);
+  const pieces = m.published_total || 0;
+  const readings = m.readings_total || 0;
+  if (pieces >= 1 && readings >= 1) return null;
+  if (!hasNumbers) return 'numbers';
+  const picked = (st.app && st.app.prompt_platform) || '';
+  if (!picked) return 'platform';
+  const specs = (S.briefs && S.briefs.briefs) || [];
+  if (!specs.length) return 'prompt';
+  return 'prompt';
+}
+
+function firstRunCard(step) {
+  const c = el('div', { class: 'card', id: 'firstRun' });
+  if (step === 'numbers') {
+    c.appendChild(el('h2', { text: 'First: the two numbers' }));
+    c.appendChild(el('p', { class: 'hint', text: 'Rook reads the stage from two numbers you already know: how many strangers bought, and how many of them bought again. Nothing on this screen can be decided before they are in.' }));
+    c.appendChild(el('button', { class: 'big-btn', type: 'button', onclick: function () { go('readings'); } }, ['Record the two numbers']));
+    c.appendChild(el('p', { class: 'note', text: 'Pressing it opens the two boxes. Nothing is filled with a zero: an empty box stays empty.' }));
+  } else if (step === 'platform') {
+    c.appendChild(el('h2', { text: 'Next: the platform and the language' }));
+    c.appendChild(el('p', { class: 'hint', text: 'Pick where this piece goes and what language the copy is in. Rook does not write the copy: it designs the piece here, and checks what you wrote afterwards.' }));
+    c.appendChild(el('button', { class: 'big-btn', type: 'button', onclick: function () {
+      const box = document.getElementById('promptCard');
+      if (box && box.scrollIntoView) box.scrollIntoView({ block: 'start' });
+      toast('The platform and the language are picked in the card below.');
+    } }, ['Choose the platform and the language']));
+    c.appendChild(el('p', { class: 'note', text: 'Pressing it takes you to the two picks. The specification below changes with them.' }));
+  } else {
+    c.appendChild(el('h2', { text: 'Then: the prompt' }));
+    c.appendChild(el('p', { class: 'hint', text: 'Copy the specification, write the piece yourself, then log the piece here so the numbers can be compared against each other later.' }));
+    const first = ((S.briefs || {}).briefs || [])[0] || {};
+    c.appendChild(el('button', { class: 'big-btn', type: 'button', onclick: function () {
+      const text = first.text || ((S.brief || {}).text) || '';
+      if (!text) { toast('There is no specification to copy yet.'); return; }
+      navigator.clipboard.writeText(text).then(function () { toast('The specification is on the clipboard.'); });
+    } }, ['Copy the prompt']));
+    c.appendChild(el('p', { class: 'note', text: 'Pressing it copies the whole specification. When you log the piece with its reading, this path disappears.' }));
+  }
+  return c;
+}
+
 function screenToday() {
   const st = S.state || {};
   const t = S.today || {};
   const a = t.assignment || st.assignment || {};
   const s = el('div', { class: 'screen' });
   s.appendChild(el('h1', { text: 'Today' }));
+  if (a && a.topic_why) s.appendChild(el('p', { class: 'src', id: 'topicFrom', text: a.topic_why }));
   const pieces = (a.numbers && a.numbers.published_total) || 0;
+  const step = firstRunStep(st);
+  if (step) add(s, firstRunCard(step));
   s.appendChild(el('p', { class: 'sub', text: 'Stage: ' + (a.stage || 'not set') + ' · ' + pieces +
     (pieces === 1 ? ' piece' : ' pieces') + ' in the record' }));
   add(s, organLine('hand'));
@@ -146,14 +213,20 @@ function screenToday() {
   s.appendChild(c);
 
   /* the prompt card: platform pick, language pick, the prompt itself */
-  const pc = el('div', { class: 'card' });
+  const pc = el('div', { class: 'card', id: 'promptCard' });
   pc.appendChild(el('h2', { text: 'The prompt for the piece' }));
-  pc.appendChild(el('p', { class: 'hint', text: 'Pick the platform and the language the copy should come out in. Rook writes none of it: the prompt is what you take to whatever you write in.' }));
+  pc.appendChild(el('p', { class: 'hint', text: 'Pick the platform and the language the copy should come out in. Rook does not write the copy: the specification below is what you take with you.' }));
   const plats = (st.platforms || []).map(function (p) { return { id: p.id, label: p.name }; });
   if (plats.length) {
     pc.appendChild(el('h3', { text: 'Platform' }));
-    pc.appendChild(chips(plats, S.platform, function (id) { S.platform = id; loadBrief().then(render); }));
+    pc.appendChild(chips(plats, S.platform, function (id) {
+      S.platform = id;
+      route('prompt-choice', { platform: id, lang: S.lang }).then(function () { return loadBriefSet(); }).then(render);
+    }));
   }
+  pc.appendChild(el('h3', { text: 'How many pieces today' }));
+  pc.appendChild(chips([1, 2, 3, 4].map(function (n) { return { id: n, label: n + (n === 1 ? ' piece' : ' pieces') }; }),
+    S.pieceCount, function (id) { S.pieceCount = id; loadBriefSet().then(render); }));
   const langs = (S.brief && S.brief.lang_options) || [
     { id: 'eg_ar', label: 'Egyptian Arabic' }, { id: 'msa', label: 'Modern Standard Arabic' },
     { id: 'en_eg', label: 'English for an Egyptian audience' },
@@ -161,19 +234,55 @@ function screenToday() {
     { id: 'franco', label: 'Arabic in Latin letters' }
   ];
   pc.appendChild(el('h3', { text: 'Language of the copy' }));
-  pc.appendChild(chips(langs, S.lang, function (id) { S.lang = id; loadBrief().then(render); }));
-  const b = S.brief || {};
-  if (b.text) {
-    pc.appendChild(el('pre', { class: 'brief', text: b.text }));
-    pc.appendChild(el('div', { class: 'row', style: 'margin-top:10px' }, [
-      el('button', { class: 'btn ghost', type: 'button', onclick: function () {
-        navigator.clipboard.writeText(b.text).then(function () { toast('The prompt is on the clipboard.'); });
-      } }, ['Copy the prompt'])
-    ]));
-  } else if (b.why) {
-    pc.appendChild(el('p', { class: 'hint bad', text: b.why }));
-  }
+  pc.appendChild(chips(langs, S.lang, function (id) {
+    S.lang = id;
+    route('prompt-choice', { platform: S.platform, lang: id }).then(function () { return loadBriefSet(); }).then(render);
+  }));
   s.appendChild(pc);
+
+  /* one prompt per piece, each with the angle it came from and why */
+  const set = S.briefs || {};
+  const list = set.briefs || [];
+  if (set.short_note) {
+    const w = el('div', { class: 'card' });
+    w.appendChild(el('p', { class: 'hint bad', text: set.short_note }));
+    s.appendChild(w);
+  }
+  if (!list.length && (set.why || (S.brief && S.brief.why))) {
+    const w = el('div', { class: 'card' });
+    w.appendChild(el('p', { class: 'hint', text: set.why || S.brief.why }));
+    s.appendChild(w);
+  }
+  list.forEach(function (one, i) {
+    const b = one.brief || {};
+    const c2 = el('div', { class: 'card' });
+    c2.appendChild(el('h2', { text: 'Piece ' + (i + 1) + ' of ' + list.length +
+      ' · ' + (one.pillar_title || '') + ' · ' + (one.topic_title || '') }));
+    c2.appendChild(el('p', { class: 'src', text: one.reason + ' (from ' + one.source + ')' }));
+    if (one.hook) {
+      c2.appendChild(el('p', { class: 'src', text: 'This piece opens with a ' + one.hook + ': ' +
+        (one.hook_why || '') + ' (from ' + (one.hook_source || 'this tool') + ')' }));
+    }
+    if (one.cap) {
+      c2.appendChild(el('p', { class: 'src', text: 'The cap is ' + one.cap + ' words, the cap for ' +
+        (one.cap_what || 'this shape') + '.' }));
+    }
+    if (b.text) {
+      c2.appendChild(el('pre', { class: 'brief', text: b.text }));
+      c2.appendChild(el('div', { class: 'row', style: 'margin-top:10px' }, [
+        el('button', { class: 'btn ghost', type: 'button', onclick: function () {
+          navigator.clipboard.writeText(b.text).then(function () { toast('The prompt is on the clipboard.'); });
+        } }, ['Copy the prompt']),
+        el('button', { class: 'btn ghost', type: 'button', onclick: function () {
+          S.piece.pillar = one.pillar; S.piece.topic = one.topic; S.piece.hook = one.hook || '';
+          go('piece');
+        } }, ['Log this piece'])
+      ]));
+    } else if (b.why) {
+      c2.appendChild(el('p', { class: 'hint bad', text: b.why }));
+    }
+    s.appendChild(c2);
+  });
   return s;
 }
 
@@ -199,10 +308,10 @@ function screenReadings() {
     s.appendChild(el('p', { class: 'hint', text: 'You could not tell whether it worked because ' +
       missing.slice(0, 3).map(function (m) { return m.what; }).join(', ') + ' was missing. That is what Rook asks for now.' }));
   }
-  const c = card('From your own records', 'How many strangers have bought, and how many of them bought again without being chased. Numbers you already know, typed once.');
+  const c = card('From your own records', 'Type the two numbers you already know from your own sales: how many strangers bought, and how many of them bought again without being chased. You can leave the objection empty.');
   c.appendChild(field('Strangers who bought', num('rStrangers')));
   c.appendChild(field('Repeat buyers, bought again without being chased', num('rRepeats')));
-  c.appendChild(field('The day you counted them', txt('rDate', 'YYYY-MM-DD')));
+  c.appendChild(field('The day you counted them', dateIn('rDate')));
   c.appendChild(el('p', { class: 'note', text: 'Source: from your own record. No page is asked for, because the number is not off a platform.' }));
   c.appendChild(field('One objection you heard (optional)', txt('rObjection', 'in his words')));
   c.appendChild(el('button', { class: 'big-btn', type: 'button', onclick: async function () {
@@ -254,10 +363,57 @@ function screenPiece() {
     S.piece.published ? 'yes' : 'no', function (id) { S.piece.published = (id === 'yes'); render(); }));
 
   c.appendChild(el('h3', { text: 'The words that went on it' }));
-  c.appendChild(el('p', { class: 'hint', text: 'Paste what you wrote. Rook reads it against the locked rules and writes none of it.' }));
+  c.appendChild(el('p', { class: 'hint', text: 'Paste what you wrote. Rook reads it against the locked rules and the specification, and does not write any of it.' }));
   const ta = el('textarea', { id: 'pWords', dir: 'auto', rows: '4', placeholder: 'the words on the surface' });
   ta.style.cssText = 'width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff';
   c.appendChild(ta);
+  /* the copy he wrote, checked against the specification that was given for it */
+  const dc = el('div', { class: 'card', id: 'draftCard' });
+  dc.appendChild(el('h2', { text: 'Check what you wrote' }));
+  dc.appendChild(el('p', { class: 'hint', text: 'Paste the copy you wrote. Rook checks it against the specification it gave you and names each thing to change. It does not score the writing.' }));
+  const dta = el('textarea', { id: 'pDraft', dir: 'auto', rows: '6', placeholder: 'the copy you wrote' });
+  dta.style.cssText = 'width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff';
+  dc.appendChild(dta);
+  /* his answer to the one question the rule cannot decide, recorded with the line */
+  const runDraftCheck = async function (ask) {
+    if (ask) S.piece.ask = ask;
+    const r = await route('draft-check', { pid: S.piece.pid || '', draft: val('pDraft'),
+      pillar: S.piece.pillar, topic: S.piece.topic, platform: S.platform, shape: S.piece.shape,
+      ask: S.piece.ask || '' });
+    if (!r.ok) { toast(r.why || 'The copy could not be checked.'); return; }
+    S.draftCheck = r; render();
+  };
+  dc.appendChild(el('div', { class: 'row', style: 'margin-top:10px' }, [
+    el('button', { class: 'btn', type: 'button', onclick: function () { return runDraftCheck(); } }, ['Check the copy'])
+  ]));
+  const dr = S.draftCheck;
+  if (dr && dr.rows) {
+    const box = el('div', { id: 'draftRows', style: 'margin-top:12px' });
+    box.appendChild(el('p', { class: 'hint', text: dr.failed + ' failed · ' + dr.cannot + ' cannot be checked from the text · ' +
+      dr.words + ' words' + (dr.previous !== null && dr.previous !== undefined ? (' · the check before this one had ' + dr.previous + ' failed') : '') }));
+    dr.rows.forEach(function (row) {
+      const role = row.verdict === 'fail' ? 'change this' : (row.verdict === 'pass' ? 'passes'
+        : (row.verdict === 'you' ? 'your call' : 'cannot check'));
+      const right = el('div', {}, [el('div', { text: row.check }), el('div', { class: 'src', text: row.said })]);
+      if (row.verdict === 'you') {
+        /* one question, two buttons: the tool does not decide what it cannot know */
+        right.appendChild(el('div', { class: 'row', style: 'margin-top:8px' }, [
+          el('button', { class: 'btn ghost', type: 'button', id: 'askIsAsk', onclick: function () { return runDraftCheck('ask'); } },
+            ['It asks the reader for something']),
+          el('button', { class: 'btn ghost', type: 'button', id: 'askIsRhet', onclick: function () { return runDraftCheck('rhetorical'); } },
+            ['It asserts something'])
+        ]));
+      }
+      box.appendChild(el('div', { class: 'trow' }, [
+        el('div', { class: 'role ' + (row.verdict === 'fail' ? 'bad' : ''), text: role }), right
+      ]));
+    });
+    dc.appendChild(box);
+  } else if (st.last_draft && st.last_draft.failed !== undefined) {
+    dc.appendChild(el('p', { class: 'note', id: 'draftPrev', text: 'The last check on this record had ' + st.last_draft.failed + ' failed, on ' + (st.last_draft.at || 'an earlier day') + '.' }));
+  }
+  s.appendChild(dc);
+
   const pal = ((st.brand || {}).palette) || [];
   if (pal.length) {
     c.appendChild(el('h3', { text: 'The colours on it' }));
@@ -274,7 +430,7 @@ function screenPiece() {
     c.appendChild(field('The goal', txt('rGoal')));
     c.appendChild(field('The scores', txt('rScores')));
     c.appendChild(field('Report number', txt('rNo')));
-    c.appendChild(field('Date', txt('rDate', 'YYYY-MM-DD')));
+    c.appendChild(field('Date', dateIn('rDate')));
   }
   c.appendChild(el('button', { class: 'big-btn', type: 'button', onclick: async function () {
     const report = S.piece.shape === 'report'
@@ -282,13 +438,14 @@ function screenPiece() {
       : null;
     const r = await route('piece', {
       pillar: S.piece.pillar, topic: S.piece.topic, shape: S.piece.shape,
-      platform: S.platform,
+      platform: S.platform, hook: S.piece.hook || '',
       words: document.getElementById('pWords').value, colors: S.piece.colors,
-      published: S.piece.published, report: report
+      published: S.piece.published, report: report, ask: S.piece.ask || ''
     });
     if (!r.ok) { toast((r.messages || [r.message || 'Not logged.'])[0]); return; }
     S.state = await api('state');
     S.gate = r.check || null;
+    S.stamp = r.stamp || null;
     const flags = (r.check && r.check.breaks) || [];
     toast(flags.length ? ('Logged. ' + flags.length + ' line' + (flags.length === 1 ? '' : 's') + ' outside the rules, named on the record.') : 'Logged.');
     go('gate');
@@ -424,7 +581,7 @@ function screenJudgment() {
     more.appendChild(el('p', { class: 'note', text: 'Leave one empty and it stays empty: nothing is filled in with a zero.' }));
     rc.appendChild(more);
     rc.appendChild(field('The page you read it on', txt('jrSource', 'https://…')));
-    rc.appendChild(field('The date you read it', txt('jrDate', 'YYYY-MM-DD')));
+    rc.appendChild(field('The date you read it', dateIn('jrDate')));
     rc.appendChild(el('button', { class: 'big-btn', type: 'button', onclick: async function () {
       const r = await api('piece-reading', {
         pid: document.getElementById('jrPid').value,
@@ -609,16 +766,33 @@ function screenGate() {
   ta.style.cssText = 'width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff';
   c.appendChild(el('h3', { text: 'Or the copy' }));
   c.appendChild(ta);
-  c.appendChild(el('button', { class: 'big-btn', type: 'button', onclick: async function () {
-    const r = await route('gate', { path: val('gatePath'), text: val('gateText'), platform: S.platform });
+  /* his answer travels with the check on this path too, or the gate re-decides the same line */
+  const runGate = async function (ask) {
+    if (ask) S.gateAsk = ask;
+    const r = await route('gate', { path: val('gatePath'), text: val('gateText'), platform: S.platform,
+      format: S.piece.shape, ask: S.gateAsk || '' });
     S.gate = r;
     render();
-  } }, ['Check it']));
+  };
+  c.appendChild(el('button', { class: 'big-btn', type: 'button', onclick: function () { return runGate(); } }, ['Check it']));
   if (S.gate) {
     const g = S.gate;
     const box = el('div', { style: 'margin-top:14px' });
     if (g.ok === false && g.why) box.appendChild(el('p', { class: 'hint bad', text: g.why }));
     if (g.head) box.appendChild(el('p', { class: 'hint', text: g.head }));
+    /* the stamp: when it was judged, under which rules, and who decided the closing question */
+    if (S.stamp) {
+      const st2 = S.stamp;
+      box.appendChild(el('p', { class: 'note', id: 'gateStamp', text: 'Judged ' + (st2.at || '') +
+        (st2.rules ? (' under rules ' + st2.rules) : '') + '. The closing question: ' +
+        (st2.ask_decided_by === 'you'
+          ? ('you decided it reads as ' + (st2.ask_verdict === 'ask' ? 'an ask' : 'a rhetorical question') + ', and that is on the record with the line.')
+          : (st2.ask_decided_by === 'the rule' ? ('the rule read it as ' + (st2.ask_verdict || '') + '.')
+             : 'nothing was decided about it.')) +
+        (st2.state === 'open question'
+          ? (' One question is still open on it («' + (st2.open_line || '') + '»), so this is not a pass.')
+          : (st2.passed ? ' Nothing outside the rules it could read.' : '')) }));
+    }
     const label = { outside: 'outside the rules', you: 'yours to confirm', 'could not': 'could not check', ok: 'passes' };
     const order = { outside: 0, 'could not': 1, you: 2, ok: 3 };
     /* 0 is a rank, not a missing value: read it with a lookup, not with || */
@@ -630,7 +804,15 @@ function screenGate() {
           el('div', {}, [
             el('div', { text: row.check || '' }),
             el('div', { class: 'src', text: (row.found || '') + (row.source ? (' · ' + row.source) : '') }),
-            row.fix ? el('div', { class: 'src', text: row.fix }) : null
+            row.fix ? el('div', { class: 'src', text: row.fix }) : null,
+            (row.verdict === 'could not' && /your reading of the last line/.test(row.found || ''))
+              ? el('div', { class: 'row', style: 'margin-top:8px' }, [
+                  el('button', { class: 'btn ghost', type: 'button', id: 'gateAskIsAsk', onclick: function () { return runGate('ask'); } },
+                    ['It asks the reader for something']),
+                  el('button', { class: 'btn ghost', type: 'button', id: 'gateAskIsRhet', onclick: function () { return runGate('rhetorical'); } },
+                    ['It asserts something'])
+                ])
+              : null
           ])
         ]));
       });
@@ -713,6 +895,37 @@ function screenRecord() {
   if (b.palette && b.palette.length) {
     bc.appendChild(el('h3', { text: 'The palette it calls by name' }));
     bc.appendChild(el('p', { class: 'note', text: b.palette.map(function (p) { return p.id + ' ' + p.hex; }).join(' · ') }));
+    /* the two things the file holds that these screens do not read yet, said rather than filled in */
+    bc.appendChild(el('p', { class: 'note', id: 'brandKeysNote', text: 'The colour rules sit under the keys "colors" and "color_rules" in brand.json. The hexes above are the ones the file names, and the gate does read one rule from them: color_rules.max_colors, the most colours one surface may carry. The rest of those keys these screens do not read yet.' }));
+    /* the mark is a file now: sallam, the direction he chose. Each file is read from the path
+       brand.json names, so a path that does not exist is said here rather than drawn over. */
+    const mk = b.mark || {};
+    bc.appendChild(el('h3', { text: 'The mark: sallam, the ladder he chose' }));
+    const mfiles = el('div', { id: 'brandMarkFiles' });
+    ((mk.files) || []).forEach(function (f) {
+      const what = f.key === 'mark' ? 'the mark' : (f.key === 'mono' ? 'mono, for dark grounds and print'
+        : (f.key === 'lockup_rtl' ? 'lockup, Arabic, mark on the right' : 'lockup, Latin, mark on the left'));
+      const said = f.exists
+        ? (what + ' \u00b7 ' + f.path + ' \u00b7 ' + f.bytes + ' bytes' +
+           (f.same_geometry === true ? ' \u00b7 the same geometry brand.json carries' : '') +
+           (f.same_geometry === false ? ' \u00b7 NOT the geometry brand.json carries' : ''))
+        : (what + ' \u00b7 ' + (f.why || 'missing'));
+      mfiles.appendChild(el('div', { class: 'trow' }, [
+        el('div', { class: 'role' + (f.exists ? '' : ' bad'), text: f.exists ? 'here' : 'missing' }),
+        el('div', { text: said })
+      ]));
+    });
+    bc.appendChild(mfiles);
+    if ((mk.colors_not_in_palette || []).length) {
+      bc.appendChild(el('p', { class: 'note bad', id: 'brandMarkColours', text:
+        'The mark files carry ' + mk.colors_not_in_palette.join(' and ') + ', and the kit names ' +
+        (mk.palette || []).join(' \u00b7 ') + '. One of the two is out of step, and Rook will not pick which.' }));
+    }
+    bc.appendChild(el('p', { class: 'note', id: 'brandLogoNote', text: (mk.ok
+      ? 'All four files are in the app folder and are read from the paths brand.json names. Rook draws none of them and substitutes no font: the Arabic name inside a lockup is drawn as paths in the file.'
+      : ('The mark is not where brand.json says: ' + ((mk.missing || []).join(', ')) + '. Rook does not draw one and does not substitute a file.')) +
+      (mk.min_px ? (' Smallest size ' + mk.min_px + 'px on the drawn mark itself.') : '') +
+      (mk.clear_space ? (' Clear space: ' + mk.clear_space) : '') }));
   }
   if ((b.locked || []).length) {
     const d = el('details', { class: 'trace' }, [el('summary', { text: 'The locked rules (' + b.locked.length + ')' })]);
@@ -827,7 +1040,7 @@ function screenSetup() {
   });
   s.appendChild(pc);
 
-  const specs = card('All ten platforms Rook writes specs for', 'Each row is the platform’s own page, the day it was read, and how many content types it carries. Reading an account is a different thing, and this build cannot do it.');
+  const specs = card('All ten platforms Rook keeps specs for', 'Each row is the platform’s own page, the day it was read, and how many content types it carries. Reading an account is a different thing, and this build cannot do it.');
   (st.platforms || []).forEach(function (pl) {
     const chk = (st.spec_checks || {})[pl.id] || {};
     specs.appendChild(el('div', { class: 'trow' }, [
@@ -924,13 +1137,19 @@ function screenSetup() {
   cc.appendChild(out);
   s.appendChild(cc);
 
-  const uc = card('Update', 'Rook keeps the build it replaced so it can put it back.');
+  const uc = card('Update', 'Rook keeps the build it replaced, named by its version (app.previous-2.0.0), so it can put it back.');
   const u = S.update || {};
   uc.appendChild(el('p', { class: 'hint', text: 'This copy: ' + ((S.version && S.version.version) || '?') +
     ' · Electron ' + ((S.version && S.version.electron) || '?') }));
   /* where the update comes from is set here, in the app: a folder he chooses, or a path he types */
-  uc.appendChild(el('p', { class: 'hint', text: 'The update comes from: ' +
-    (u.folder ? u.folder : 'no folder is set yet, so there is nothing to check against') }));
+  /* Rook knows its own source; the card says which feed it read and what the last check found */
+  uc.appendChild(el('p', { class: 'hint', id: 'updSource', text: u.folder
+    ? ('The update comes from the folder you set: ' + u.folder + '. That overrides the feed.')
+    : ('The update comes from Rook\u2019s own release feed: ' + (u.feed || 'github.com/MohamedHasan211/rook-windows-check') + '.' +
+       (u.last_check && u.last_check.at ? (' Last read ' + u.last_check.at.slice(0, 16).replace('T', ' ') + ': ' +
+         (u.last_check.ok ? (u.last_check.version ? ('version ' + u.last_check.version + ' is offered') : 'nothing newer is offered')
+                          : ('the check failed, ' + (u.last_check.error || u.last_check.code || 'no reason given') +
+                             (u.last_check.advice ? '. ' + u.last_check.advice : '')))) : ' It has not been read on this machine yet.')) }));
   const uf = txt('updFolder', 'the folder that holds the update zip');
   uf.value = u.folder || '';
   uc.appendChild(field('The update folder', uf));
@@ -950,19 +1169,29 @@ function screenSetup() {
       render();
     } }, ['Use this folder'])
   ]));
+  const checkUpdate = async function () {
+    const res = await window.rook.update.check();
+    S.update = Object.assign(S.update || {}, { check: res });
+    toast(res.ok ? (res.update ? ('Version ' + res.update.version + ' is offered.') : 'Nothing newer is offered.')
+                 : ((res.error || 'The check failed.') + (res.advice ? ' ' + res.advice : '')));
+    render();
+  };
   uc.appendChild(el('div', { class: 'row' }, [
-    el('button', { class: 'btn ghost', type: 'button', onclick: async function () {
-      const res = await window.rook.update.check();
-      S.update = Object.assign(S.update || {}, { check: res });
-      toast(res.ok ? (res.update ? ('Version ' + res.update.version + ' is offered.') : 'Nothing newer is offered.') : res.error);
-      render();
-    } }, ['Check for an update']),
+    el('button', { class: 'btn ghost', type: 'button', onclick: checkUpdate }, ['Check for an update']),
     el('button', { class: 'btn ghost', type: 'button', onclick: async function () {
       const res = await window.rook.update.status();
       toast('Installed ' + res.version + (res.status ? (' · last update: ' + res.status) : ' · no update has run here yet'));
     } }, ['What the last update did'])
   ]));
-  if (u.check && !u.check.ok) uc.appendChild(el('p', { class: 'hint bad', text: u.check.error }));
+  /* a failed check says what it answered and what to do about it, and the retry is here. The
+     check from this session wins; with none, the last one kept in the settings is shown. */
+  const failedCheck = (u.check && u.check.ok === false) ? u.check
+    : ((!u.check && u.last_check && u.last_check.ok === false) ? u.last_check : null);
+  if (failedCheck) {
+    uc.appendChild(el('p', { class: 'hint bad', id: 'updFailed',
+      text: (failedCheck.error || 'The check failed.') + (failedCheck.advice ? ' ' + failedCheck.advice : '') }));
+    uc.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'updRetry', onclick: checkUpdate }, ['Try again']));
+  }
   if (u.check && u.check.ok && u.check.update) {
     uc.appendChild(el('p', { class: 'hint', text: 'Version ' + u.check.update.version + ' · ' + Math.round((u.check.update.size || 0) / 1048576) + ' MB' }));
     uc.appendChild(el('button', { class: 'big-btn', type: 'button', onclick: async function () {
@@ -1073,6 +1302,15 @@ function wireCalcClicks() {
   });
 }
 
+async function loadBriefSet() {
+  S.briefs = await api('brief-set', { count: S.pieceCount, platform: S.platform, lang: S.lang,
+    shape: S.piece.shape });
+  if (!(S.briefs && S.briefs.ok) || !((S.briefs || {}).briefs || []).length) {
+    /* nothing to offer today: the single brief still answers why */
+    await loadBrief();
+  }
+}
+
 async function loadBrief() {
   const a = (S.state && S.state.assignment) || {};
   S.brief = await api('brief', { pillar: a.pillar || null, topic: a.topic || null, platform: S.platform, lang: S.lang });
@@ -1090,8 +1328,9 @@ async function boot() {
   S.today = await api('today');
   S.notify = await window.rook.notify.status();
   const us = await window.rook.update.status();
-  S.update = Object.assign(S.update || {}, { folder: (us && us.folder) || '' });
-  await loadBrief();
+  S.update = Object.assign(S.update || {}, { folder: (us && us.folder) || '',
+    feed: (us && us.feed) || '', last_check: (us && us.last_check) || null });
+  await loadBriefSet();
   /* the checks run on every launch; a failure shows as one quiet line, never a modal */
   const sc = await api('self-check');
   if (sc && sc.ok === false) {

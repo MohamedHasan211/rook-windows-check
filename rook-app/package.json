@@ -1,8 +1,8 @@
 {
   "name": "rook",
   "productName": "Rook",
-  "version": "2.0.0",
-  "description": "Rook \u2014 one decision a day, from numbers. A local Windows application.",
+  "version": "2.0.2",
+  "description": "Rook — one decision a day, from numbers. A local Windows application.",
   "main": "main.js",
   "author": "Rook",
   "license": "UNLICENSED",

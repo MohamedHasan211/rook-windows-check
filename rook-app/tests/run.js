@@ -186,6 +186,46 @@ test('ui/app.js: after logging a piece that breaks a rule, the gate names the br
   } finally { app.close(); }
 });
 
+test('updater.js: the feed is his own, a prerelease is never picked, and a bad digest is refused', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_feed.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
+
+/* the specification, the month steering, and the draft check */
+test('rooklib: the specification names its reader, its cap and its hook, and the month steers the day', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_spec.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
+test('rooklib: the draft check is true or false from the text and says what to change', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_draft.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
+test('rooklib: the gate refuses a hashtag, an over-long piece and a piece with no number', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_gate_rules.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
+
+test('rooklib: the ask rule holds in both directions, and the brief prints the rule the gate uses', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_ask_rule.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
+test('rooklib: an undecided closing question is his, recorded with the line, and the stamp says who decided', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_ask_decision.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
+test('rooklib: the gate names the rules it could not read and where each one comes from', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_gate_inputs.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
+test('rooklib: the mark is a file read from brand.json, and a wrong path is a named gap', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_mark.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
+test('rooklib: the report shape carries one cap and the five fields, in the brief and the gate', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_report_shape.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
+
 /* 12 — the decision log holds decisions, not every call to today */
 test('rook_core: today does not fill the decision log with cards that decided nothing', function () {
   const py = path.join(__dirname, 'py', 'test_decision_log.py');
@@ -249,6 +289,287 @@ test('Piece then Judgment: a piece logged through the screen can be read, and th
     }
     if (!reads[reads.length - 1].platform) throw new Error('the reading was written with no platform: ' + JSON.stringify(reads[reads.length - 1]));
     if (String(reads[reads.length - 1].reach) !== '1500') throw new Error('the reading came back with reach ' + JSON.stringify(reads[reads.length - 1].reach));
+  } finally { app.close(); }
+});
+
+/* the Readings screen: the date is the machine's today, and the boxes hold nothing */
+test('Readings: the date defaults to the machine\u2019s local date and the number boxes hold nothing', async function () {
+  const app = await boot({ fixture: FIXTURE });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 20000);
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()==="Readings"){s[i].click();return 1;}}return 0;})()');
+    const got = await app.waitFor('(function(){var d=document.getElementById("rDate");return d?JSON.stringify({type:d.type,value:d.value}):"";})()', 10000);
+    if (!got) throw new Error('the readings screen has no date field');
+    const date = JSON.parse(got);
+    const now = new Date();
+    const p = function (n) { return (n < 10 ? '0' : '') + n; };
+    const today = now.getFullYear() + '-' + p(now.getMonth() + 1) + '-' + p(now.getDate());
+    if (date.type !== 'date') throw new Error('the date field is a ' + date.type + ' input, so its order can be misread');
+    if (date.value !== today) throw new Error('the date field shows ' + JSON.stringify(date.value) + ' instead of today ' + JSON.stringify(today));
+    const boxes = JSON.parse(await app.js('(function(){var a=document.getElementById("rStrangers"),b=document.getElementById("rRepeats");' +
+      'return JSON.stringify([{v:a.value,ph:a.placeholder,t:a.type},{v:b.value,ph:b.placeholder,t:b.type}]);})()'));
+    boxes.forEach(function (b, i) {
+      if (b.v !== '') throw new Error('number box ' + i + ' starts holding ' + JSON.stringify(b.v));
+      if (/\d/.test(b.ph || '')) throw new Error('number box ' + i + ' has a placeholder that reads as a number: ' + JSON.stringify(b.ph));
+      if (b.t === 'number') throw new Error('number box ' + i + ' is a spinner, which can be read as a zero already in it');
+    });
+    const hint = await app.js('document.body.innerText');
+    if (hint.indexOf('leave the objection empty') < 0) throw new Error('the card does not say the objection can be left empty');
+    if (hint.indexOf('numbers you already know') < 0) throw new Error('the card does not say where the numbers come from');
+  } finally { app.close(); }
+});
+
+/* Today: one prompt per piece, each with its own angle, and the month does not move them */
+test('Today: four pieces get four different angles, and a month topic does not change the prompt', async function () {
+  const app = await boot({ fixture: path.join(__dirname, 'fixture-growth') });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 20000);
+    const first = await app.waitFor('(function(){var t=document.body.innerText;return t.indexOf("Piece 1 of 1")>=0?t:"";})()', 20000);
+    if (!first) throw new Error('Today does not show one piece by default. It said: ' +
+      JSON.stringify(String(await app.js('document.body.innerText')).slice(0, 400)));
+    const one = JSON.parse(await app.js('(function(){var h=Array.from(document.querySelectorAll("main h2")).map(function(x){return x.textContent;});return JSON.stringify(h.filter(function(t){return t.indexOf("Piece ")===0;}));})()'));
+    if (one.length !== 1) throw new Error('one piece asked for, ' + one.length + ' prompts shown');
+    const firstTopic = one[0];
+
+    /* ask for four */
+    const picked = await app.js('(function(){var c=Array.from(document.querySelectorAll(".chip")).find(function(x){return x.textContent.trim()==="4 pieces";});if(!c)return 0;c.click();return 1;})()');
+    if (!picked) throw new Error('the Today screen has no "4 pieces" pick');
+    const four = await app.waitFor('(function(){var h=Array.from(document.querySelectorAll("main h2")).map(function(x){return x.textContent;});var f=h.filter(function(t){return t.indexOf("Piece ")===0;});return f.length===4 ? JSON.stringify(f) : "";})()', 20000);
+    if (!four) throw new Error('asking for four pieces did not produce four prompts: ' +
+      JSON.stringify(String(await app.js('document.body.innerText')).slice(0, 500)));
+    const heads = JSON.parse(four);
+    const angles = heads.map(function (h) { return (h.split(' · ').pop() || '').trim(); });
+    if (angles.some(function (a) { return !a; })) throw new Error('a prompt heading names no topic: ' + JSON.stringify(heads));
+    if (new Set(angles).size !== 4) throw new Error('the four prompts are not four different angles: ' + JSON.stringify(angles));
+    const reasons = await app.js('(function(){return document.querySelectorAll("main .card .src").length;})()');
+    if (reasons < 4) throw new Error('the prompts do not each carry the reason for their angle');
+
+    /* the month's topic does not move the day's prompt */
+    await app.js('window.rook.call("api",{route:"month",body:{theme:"the month I test the offer",topics:[{id:"x1",title:"a topic I picked"}]}}).then(function(){return 1;})');
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()==="Plan"){s[i].click();return 1;}}return 0;})()');
+    await new Promise(function (r) { setTimeout(r, 1200); });
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()==="Today"){s[i].click();return 1;}}return 0;})()');
+    await new Promise(function (r) { setTimeout(r, 1500); });
+    const after = await app.js('(function(){var h=Array.from(document.querySelectorAll("main h2")).map(function(x){return x.textContent;});return JSON.stringify(h.filter(function(t){return t.indexOf("Piece 1 of")===0;}));})()');
+    const now = JSON.parse(after)[0] || '';
+    if (now.indexOf((firstTopic.split(' · ').pop() || '').trim()) < 0) {
+      throw new Error('the prompt changed after the month topic was set: before ' + JSON.stringify(firstTopic) + ', after ' + JSON.stringify(now));
+    }
+  } finally { app.close(); }
+});
+
+/* the way in: one step at a time, marked by the record, gone once the work is done */
+test('Today: the first-run path shows one step at a time and disappears once a piece is logged', async function () {
+  /* an empty record: step one */
+  const a = await boot({ fixture: path.join(__dirname, 'fixture-empty') });
+  try {
+    const one = await a.waitFor('(function(){var t=document.body.innerText;return t.indexOf("First: the two numbers")>=0?t:"";})()', 20000);
+    if (!one) throw new Error('an empty record does not show the first step. It said: ' +
+      JSON.stringify(String(await a.js('document.body.innerText')).slice(0, 300)));
+    if (one.indexOf('Next: the platform') >= 0 || one.indexOf('Then: the prompt') >= 0) {
+      throw new Error('more than one step is on the screen at once');
+    }
+    const btn = await a.js('(function(){var b=Array.from(document.querySelectorAll("button")).find(function(x){return x.textContent.trim()==="Record the two numbers";});return b?1:0;})()');
+    if (!btn) throw new Error('the first step has no button');
+  } finally { a.close(); }
+
+  /* the numbers are in, no piece yet: step two */
+  const b = await boot({ fixture: path.join(__dirname, 'fixture-numbers') });
+  try {
+    const two = await b.waitFor('(function(){var t=document.body.innerText;return t.indexOf("Next: the platform and the language")>=0?t:"";})()', 20000);
+    if (!two) throw new Error('with the numbers in, the second step is not shown. It said: ' +
+      JSON.stringify(String(await b.js('document.body.innerText')).slice(0, 300)));
+    if (two.indexOf('First: the two numbers') >= 0) throw new Error('the finished first step is still on the screen');
+  } finally { b.close(); }
+
+  /* a piece logged with a reading: no path at all */
+  const c = await boot({ fixture: path.join(__dirname, 'fixture-growth') });
+  try {
+    await c.waitFor('document.querySelectorAll(".step").length >= 5', 20000);
+    const gone = await c.js('(function(){return document.getElementById("firstRun") ? 1 : 0;})()');
+    if (gone) throw new Error('the path is still on the screen although a piece is logged with a reading');
+  } finally { c.close(); }
+});
+
+/* the draft check: a box on the piece screen, and rows that say what to change */
+test('Piece: the draft box checks the draft against the brief and names what to change', async function () {
+  const app = await boot({ fixture: path.join(__dirname, 'fixture-growth') });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 20000);
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()==="Piece"){s[i].click();return 1;}}return 0;})()');
+    const box = await app.waitFor('!!document.getElementById("pDraft")', 10000);
+    if (!box) throw new Error('the piece screen has no draft box');
+    await app.js('(function(){document.getElementById("pDraft").value="راكزا أفضل منصة #تدريب " + "كلمة ".repeat(130);return 1;})()');
+    await app.js('(function(){var b=Array.from(document.querySelectorAll("button")).find(function(x){return /Check the copy/.test(x.textContent);});b.click();return 1;})()');
+    const rows = await app.waitFor('(function(){var n=document.getElementById("draftRows");return n?n.innerText:"";})()', 15000);
+    if (!rows) throw new Error('checking the draft showed no result');
+    if (rows.indexOf('change this') < 0) throw new Error('no row says what to change: ' + JSON.stringify(rows.slice(0, 300)));
+    if (rows.indexOf('take every hashtag out') < 0) throw new Error('the hashtag row does not say what to change');
+    if (rows.indexOf('cannot check') < 0) throw new Error('nothing is marked as not checkable, so the tool is claiming more than it can see');
+    const st = JSON.parse(await app.js('window.rook.call("state",{}).then(function(r){var s=r.result||{};return JSON.stringify({last:(s.last_draft||{}).failed, at:(s.last_draft||{}).at||""});})'));
+    if (st.last === undefined || st.last === null) throw new Error('the check was not kept on the record');
+  } finally { app.close(); }
+});
+
+/* the brand card: what the file holds, and the mark as four real files */
+test('Record: the brand card says where the colours live and names the four mark files', async function () {
+  const app = await boot({ fixture: path.join(__dirname, 'fixture-growth') });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 20000);
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()==="Record"){s[i].click();return 1;}}return 0;})()');
+    const said = await app.waitFor('(function(){var a=document.getElementById("brandKeysNote"),b=document.getElementById("brandLogoNote"),' +
+      'c=document.getElementById("brandMarkFiles"),d=document.getElementById("brandMarkColours");' +
+      'return a&&b&&c?JSON.stringify({a:a.textContent,b:b.textContent,files:c.innerText,colours:d?d.textContent:""}):"";})()', 12000);
+    if (!said) throw new Error('the brand card does not show the mark files');
+    const got = JSON.parse(said);
+    if (got.a.indexOf('color_rules') < 0) throw new Error('the colours note does not name the keys: ' + JSON.stringify(got.a));
+    if (got.a.indexOf('max_colors') < 0) throw new Error('the colours note does not say the gate reads max_colors');
+    if (got.a.indexOf('do not read yet') < 0) throw new Error('the colours note does not say what is not read');
+    /* four files, each read from the path brand.json names, and the card says Rook draws none */
+    const named = (got.files.match(/rakza-02-sallam-[a-z-]+\.svg/g) || []);
+    if (named.length !== 4) throw new Error('the card does not list four mark files: ' + JSON.stringify(got.files));
+    if (got.files.indexOf('rakza-02-sallam-mark.svg') < 0) throw new Error('the card does not name the sallam mark: ' + JSON.stringify(got.files));
+    if (got.files.indexOf('mono') < 0) throw new Error('the card does not name the mono version for dark grounds');
+    if (got.files.indexOf('lockup') < 0) throw new Error('the card does not name the lockups');
+    if (got.files.indexOf('missing') >= 0) throw new Error('a mark file is reported missing: ' + JSON.stringify(got.files));
+    if (!/draws none of them/i.test(got.b)) throw new Error('the card does not say Rook draws no mark: ' + JSON.stringify(got.b));
+    if (!/does not substitute/i.test(got.b) && !/substitutes no font/i.test(got.b)) throw new Error('the card does not say no font is substituted');
+    if (!/Smallest size/.test(got.b)) throw new Error('the card does not carry the smallest size');
+    /* the coloured files take the kit's own inks, so no colour warning is left on the card */
+    if (got.colours.trim()) throw new Error('a mark colour is still outside the kit: ' + JSON.stringify(got.colours));
+  } finally { app.close(); }
+});
+
+/* the wording rule as a shape, not a list of phrases: the tool named within a few words of a verb
+   that says it writes, in the chrome, in main.js and in the core's message strings */
+test('chrome: the tool is never named within a few words of writing his copy, in any of the three', function () {
+  const guard = require(path.join(ROOT, 'tools', 'wording-guard.js'));
+  const files = ['ui/app.js', 'main.js', 'core/rooklib.py', 'core/rook_core.py'];
+  files.forEach(function (f) {
+    const hits = guard.findClaims(fs.readFileSync(path.join(ROOT, f), 'utf8'));
+    if (hits.length) throw new Error(f + ' says the tool writes his copy: ' + JSON.stringify(hits[0]));
+  });
+  /* the shape catches what the seven-phrase list missed, in every one of the files */
+  const phrases = ['Rook writes your copy in one click.',
+                   'Rook builds your copy for you.',
+                   'Rook prepares the copy for you.',
+                   'Rook gives you a finished caption.',
+                   'Rook turns your notes into a finished post.',
+                   'The copy is written for you by Rook.'];
+  phrases.forEach(function (phrase) {
+    files.forEach(function (f) {
+      const text = phrase + '\n' + fs.readFileSync(path.join(ROOT, f), 'utf8');
+      if (!guard.findClaims(text).length) throw new Error(f + ' was not caught saying: ' + phrase);
+    });
+  });
+  /* the phrase list this shape replaces: seven literals in one file, and none of them is any of
+     the three above, so the shape is what catches them */
+  const oldList = [/Rook writes the copy/i, /Rook writes the post/i, /generate the post/i,
+                   /write the post for you/i, /draft for you/i, /we write/i, /Rook drafts/i];
+  phrases.forEach(function (phrase) {
+    if (oldList.some(function (re) { return re.test(phrase); })) {
+      throw new Error('the old list would have caught this one, so it proves nothing: ' + phrase);
+    }
+  });
+  /* and a sentence that says the tool does not write is not a claim */
+  ['Rook does not write the copy.', 'Rook never writes your copy.', 'Rook writes nothing of the copy.',
+   'The copy is not written by Rook.', 'Your copy is written by him, and Rook only checks it.',
+   'He wrote Rook a note about the caption.'].forEach(function (ok) {
+    if (guard.findClaims(ok).length) throw new Error('a sentence saying the tool does not write was read as a claim: ' + ok);
+  });
+  const src = fs.readFileSync(path.join(ROOT, 'ui', 'app.js'), 'utf8');
+  if (!/does not write the copy/.test(src)) throw new Error('no screen says the tool does not write the copy');
+  if (!/does not write any of it/.test(src)) throw new Error('the piece screen does not say the tool writes none of the copy');
+});
+
+/* the updater: a call with no repo falls back to the feed instead of throwing on a const */
+test('updater.js: check() with no repo reads the feed it ships with instead of throwing', async function () {
+  const u = require(path.join(ROOT, 'updater.js'));
+  let threw = null, res = null;
+  try { res = await u.check({ current: '2.0.0', api: 'http://127.0.0.1:9' }); } catch (e) { threw = e; }
+  if (threw) throw new Error('check() threw instead of answering: ' + threw.message);
+  if (!res || res.ok !== false) throw new Error('an unreachable feed was reported as a successful check');
+  if (String(res.feed || '').indexOf(u.DEFAULT_REPO) < 0) {
+    throw new Error('it did not fall back to the default feed: ' + JSON.stringify(res));
+  }
+  const named = await u.check({ current: '2.0.0', api: 'http://127.0.0.1:9', repo: 'someone/elsewhere' });
+  if (String(named.feed || '').indexOf('someone/elsewhere') < 0) {
+    throw new Error('a repo given by name was not the one read: ' + JSON.stringify(named));
+  }
+});
+
+/* the build kept for a hand rollback is the one this update replaces, every time */
+test('updater.js: the kept build is the one just replaced, named by its version, on every update', async function () {
+  const u = require(path.join(ROOT, 'updater.js'));
+  const os = require('os');
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'rook-inst-'));
+  const resources = path.join(base, 'resources');
+  const appDir = path.join(resources, 'app');
+  fs.mkdirSync(appDir, { recursive: true });
+  const put = function (v) { fs.writeFileSync(path.join(appDir, 'package.json'), JSON.stringify({ version: v })); };
+  const newBuild = function () {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'rook-new-'));
+    fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify({ version: '9.9.9' }));
+    return d;
+  };
+  /* the swap itself is the Windows helper and cannot run on this machine: the copy that is kept
+     is what this checks, and it is made before the helper is started */
+  put('2.0.0');
+  const first = await u.apply({ resourcesDir: resources, exePath: '/bin/true', newAppDir: newBuild() });
+  if (!fs.existsSync(path.join(resources, 'app.previous-2.0.0'))) {
+    throw new Error('the replaced build was not kept under its version: ' + JSON.stringify(fs.readdirSync(resources)) +
+      ' ' + JSON.stringify(first));
+  }
+  fs.rmSync(appDir, { recursive: true, force: true });
+  fs.mkdirSync(appDir);
+  put('2.0.1');
+  await u.apply({ resourcesDir: resources, exePath: '/bin/true', newAppDir: newBuild() });
+  const kept = fs.readdirSync(resources).filter(function (n) { return n.indexOf('app.previous') === 0; });
+  if (kept.length !== 1) throw new Error('more than one previous build is kept: ' + JSON.stringify(kept));
+  if (kept[0] !== 'app.previous-2.0.1') {
+    throw new Error('the kept copy is not the build just replaced: ' + JSON.stringify(kept));
+  }
+  const inside = JSON.parse(fs.readFileSync(path.join(resources, kept[0], 'package.json'), 'utf8')).version;
+  if (inside !== '2.0.1') throw new Error('the kept copy holds ' + inside + ', not the build just replaced');
+});
+
+/* a failed update check says what to do next, and the screen offers the retry */
+test('updater.js: a 404 from the feed carries what to do next, and the line offers a retry', async function () {
+  const http = require('http');
+  const u = require(path.join(ROOT, 'updater.js'));
+  const srv = http.createServer(function (req, res) { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('not found'); });
+  await new Promise(function (r) { srv.listen(0, '127.0.0.1', r); });
+  const port = srv.address().port;
+  let res;
+  try { res = await u.check({ current: '2.0.0', api: 'http://127.0.0.1:' + port }); }
+  finally { srv.close(); }
+  if (res.ok) throw new Error('a 404 was reported as a good check');
+  if (!/404/.test(res.error || '')) throw new Error('the failure does not say what the feed answered: ' + JSON.stringify(res));
+  if (!res.advice) throw new Error('the failure carries no advice: ' + JSON.stringify(res));
+  if (!/try again/i.test(res.advice)) throw new Error('the advice does not tell him to retry: ' + JSON.stringify(res.advice));
+  if (!/folder/i.test(res.advice)) throw new Error('the advice names no next step: ' + JSON.stringify(res.advice));
+  if (!/repository/i.test(res.advice)) throw new Error('the advice does not say what a 404 means: ' + JSON.stringify(res.advice));
+  if (/check the feed address/i.test(res.advice)) throw new Error('the advice tells him to check a field the app does not have: ' + JSON.stringify(res.advice));
+
+  /* and the screen: the last failed check is on the line, with the retry next to it */
+  const seed = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rook-upd-'));
+  for (const f of fs.readdirSync(FIXTURE)) fs.copyFileSync(path.join(FIXTURE, f), path.join(seed, f));
+  const cfgFile = path.join(seed, 'settings.json');
+  const cfg = fs.existsSync(cfgFile) ? JSON.parse(fs.readFileSync(cfgFile, 'utf8')) : {};
+  cfg.update_last = { at: '2026-12-16T20:00:00Z', ok: false, code: 'HTTP', status: 404,
+    error: res.error, advice: res.advice };
+  fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2));
+  const app = await boot({ fixture: seed });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 20000);
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()==="Setup"){s[i].click();return 1;}}return 0;})()');
+    const got = await app.waitFor('(function(){var a=document.getElementById("updFailed"),b=document.getElementById("updRetry");' +
+      'return a?JSON.stringify({said:a.textContent,retry:b?b.textContent:""}):"";})()', 12000);
+    if (!got) throw new Error('the setup screen does not show the failed check as a line of its own');
+    const g = JSON.parse(got);
+    if (g.said.indexOf('404') < 0) throw new Error('the line does not say what the feed answered: ' + JSON.stringify(g.said));
+    if (!/try again/i.test(g.said)) throw new Error('the line does not say what to do next: ' + JSON.stringify(g.said));
+    if (!/try again/i.test(g.retry)) throw new Error('the failed check has no retry button: ' + JSON.stringify(g.retry));
   } finally { app.close(); }
 });
 

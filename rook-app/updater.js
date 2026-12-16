@@ -4,12 +4,13 @@
    close, moves the old app folder aside, puts the new one in, and starts it again.
    If any step fails the old folder goes back and the app says so on its next start.
 
-   Where an update comes from is a setting, not an assumption: a folder he chooses
-   (a synced folder, a USB stick) or a GitHub release feed if one is ever configured.
-   With no source set, the app says exactly that and offers nothing. */
+   Rook knows its own source: his release feed on GitHub, read through the releases API. A
+   folder stays as an override for a machine with no feed. A release marked prerelease is never
+   installed, and a file whose sha256 does not match the one the feed published is refused. */
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const crypto = require('crypto');
 const https = require('https');
 const http = require('http');
 const { spawn } = require('child_process');
@@ -65,15 +66,92 @@ function request(url, opts, redirects) {
 }
 
 /* 1. what is offered */
+/* Rook knows where its own updates come from: his release feed. The folder route stays as an
+   override for a machine with no feed. */
+const DEFAULT_REPO = 'MohamedHasan211/rook-windows-check';
+
+/* one release list, one answer: newest non-prerelease above the current version, with its digest */
+function pickRelease(list, current) {
+  let best = null;
+  (Array.isArray(list) ? list : []).forEach(function (rel) {
+    if (!rel || rel.draft || rel.prerelease) return;      // a prerelease is never installed
+    const v = String(rel.tag_name || '').replace(/^v/i, '');
+    if (!/^\d+\.\d+\.\d+$/.test(v) || cmpVer(v, current) <= 0) return;
+    const asset = (rel.assets || []).filter(function (a) { return ASSET_RE.test(String(a.name || '')); })[0];
+    if (!asset) return;
+    if (!best || cmpVer(v, best.version) > 0) {
+      best = { version: v, name: asset.name, size: asset.size || 0,
+               url: asset.browser_download_url, digest: String(asset.digest || ''),
+               tag: String(rel.tag_name || ''), published: rel.published_at || '' };
+    }
+  });
+  return best;
+}
+
+/* the digest the feed published, against the bytes that arrived */
+function verifyDigest(file, digest) {
+  const want = String(digest || '').replace(/^sha256:/i, '').toLowerCase();
+  if (!want) {
+    return { ok: false, code: 'NO_DIGEST',
+             error: 'The release carries no sha256 for its file, so Rook will not replace itself with it.' };
+  }
+  const got = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  if (got !== want) {
+    return { ok: false, code: 'DIGEST', got: got, want: want,
+             error: 'The file that came down does not match the sha256 the feed published: the feed says ' +
+                    want + ' and the file is ' + got + '. Nothing was replaced.' };
+  }
+  return { ok: true, sha256: got };
+}
+
 async function check(opts) {
+  const res = await read(opts || {});
+  if (!res.ok) res.advice = adviceFor(res);
+  return res;
+}
+
+/* what to do about a check that did not answer: the line he reads next to the code, not the code
+   on its own. Every failed check carries one. */
+function adviceFor(res) {
+  const code = String((res && res.code) || '');
+  const status = (res && res.status) || 0;
+  if (code === 'NETWORK') return 'Check that this machine is online, then try again.';
+  if (code === 'HTTP') {
+    if (status === 404) {
+      /* there is no field in the app for the feed address, so telling him to check it is advice
+         he cannot take: the address is built in, and what he can do is look at the repository
+         himself or point Rook at a folder */
+      return 'A 404 means there is no release list at ' + ((res && res.feed) || DEFAULT_REPO) +
+        '. That address is built into this copy of Rook and there is no field for it here. Look at ' +
+        'the repository yourself, or set the update folder to one that holds the zip, then try again.';
+    }
+    if (status === 403) {
+      return 'The feed refused the read (403). That is either a rate limit or a repository that is ' +
+        'private or renamed, and GitHub answers the same way for both: its unauthenticated limit ' +
+        'is 60 reads an hour. Look at the repository in a browser; if it is private, set the update ' +
+        'folder to one that holds the zip, then try again.';
+    }
+    if (status === 429) {
+      return 'The feed rate-limits reads and the hour\u2019s limit is used up: it allows 60 reads an ' +
+        'hour, so wait and try again, or set the update folder.';
+    }
+    if (status >= 500) {
+      return 'The feed is answering with an error of its own, so nothing is wrong with this copy: try again in a few minutes.';
+    }
+    return 'Try again; if it keeps answering ' + status + ', set the update folder to one that holds the zip.';
+  }
+  if (code === 'PARSE') return 'The feed answered with something that is not a release list: try again, and if it does it twice, set the update folder.';
+  if (code === 'FOLDER') return 'Choose the folder again: it cannot be read.';
+  return 'Try again in a moment.';
+}
+
+async function read(opts) {
   opts = opts || {};
   const current = opts.current || '0.0.0';
   const folder = opts.folder || '';
-  const repo = opts.repo || '';
-  if (!folder && !repo) {
-    return { ok: false, code: 'NO_SOURCE', current: current,
-             error: 'No update source is set. Point Rook at a folder that holds the update zip, or set a release feed.' };
-  }
+  /* with no repo given and no folder set, the feed is the one it ships with: this was an
+     assignment to a const, which threw instead of falling back */
+  const repo = opts.repo || (folder ? '' : DEFAULT_REPO);
   if (folder) {
     let names;
     try { names = fs.readdirSync(folder); } catch (e) {
@@ -91,25 +169,24 @@ async function check(opts) {
     });
     return { ok: true, current: current, update: best, source: 'folder' };
   }
+  const readAt = new Date().toISOString();
   const api = (opts.api || 'https://api.github.com') + '/repos/' + repo + '/releases?per_page=20';
   let res;
   try { res = await request(api, { token: opts.token }); } catch (e) {
-    return { ok: false, code: 'NETWORK', current: current, error: 'The release feed could not be reached: ' + (e.message || 'network error') };
+    return { ok: false, code: 'NETWORK', current: current, feed: 'github.com/' + repo,
+             error: 'The release feed could not be reached: ' + (e.message || 'network error') };
   }
-  if (res.status !== 200) return { ok: false, code: 'HTTP', status: res.status, current: current, error: 'The release feed answered ' + res.status };
+  if (res.status !== 200) return { ok: false, code: 'HTTP', status: res.status, current: current,
+                                   feed: 'github.com/' + repo,
+                                   error: 'The release feed answered ' + res.status };
   let list;
-  try { list = JSON.parse(res.body); } catch (e) { return { ok: false, code: 'PARSE', current: current, error: 'The release feed did not answer with JSON' }; }
-  if (!Array.isArray(list)) return { ok: false, code: 'PARSE', current: current, error: 'The release feed is not a list' };
-  let best = null;
-  list.forEach(function (rel) {
-    if (!rel || rel.draft) return;
-    const v = String(rel.tag_name || '').replace(/^v/i, '');
-    if (!/^\d+\.\d+\.\d+$/.test(v) || cmpVer(v, current) <= 0) return;
-    const asset = (rel.assets || []).filter(function (a) { return ASSET_RE.test(String(a.name || '')); })[0];
-    if (!asset) return;
-    if (!best || cmpVer(v, best.version) > 0) best = { version: v, name: asset.name, size: asset.size || 0, url: asset.browser_download_url };
-  });
-  return { ok: true, current: current, update: best, source: 'feed' };
+  try { list = JSON.parse(res.body); } catch (e) { return { ok: false, code: 'PARSE', current: current,
+                                     feed: 'github.com/' + repo, error: 'The release feed did not answer with JSON' }; }
+  if (!Array.isArray(list)) return { ok: false, code: 'PARSE', current: current, feed: 'github.com/' + repo,
+                                     error: 'The release feed is not a list' };
+  const best = pickRelease(list, current);
+  return { ok: true, current: current, update: best, source: 'feed', feed: 'github.com/' + repo,
+           read_at: readAt };
 }
 
 /* 2. bring it down, or take it from the folder as it is */
@@ -132,7 +209,12 @@ async function download(info, opts) {
   fs.readSync(fd, head, 0, 2, 0);
   fs.closeSync(fd);
   if (head[0] !== 0x50 || head[1] !== 0x4b) return { ok: false, error: 'What came down is not a zip file.' };
-  return { ok: true, file: file, bytes: r.bytes, dir: dir };
+  const v = verifyDigest(file, info.digest);
+  if (!v.ok) {
+    try { fs.rmSync(file, { force: true }); } catch (e) {}
+    return { ok: false, code: v.code, error: v.error };
+  }
+  return { ok: true, file: file, bytes: r.bytes, dir: dir, sha256: v.sha256 };
 }
 
 /* 3. unpack and prove it is a build of Rook */
@@ -268,6 +350,29 @@ async function apply(opts) {
   if (!fs.existsSync(path.join(resourcesDir, 'app', 'package.json'))) {
     return { ok: false, error: 'There is no app folder inside resources to replace.' };
   }
+  /* The build it replaced is kept, so a bad update can be put back by hand. It is named by its
+     version and written on every update: a copy that is only written when none exists is the
+     oldest build on the machine, not the one this update replaced. */
+  let kept = '';
+  try {
+    let keptName = 'app.previous';
+    try {
+      const pkg = JSON.parse(fs.readFileSync(path.join(resourcesDir, 'app', 'package.json'), 'utf8'));
+      const v = String((pkg && pkg.version) || '').trim();
+      if (/^\d+\.\d+\.\d+$/.test(v)) keptName = 'app.previous-' + v;
+    } catch (e) { keptName = 'app.previous'; }
+    kept = path.join(resourcesDir, keptName);
+    fs.rmSync(kept, { recursive: true, force: true });
+    fs.cpSync(path.join(resourcesDir, 'app'), kept, { recursive: true });
+    /* one previous build is kept: the one just replaced */
+    fs.readdirSync(resourcesDir).forEach(function (n) {
+      if (n.indexOf('app.previous') === 0 && path.join(resourcesDir, n) !== kept) {
+        try { fs.rmSync(path.join(resourcesDir, n), { recursive: true, force: true }); } catch (e) {}
+      }
+    });
+  } catch (e) {
+    return { ok: false, error: 'The build being replaced could not be kept, so nothing was changed: ' + (e && e.message || e) };
+  }
   const helperDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rook-swap-'));
   try {
     fs.cpSync(newAppDir, path.join(helperDir, 'app'), { recursive: true });
@@ -303,12 +408,14 @@ async function apply(opts) {
       resolve({ ok: false, error: 'The swap helper did not start within ten seconds.' });
     }, 10000);
   });
+  started.kept = kept;
   return started;
 }
 
 module.exports = {
   cmpVer: cmpVer, check: check, download: download, extract: extract,
+  pickRelease: pickRelease, verifyDigest: verifyDigest, DEFAULT_REPO: DEFAULT_REPO,
   findAppDir: findAppDir, verifyTree: verifyTree, apply: apply,
-  readStatus: readStatus, statusFile: statusFile, helperScript: helperScript,
+  readStatus: readStatus, statusFile: statusFile, helperScript: helperScript, adviceFor: adviceFor,
   ASSET_RE: ASSET_RE, EXE_NAME: EXE_NAME
 };

@@ -1,0 +1,146 @@
+{
+ "entries": [
+  {
+   "id": "platform-facebook",
+   "kind": "platform source",
+   "title": "Facebook, as the platform publishes it",
+   "claim": "",
+   "quote": "Primary Text: 50-150 characters",
+   "url": "https://www.facebook.com/business/ads-guide/image/facebook-feed",
+   "date": "2026-12-16",
+   "flags": [
+    "ads only"
+   ],
+   "values": 6,
+   "test": null,
+   "added": "2026-12-16"
+  },
+  {
+   "id": "platform-instagram",
+   "kind": "platform source",
+   "title": "Instagram, as the platform publishes it",
+   "claim": "",
+   "quote": "we keep that photo at its original resolution as long as the photo's aspect ratio is between 1.91:1 and 3:4 (a width of 1080 pixels with a height between 566 and 1440 pixels)",
+   "url": "https://help.instagram.com/1631821640426723/",
+   "date": "2026-12-16",
+   "flags": [],
+   "values": 8,
+   "test": null,
+   "added": "2026-12-16"
+  },
+  {
+   "id": "platform-tiktok",
+   "kind": "platform source",
+   "title": "TikTok, as the platform publishes it",
+   "claim": "",
+   "quote": "The video caption ... Maximum: 2,200 UTF-16 runes.",
+   "url": "https://developers.tiktok.com/doc/content-posting-api-reference-direct-post",
+   "date": "2026-12-16",
+   "flags": [
+    "api only"
+   ],
+   "values": 2,
+   "test": null,
+   "added": "2026-12-16"
+  },
+  {
+   "id": "platform-youtube",
+   "kind": "platform source",
+   "title": "YouTube, as the platform publishes it",
+   "claim": "",
+   "quote": "Video titles have a character limit of 100 characters ... Video descriptions have a character limit of 5,000 characters",
+   "url": "https://support.google.com/youtube/answer/57407",
+   "date": "2026-12-16",
+   "flags": [],
+   "values": 4,
+   "test": null,
+   "added": "2026-12-16"
+  },
+  {
+   "id": "platform-linkedin",
+   "kind": "platform source",
+   "title": "LinkedIn, as the platform publishes it",
+   "claim": "",
+   "quote": "Posts can contain up to 3,000 characters.",
+   "url": "https://www.linkedin.com/help/linkedin/answer/a528176",
+   "date": "2026-12-16",
+   "flags": [],
+   "values": 2,
+   "test": null,
+   "added": "2026-12-16"
+  },
+  {
+   "id": "platform-pinterest",
+   "kind": "platform source",
+   "title": "Pinterest, as the platform publishes it",
+   "claim": "",
+   "quote": "Title character count 100 characters max ... Description Enter up to 800 characters.",
+   "url": "https://help.pinterest.com/en/article/review-pin-specs",
+   "date": "2026-12-16",
+   "flags": [],
+   "values": 7,
+   "test": null,
+   "added": "2026-12-16"
+  },
+  {
+   "id": "platform-snapchat",
+   "kind": "platform source",
+   "title": "Snapchat, as the platform publishes it",
+   "claim": "",
+   "quote": "Full Screen Canvas 1080 x 1920px ... 9:16 aspect ratio",
+   "url": "https://businesshelp.snapchat.com/s/article/top-snap-specs?language=en_US",
+   "date": "2026-12-16",
+   "flags": [
+    "ads only"
+   ],
+   "values": 6,
+   "test": null,
+   "added": "2026-12-16"
+  },
+  {
+   "id": "platform-x",
+   "kind": "platform source",
+   "title": "X, as the platform publishes it",
+   "claim": "",
+   "quote": "up to 140 seconds long with a maximum file size of 512MB",
+   "url": "https://help.x.com/en/using-x/x-videos",
+   "date": "2026-12-16",
+   "flags": [],
+   "values": 3,
+   "test": null,
+   "added": "2026-12-16"
+  },
+  {
+   "id": "platform-whatsapp",
+   "kind": "platform source",
+   "title": "WhatsApp Business, as the platform publishes it",
+   "claim": "",
+   "quote": "Body text. ... Maximum 4096 characters.",
+   "url": "https://developers.facebook.com/docs/whatsapp/cloud-api/messages/text-messages/",
+   "date": "2026-12-16",
+   "flags": [
+    "api only"
+   ],
+   "values": 3,
+   "test": null,
+   "added": "2026-12-16"
+  },
+  {
+   "id": "platform-telegram",
+   "kind": "platform source",
+   "title": "Telegram, as the platform publishes it",
+   "claim": "",
+   "quote": "Text of the message to be sent, 1-4096 characters after entities parsing",
+   "url": "https://core.telegram.org/bots/api/methods/sendmessage",
+   "date": "2026-12-16",
+   "flags": [
+    "api only"
+   ],
+   "values": 5,
+   "test": null,
+   "added": "2026-12-16"
+  }
+ ],
+ "dropped": [],
+ "seeded": "2026-12-16"
+}

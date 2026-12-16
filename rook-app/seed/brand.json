@@ -45,7 +45,7 @@
   "note_for_tools": "لو طلب المستخدم «بوست للناس اللي بتبيع»، اكتب البوست عن صاحب الهدف المكتوب، واذكر البيع كمثال جوّه، مش كتعريف."
  },
  "mark": {
-  "asset": "mark.svg (نفس الهندسة، متعاد رسمها أبدًا)",
+  "asset": "brand-src/mark/rakza-02-sallam-mark.svg",
   "viewBox": "0 0 512 512",
   "path": "M76 436 L76 348 L196 348 L196 260 L316 260 L316 172 L436 172 L436 436 Z",
   "accent_rect": {
@@ -63,7 +63,15 @@
    "على أرضية كريمي: المارك شاركول والدرجة برتقالي. على التيال: كريمي وبرتقالي.",
    "الاسم «راكزا» بيكتب كلمة واحدة متصلة، ومينفعش يتفصل."
   ],
-  "min_px_basis": "٢٦px على المارك المرسوم نفسه، مش على كانفس ٥١٢ (٢٦px على الكانفس = ١٨×١٣ مرسوم)."
+  "min_px_basis": "٢٦px على المارك المرسوم نفسه، مش على كانفس ٥١٢ (٢٦px على الكانفس = ١٨×١٣ مرسوم).",
+  "direction": "02 السلّم (sallam) — the ladder. Chosen by him on 15 December 2026; the other three directions are not wired in.",
+  "files": {
+   "mark": "brand-src/mark/rakza-02-sallam-mark.svg",
+   "mono": "brand-src/mark/rakza-02-sallam-mark-mono.svg",
+   "lockup_rtl": "brand-src/mark/rakza-02-sallam-lockup-rtl.svg",
+   "lockup_ltr": "brand-src/mark/rakza-02-sallam-lockup-ltr.svg"
+  },
+  "files_note": "The mark is the one already in \"path\" and \"accent_rect\", as a vector file. The mono version is for dark grounds and for print; the two lockups carry the name, right-hand for Arabic and left-hand for Latin. The files carry no image and no substituted font: the Arabic name in a lockup is drawn as paths."
  },
  "palette": [
   {

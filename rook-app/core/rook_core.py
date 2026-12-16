@@ -70,6 +70,12 @@ def _piece_reading(payload):
                                shares=payload.get('shares'), saves=payload.get('saves'))
 
 
+@cmd('brief-set')
+def _brief_set(payload):
+    return R.brief_set(payload.get('count') or 1, payload.get('platform') or None,
+                       payload.get('lang') or None, payload.get('shape') or None)
+
+
 @cmd('brief')
 def _brief(payload):
     """The prompt for one piece. The copy's language is a pick, not something he types."""
@@ -298,7 +304,7 @@ def _self_check(payload):
 
     # 4. the data folder is readable and writable, and it is his folder
     try:
-        probe = os.path.join(R.DATA_DIR, '.rook-write-probe')
+        probe = os.path.join(R.DATA_DIR, '.rook-probe.txt')
         with open(probe, 'w', encoding='utf-8') as f:
             f.write('ok')
         os.remove(probe)

@@ -454,8 +454,19 @@ ipcMain.handle('notify:status', function () {
 
 ipcMain.handle('update:check', async function () {
   const s = settings();
-  return updater.check({ current: app.getVersion(), folder: s.update_dir || '',
-                         repo: process.env.ROOK_UPDATE_REPO || '' });
+  const folder = s.update_dir || '';
+  /* the folder is an override; with none, Rook reads its own release feed */
+  const res = await updater.check({ current: app.getVersion(), folder: folder,
+                                    repo: folder ? '' : (process.env.ROOK_UPDATE_REPO || updater.DEFAULT_REPO) });
+  const last = Object.assign({ at: new Date().toISOString() }, res, {
+    source: folder ? 'folder' : (res.source || 'feed')
+  });
+  s.update_last = { at: last.at, ok: !!last.ok, code: last.code || '', feed: last.feed || (folder ? '' : 'github.com/' + updater.DEFAULT_REPO),
+                    folder: folder, version: (last.update && last.update.version) || '',
+                    error: last.error || '', advice: last.advice || '',
+                    read_at: last.read_at || last.at };
+  writeJson(SETTINGS_FILE, s);
+  return last;
 });
 
 ipcMain.handle('update:fetch', async function (evt, info) {
@@ -487,8 +498,10 @@ ipcMain.handle('update:apply', async function (evt, payload) {
 
 ipcMain.handle('update:status', function () {
   const res = path.join(process.resourcesPath || '');
+  const st = settings();
   return { ok: true, status: updater.readStatus(res), version: app.getVersion(),
-           folder: settings().update_dir || '' };
+           folder: st.update_dir || '', feed: 'github.com/' + updater.DEFAULT_REPO,
+           last_check: st.update_last || null };
 });
 
 ipcMain.handle('update:set-folder', function (evt, folder) {

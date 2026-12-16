@@ -335,6 +335,10 @@ jobs:
 
   publish:
     needs: pass
+    # the release is cut only when this switch is set: a reviewed payload built elsewhere
+    # (Rook-App-<ver>.zip with its own digest) cannot be reproduced byte for byte here,
+    # and the updater refuses a release whose published digest does not match its file.
+    if: vars.ROOK_PUBLISH == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write

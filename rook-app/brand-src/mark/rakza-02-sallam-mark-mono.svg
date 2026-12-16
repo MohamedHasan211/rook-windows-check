@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="راكزا">
+  <rect id="ground" x="0" y="0" width="512" height="512" fill="#000000"/>
+  <g id="shape-1"><path d="M76 436 L76 348 L196 348 L196 260 L316 260 L316 172 L436 172 L436 436 Z" fill="#FFFFFF"/></g>
+  <g id="shape-2"><rect x="316" y="172" width="120" height="88" fill="#FFFFFF"/></g>
+</svg>

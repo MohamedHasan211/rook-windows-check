@@ -1021,13 +1021,39 @@ def decide():
     # المرحلة اتعدّت: الكونتنت بقى شغل اليوم
     if not pillars:
         return {'ok': False, 'why': 'No pillars file next to the app (seed/pillars.json).'}
-    pillar = sorted(ids, key=lambda i: (gaps[i], ids.index(i)))[0]
-    topics = (next((p for p in pillars if p['id'] == pillar), {}) or {}).get('topics') or []
-    if not topics:
-        return {'ok': False, 'why': 'Pillar %s has no topics in the pillars file.' % ad(pillar)}
-    counts = sorted([(st['per_topic'].get('%s/%s' % (pillar, t['id']), 0), n, t)
-                     for n, t in enumerate(topics)], key=lambda x: (x[0], x[1]))
-    used, _, topic = counts[0]
+    # الشهر بيوجّه اليوم: لو اختار مواضيع للشهر، اليوم بيجي منها، والأقل استخدامًا أولًا.
+    # ولو مفيش، القاعدة القديمة: العمود الأبعد عن نصيبه المخطط.
+    month = current_month() or {}
+    month_topic_ids = [t.get('id') for t in (month.get('topics') or []) if t.get('id')]
+    pillar_of_topic = {}
+    topic_by_id = {}
+    for _p in pillars:
+        for _t in _p.get('topics') or []:
+            pillar_of_topic[_t['id']] = _p['id']
+            topic_by_id[_t['id']] = _t
+    topic_from = 'mix'
+    month_choice = None
+    if month_topic_ids:
+        live = [tid for tid in month_topic_ids if tid in topic_by_id]
+        if live:
+            month_choice = sorted([(st['per_topic'].get('%s/%s' % (pillar_of_topic[tid], tid), 0),
+                                    n, tid) for n, tid in enumerate(live)], key=lambda x: (x[0], x[1]))[0]
+            topic_from = 'month'
+    if month_choice:
+        used, _, _tid = month_choice
+        topic = topic_by_id[_tid]
+        pillar = pillar_of_topic[_tid]
+        _ptopics = (next((x for x in pillars if x['id'] == pillar), {}) or {}).get('topics') or []
+        counts = sorted([(st['per_topic'].get('%s/%s' % (pillar, t2['id']), 0), n, t2)
+                         for n, t2 in enumerate(_ptopics)], key=lambda x: (x[0], x[1]))
+    else:
+        pillar = sorted(ids, key=lambda i: (gaps[i], ids.index(i)))[0]
+        topics = (next((p for p in pillars if p['id'] == pillar), {}) or {}).get('topics') or []
+        if not topics:
+            return {'ok': False, 'why': 'Pillar %s has no topics in the pillars file.' % ad(pillar)}
+        counts = sorted([(st['per_topic'].get('%s/%s' % (pillar, t['id']), 0), n, t)
+                         for n, t in enumerate(topics)], key=lambda x: (x[0], x[1]))
+        used, _, topic = counts[0]
     mix_txt = ' · '.join('%s %g%%' % (pillar_label(i), mix.get(i, 0.0)) for i in ids)
     gap_txt = ' · '.join('%s %+.1f' % (pillar_label(i), gaps[i]) for i in ids)
     pillar_rule = {'what': 'the rule that picks the pillar',
@@ -1051,6 +1077,7 @@ def decide():
     base.update({
         'stage': 'Growth',
         'is_content': True,
+        'topic_from': topic_from,
         'pillar': pillar, 'pillar_title': names.get(pillar, ''),
         'topic': topic['id'], 'topic_title': topic.get('title', ''),
         'topic_desc': topic.get('desc', ''),
@@ -1064,13 +1091,28 @@ def decide():
                  {'what': "content is the day's work because",
                   'value': 'a stranger bought again, so the stage moved',
                   'source': 'book Ch 47 §3'}))
-    _line(base, 'why', 'A stranger has bought again, so the stage moved and content is the day\'s '
-                       'work. Pillar %s is furthest below its planned share: %+.1f points.'
-          % (pillar_label(pillar), gaps[pillar]), pillar_basis)
+    if topic_from == 'month':
+        _line(base, 'why', 'A stranger has bought again, so content is the day\'s work. The month '
+                           'you set picked this topic, so the piece follows it into pillar %s.'
+              % pillar_label(pillar), pillar_basis)
+    else:
+        _line(base, 'why', 'A stranger has bought again, so the stage moved and content is the day\'s '
+                           'work. Pillar %s is furthest below its planned share: %+.1f points.'
+              % (pillar_label(pillar), gaps[pillar]), pillar_basis)
     per_topic_txt = ' · '.join('«%s» %d' % (t.get('title') or t['id'],
                                             st['per_topic'].get('%s/%s' % (pillar, t['id']), 0))
                                for _n, _i, t in counts)
-    _line(base, 'topic_why', 'Inside pillar %s, this topic has %d published pieces, the fewest.'
+    if topic_from == 'month':
+        _line(base, 'topic_why', 'This topic came from the month you set: «%s», the least used of '
+                                 'the month\'s topics.' % (topic.get('title') or topic['id']),
+              _basis({'what': 'the month\'s topics', 'value': ' · '.join('«%s»' % (topic_by_id[t].get('title') or t) for t in month_topic_ids if t in topic_by_id),
+                      'source': 'your settings: the topics you picked for this month'},
+                     {'what': 'pieces per topic', 'value': used,
+                      'source': 'your record: %d published pieces' % st['published_total']},
+                     {'what': 'the rule that picks inside the month', 'value': 'the topic used least',
+                      'source': 'a rule of this tool, not the book'}))
+    else:
+        _line(base, 'topic_why', 'Inside pillar %s, this topic has %d published pieces, the fewest.'
           % (pillar_label(pillar), used),
           _basis({'what': 'pieces per topic inside %s' % pillar_label(pillar),
                   'value': per_topic_txt,
@@ -1157,7 +1199,7 @@ def brand():
     return b
 
 
-def off_topic_hits(words):
+def off_topic_hits(words, ask=''):
     """المواضيع اللي برّه. العلامة بتتاخد من نص البند نفسه، مش من قايمة مخترعة."""
     w = str(words or '')
     nw = nrm(w)
@@ -1165,8 +1207,23 @@ def off_topic_hits(words):
     for o in pillars_data().get('off_topics') or []:
         what = o.get('what') or ''
         hit = ''
-        if ('بلاغي' in what or 'أسئلة' in what) and ('؟' in w or '?' in w):
-            hit = 'a question mark'
+        if 'بلاغي' in what or 'أسئلة' in what:
+            # A piece written the way the specification asks opens with a hook and ends with one
+            # ask; those two are allowed to be questions. A question anywhere else is the
+            # rhetorical kind the list is about.
+            _sents = [x for x in re.split(r'(?<=[.!?؟])\s+', w.strip()) if x.strip()]
+            _middle = _sents[1:-1] if len(_sents) > 2 else []
+            _last = _sents[-1] if _sents else ''
+            if any(('؟' in x or '?' in x) for x in _middle):
+                hit = 'a question that is not the hook and not the ask'
+            elif _last and ('؟' in _last or '?' in _last):
+                # the last question: the rule decides the clear cases, and where it cannot he does
+                cq = closing_question(_last, ask)
+                if cq['verdict'] == 'rhetorical':
+                    hit = ('a rhetorical question at the end' if cq['decided_by'] == 'the rule'
+                           else 'a rhetorical question at the end, as you read it')
+            elif re.search(r'(تخيل معايا|تخيل معي|لو كنت مكانك|إيه رأيك في)', w):
+                hit = 'a rhetorical opener'
         elif 'الإنجليزي' in what and re.search(r'[A-Za-z]{3,}', w):
             hit = 'Latin letters in the copy'
         elif 'أسعار' in what and re.search(r'(جنيه|ريال|دولار|درهم|\$)', w):
@@ -1186,7 +1243,7 @@ def off_topic_hits(words):
     return out
 
 
-def brand_check(words, colors, shape, report):
+def brand_check(words, colors, shape, report, ask=''):
     """بيفحص القطعة على القواعد المقفولة. بيرجّع اللي كسره واللي مش قادر يشوفه."""
     b = brand()
     if not b.get('ok'):
@@ -1206,7 +1263,9 @@ def brand_check(words, colors, shape, report):
         brk('L1', 'the name is written broken apart')
 
     # L2 — هندسة المارك: محتاجة الملف أو السطح
-    unchecked.append({'rule': 'L2', 'needs': 'the mark file, or the surface itself'})
+    unchecked.append({'rule': 'L2', 'needs': 'the mark file, or the surface itself',
+                      'where': 'the mark file in brand-src/mark, and the surface itself, which is '
+                               'not something you type'})
 
     # L3 — الألوان
     pal = b.get('palette') or []
@@ -1217,7 +1276,8 @@ def brand_check(words, colors, shape, report):
     if outside:
         brk('L3', 'a colour outside the palette: ' + ', '.join(outside[:3]))
     elif not chosen:
-        unchecked.append({'rule': 'L3', 'needs': 'the colours you used'})
+        unchecked.append({'rule': 'L3', 'needs': 'the colours you used',
+                          'where': 'the colours you pick on the piece screen when you log it'})
 
     # L4 — التاجلاين
     tag = (b.get('tagline') or {}).get('text') or ''
@@ -1274,10 +1334,38 @@ def brand_check(words, colors, shape, report):
         if missing:
             brk('L9', 'the report page is missing: ' + ', '.join(missing))
     else:
-        unchecked.append({'rule': 'L9', 'needs': 'a report page'})
+        unchecked.append({'rule': 'L9', 'needs': 'a report page',
+                          'where': 'the report page on the piece screen when you log it'})
+
+    # ---- the three this tool can check on the words themselves. Not the book: named as tool rules.
+    # the cap is checked on every shape, the report included: the brief prints a cap for every
+    # shape, so a shape the gate left out is a brief that promises something nothing enforces
+    if w.strip():
+        # a hashtag is already a brand rule of its own above; these two are the tool's
+        _words = [x for x in re.split(r'\s+', w.strip()) if x]
+        _cap, _cap_what = FORMAT_CAPS.get(shape, (WORD_CAP, 'this shape'))
+        if len(_words) > _cap:
+            brk('cap', 'the copy runs to %d words; the cap for %s is %d'
+                % (len(_words), _cap_what, _cap), kind='tool')
+        # a report page carries its scores and its date, not the proof number, so this one is for
+        # the content shapes only
+        if shape != 'report' and not re.search(r'[0-9\u0660-\u0669]', w):
+            brk('no-number', 'no number is in the piece: one number from his record, with its '
+                             'page and its date, is the proof', kind='tool')
+
+    # the closing question the rule cannot read: it is not a pass and not a break, it is his
+    _sents_all = [x for x in re.split(r'(?<=[.!?؟])\s+', w.strip()) if x.strip()]
+    if _sents_all and shape != 'report':
+        _cq = closing_question(_sents_all[-1], ask)
+        if _cq['verdict'] == 'yours':
+            unchecked.append({'rule': 'out', 'needs': 'your reading of the last line',
+                              'where': 'the last line on this screen, with the two buttons',
+                              'line': _cq['line'],
+                              'question': 'Does this line ask the reader for something, or does it assert something?'})
 
     # L10 — الهدوم والصورة
-    unchecked.append({'rule': 'L10', 'needs': 'the photo'})
+    unchecked.append({'rule': 'L10', 'needs': 'the photo',
+                      'where': 'the photo itself, which is not something you type here'})
 
     # الممنوع من brand.json
     banned = [x for x in (b.get('banned') or {}).get('words') or []
@@ -1293,7 +1381,7 @@ def brand_check(words, colors, shape, report):
         brk('hashtags', 'a hashtag is on it: %s' % m.group(0), 'banned')
 
     # اللي برّه
-    for o in off_topic_hits(w):
+    for o in off_topic_hits(w, ask):
         brk('out', 'on the topics-out list: %s' % o['marker'], 'out',
             short='on the topics-out list: %s' % o['marker'], rtl=o['what'])
 
@@ -1316,6 +1404,64 @@ def brand_check(words, colors, shape, report):
     return {'ok': True, 'breaks': breaks, 'unchecked': unchecked,
             'brand_version': (b.get('source') or {}).get('version')}
 
+
+def mark_files():
+    """The mark's files, as the brand file names them: the mark, the mono version for dark grounds,
+    and the two lockups. Each one is resolved against the app folder and read here, so a path that
+    does not exist is a named gap on screen instead of a picture the tool pretends to have.
+    Nothing is drawn and nothing is substituted: what the file holds is what is reported."""
+    b = read_json(BRAND_PATH, {}) or {}
+    m = b.get('mark') or {}
+    files = m.get('files') or {}
+    out = []
+    for key in ('mark', 'mono', 'lockup_rtl', 'lockup_ltr'):
+        rel = str(files.get(key) or '')
+        row = {'key': key, 'path': rel, 'exists': False, 'bytes': 0, 'geometry': '',
+               'same_geometry': None}
+        if not rel:
+            row['why'] = 'brand.json names no %s file' % key
+            out.append(row)
+            continue
+        full = rel if os.path.isabs(rel) else os.path.join(APP_DIR, rel)
+        if not os.path.isfile(full):
+            row['why'] = 'the file named in brand.json is not in the app folder: %s' % rel
+            out.append(row)
+            continue
+        try:
+            with open(full, encoding='utf-8') as f:
+                svg = f.read()
+        except Exception as e:  # noqa: BLE001
+            row['why'] = 'the file cannot be read: %s' % e
+            out.append(row)
+            continue
+        row['exists'] = True
+        row['bytes'] = len(svg.encode('utf-8'))
+        row['colors'] = sorted({c.upper() for c in re.findall(r'#[0-9A-Fa-f]{6}', svg)})
+        pm = re.search(r'<path[^>]*\sd="([^"]+)"', svg)
+        row['geometry'] = (pm.group(1) if pm else '')
+        if key in ('mark', 'mono'):
+            row['same_geometry'] = bool(row['geometry']) and \
+                row['geometry'].strip() == str(m.get('path') or '').strip()
+        out.append(row)
+    missing = [r['key'] for r in out if not r['exists']]
+    differ = [r['key'] for r in out if r.get('same_geometry') is False]
+    # the colours in the files, against the ones the kit names: a mark that carries a hex the kit
+    # does not name is a question for him, not something to round to the nearest palette entry
+    pal = {str(c.get('hex') or '').upper() for c in b.get('palette') or []}
+    used = sorted({c for r in out for c in (r.get('colors') or [])})
+    # the mono version is one ink on one ground by design, so its black and white are not palette
+    # questions; every other colour a file carries should be a colour the kit names
+    coloured = sorted({c for r in out if r.get('key') != 'mono' for c in (r.get('colors') or [])})
+    off = [c for c in coloured if c not in pal]
+    return {'ok': not missing, 'files': out, 'missing': missing, 'differ': differ,
+            'colors': used, 'colors_in_colour_files': coloured, 'colors_not_in_palette': off,
+            'palette': sorted(pal),
+            'direction': m.get('direction') or '',
+            'min_px': m.get('min_px'), 'clear_space': m.get('clear_space') or '',
+            'rules': m.get('rules') or [],
+            'why': ('The mark is not where brand.json says: ' + '; '.join(
+                '%s (%s)' % (r['key'], r['path'] or 'no path in brand.json')
+                for r in out if not r['exists'])) if missing else ''}
 
 def brand_state():
     b = brand()
@@ -1341,6 +1487,7 @@ def brand_state():
             'locked': [{'id': r['id'], 'text': r['text']} for r in b.get('locked') or []],
             'contact': (b.get('copy_assets') or {}).get('contact'),
             'off_topics': len(pillars_data().get('off_topics') or []),
+            'mark': mark_files(),
             'drift': b.get('drift')}
 
 
@@ -1692,6 +1839,686 @@ LANG_OPTIONS = [
     ('en_intl', 'English for a foreign audience'),
     ('franco', 'Arabic in Latin letters'),
 ]
+
+
+# ------------------------------------------------------------------ وصفة القطعة
+# The prompt is a specification with fixed slots, not a request: the slots are what stop the
+# model writing freely, and every slot is decided here from what the app already knows.
+GOALS = ('be known', 'save', 'reply', 'buy')
+HOOKS = ('common mistake', 'question', 'before/after', 'specific promise', 'surprising number')
+# A cap per shape. These are rules of this tool, not the book: a photo caption is read, a reel
+# is spoken and shorter, a carousel has room for more. The platform's own limit is printed with
+# each one as the ceiling behind it.
+FORMAT_CAPS = {'post': (120, 'a photo caption'), 'photo': (120, 'a photo caption'),
+               'reel': (60, 'a spoken reel'), 'video': (60, 'a spoken video'),
+               'carousel': (200, 'a carousel'), 'story': (40, 'a story frame'),
+               'report': (120, 'a client report')}
+WORD_CAP = 120          # the default when the shape is not one of those
+
+
+def cap_for(fm):
+    shape = ((fm or {}).get('gate_shape') or (fm or {}).get('id') or 'post')
+    cap, what = FORMAT_CAPS.get(shape, (WORD_CAP, 'this shape'))
+    return cap, what
+
+
+def _goal_for(stage):
+    if stage == 'Launch':
+        return 'buy', ('at launch the piece is there to get the first sale, so the ask is a buy')
+    if stage == 'Growth':
+        return 'reply', ('past launch the piece is there to start a conversation, so the ask is a reply')
+    return 'be known', 'the stage names no sale yet, so the piece is there to be known'
+
+
+def _hook_history():
+    """The hook each of the last pieces opened with, newest first, when it was recorded."""
+    out = []
+    for e in reversed(read_events()):
+        if e.get('kind') != 'piece' or not e.get('hook'):
+            continue
+        out.append(e.get('hook'))
+        if len(out) == 2:
+            break
+    return out
+
+
+def _hook_for(pillar):
+    """A hook type, and the sentence that says why, from what the last pieces actually used."""
+    history = _hook_history()
+    ids = [p['id'] for p in (pillars_data().get('pillars') or [])]
+    try:
+        i = ids.index(pillar)
+    except ValueError:
+        i = 0
+    pick = HOOKS[i % len(HOOKS)]
+    if history:
+        for h in HOOKS[i % len(HOOKS):] + HOOKS[:i % len(HOOKS)]:
+            if h not in history:
+                pick = h
+                break
+        if len(history) == 1:
+            why = ('the last piece opened with %s, so this one opens with %s' % (history[0], pick))
+        else:
+            why = ('the last two pieces opened with %s and %s, so this one opens with %s'
+                   % (history[0], history[1], pick))
+        src = 'your record: the hook each logged piece opened with'
+    else:
+        why = ('no logged piece has recorded its hook yet, so the type rotates with the pillar: '
+               'pillar %s takes %s' % (ad(pillar), pick))
+        src = 'a rule of this tool, not the book'
+    return pick, why, src
+
+
+def _record_number(platform):
+    """The newest reading on this platform, with its page and its date. Nothing invented."""
+    rows = [r for r in piece_readings()
+            if (not platform or r.get('platform') == platform) and (r.get('values') or {})]
+    if not rows:
+        return None
+    newest = max(rows, key=lambda r: (r.get('date') or '', r.get('checked') or ''))
+    vals = newest['values']
+    for key in ('reach', 'engagement'):
+        if key in vals:
+            return {'what': key, 'value': vals[key], 'date': newest.get('date') or '',
+                    'source': newest.get('source') or ''}
+    k = sorted(vals)[0]
+    return {'what': k, 'value': vals[k], 'date': newest.get('date') or '',
+            'source': newest.get('source') or ''}
+
+
+def content_spec(pillar=None, topic_id=None, platform=None, format_id=None, lang=None, shape=None):
+    """The specification he takes to whatever he writes in: slots, caps, and the bans."""
+    b = brand()
+    if not b.get('ok'):
+        return {'ok': False, 'why': b.get('why') or 'The brand file is not there.'}
+    pillars = pillars_data().get('pillars') or []
+    if not pillars:
+        return {'ok': False, 'why': 'No pillars file next to the app (seed/pillars.json).'}
+    p = next((x for x in pillars if x['id'] == pillar), None) or pillars[0]
+    topics = p.get('topics') or []
+    if not topics:
+        return {'ok': False, 'why': 'Pillar %s has no topics in the pillars file.' % ad(p['id'])}
+    t = next((x for x in topics if x['id'] == topic_id), None) or topics[0]
+    specs = platform_specs()
+    spec = next((x for x in specs if x['id'] == platform), None) or (specs[0] if specs else None)
+    if not spec:
+        return {'ok': False, 'why': 'No platform specs next to the app.'}
+    fm = None
+    for f in spec.get('formats') or []:
+        if (format_id and f.get('id') == format_id) or (not format_id and f.get('gate_shape') == 'post'):
+            fm = f
+            break
+    fm = fm or ((spec.get('formats') or [None])[0])
+    # the cap belongs to the piece type he will log, so the brief and the gate cannot disagree
+    shape = shape or ((fm or {}).get('gate_shape') or 'post')
+    st = state_model()
+    stage = stage_word_for((st.get('strangers') or 0), (st.get('repeats') or 0))
+    goal, goal_why = _goal_for(stage)
+    hook, hook_why, hook_src = _hook_for(p['id'])
+    cap, cap_what = FORMAT_CAPS.get(shape, (WORD_CAP, 'this shape'))
+    num = _record_number(spec.get('id'))
+    r = read_json(RENDERINGS_PATH, {}) or {}
+    tt = (r.get('topics') or {}).get(t['id']) or {}
+    t_en, d_en = tt.get('title') or '', tt.get('desc') or ''
+    words = (b.get('banned') or {}).get('words') or []
+    reader = (p.get('stage') or '').strip()
+    cap_field = None
+    for src in ((fm or {}).get('fields') or {}, spec.get('fields') or {}):
+        for k, v in src.items():
+            if v.get('value') and v.get('checked') and 'caption' in k:
+                cap_field = v
+                break
+        if cap_field:
+            break
+
+    L = []
+    L.append('ROOK - SPECIFICATION FOR ONE PIECE')
+    L.append('')
+    L.append('Fill every slot below, in this order. Do not add a slot, and do not write anything')
+    L.append('the slots do not ask for.')
+    L.append('')
+    L.append('1. THE GOAL')
+    L.append('   Goal: %s. One goal only: this piece does nothing else.' % goal)
+    L.append('   Why this one: %s. (a rule of this tool, not the book)' % goal_why)
+    L.append('')
+    L.append('2. THE READER')
+    if reader:
+        L.append('   One person, in his words, from the pillar: «%s»' % reader)
+        L.append('   Write to that one person only. Not to everyone who might read it.')
+    else:
+        L.append('   This pillar carries no reader of its own. Write to a stranger who has never')
+        L.append('   heard of him: no shared history, no inside words, nothing assumed.')
+    L.append('')
+    L.append('3. THE HOOK')
+    L.append('   Type: %s.' % hook)
+    L.append('   The first eight words must carry the hook and must not describe the brand.')
+    L.append('   Why this type: %s. (from %s)' % (hook_why, hook_src))
+    L.append('')
+    L.append('4. THE SHAPE AND THE CAP')
+    L.append('   One platform: %s. Format: %s.' % (spec.get('name'), (fm or {}).get('name') or ''))
+    L.append('   Hard cap: %d words, the cap for %s.' % (cap, cap_what))
+    if cap_field:
+        L.append('   The cap is a rule of this tool. The ceiling behind it is %s\'s own: %s %s '
+                 '(read %s, %s).' % (spec.get('name'), cap_field.get('label'), cap_field.get('value'),
+                                     cap_field.get('checked') or 'no date',
+                                     cap_field.get('source') or 'no source'))
+    L.append('   Over the cap is a failed piece, not a long one.')
+    L.append('')
+    L.append('5. THE STRUCTURE, ONCE EACH, IN THIS ORDER')
+    L.append('   a. Hook: one sentence, the type above.')
+    L.append('   b. One idea: %s' % (('«%s»  (%s)' % (t['title'], t_en)) if t_en else ('«%s»' % t['title'])))
+    if d_en:
+        L.append('      What it is about: %s' % d_en)
+    _promise = (p.get('promise') or '').strip()
+    if _promise:
+        L.append('      What the piece must claim, from the pillar: «%s»' % _promise)
+    L.append('      Every sentence serves that claim. Nothing else is introduced, and there is')
+    L.append('      no second idea.')
+    if num:
+        _plain = ('%d' % int(float(num['value']))) if float(num['value']) == int(float(num['value'])) else str(num['value'])
+        _ar_fig = ''.join(AR_DIGITS[int(ch)] if ch.isdigit() else ch for ch in _plain)
+        L.append('   c. Proof: one number from his own record, with its page and its date: %s %s '
+                 '(read %s, %s).' % (num['what'], _fig(num['value']), num['date'],
+                                     num['source'] or 'no page'))
+        L.append('      In the copy it is written in Arabic-Indic digits: %s. The brand file allows '
+                 'no Latin digits.' % _ar_fig)
+        L.append('      Use that number or none. Do not round it into a different number.')
+    else:
+        L.append('   c. Proof: no number on this platform yet. Say so in one line and invent none.')
+    L.append('   d. One ask: the goal above, in one sentence at the end. The ask is put to the')
+    L.append('      reader and asks them for something: a request (send, tell, write, share, reply,')
+    L.append('      comment, try, pick) or something they want:')
+    L.append('        «%s»' % ASK_EXAMPLES[0])
+    L.append('        «%s»' % ASK_EXAMPLES[1])
+    L.append('      A question that opens by asserting - a negation, or a claim about what you')
+    L.append('      think or know - is rhetorical and the gate refuses it:')
+    L.append('        «%s»' % RHET_EXAMPLES[0])
+    L.append('        «%s»' % RHET_EXAMPLES[1])
+    L.append('      No closing question after the ask, and no second ask.')
+    L.append('      Known limit, said exactly: it decides when the question opens by')
+    L.append('      asserting, which is refused, and when it carries a request or a want, which')
+    L.append('      passes. Everything else comes back to you with two buttons, the tag question')
+    L.append('      «كلنا عارفين النتيجة، صح؟» among them, because that is a judgement about intent')
+    L.append('      and the tool does not pretend to make it.')
+    if shape == 'report':
+        L.append('   e. The report page, all five, or the gate refuses the piece: the client\'s name,')
+        L.append('      the goal, the scores, the report number and the date. Rook asks for the five')
+        L.append('      on the piece screen when you log it.')
+    L.append('')
+    L.append('6. THE RULES THE GATE WILL CHECK, IN FULL')
+    L.append('   Every rule below is checked on the copy you hand back. Nothing is checked that is')
+    L.append('   not written here.')
+    L.append('   - No hashtags at all.')
+    L.append('   - No motivational filler, no generic advice, no "you can do it".')
+    L.append('   - None of these words: %s' % ' · '.join(words))
+    L.append('   - No number that is not the one in slot 5, with its page and its date.')
+    L.append('   - Digits in the copy are Arabic-Indic: %s. No Latin digits anywhere.' % AR_DIGITS)
+    L.append('   - The name «%s» is one connected word, never broken apart.'
+             % (((b.get('identity') or {}).get('name_ar')) or 'راكزا'))
+    L.append('   - The tagline «%s» is never a title, and if it appears it is word for word, once.'
+             % ((b.get('tagline') or {}).get('text') or ''))
+    _promise_ar = (((b.get('promise') or {}).get('text')) if isinstance(b.get('promise'), dict) else '') or ''
+    if _promise_ar:
+        L.append('   - The promise «%s» carries its condition whenever it appears.' % _promise_ar[:120])
+    L.append('   - No link, no domain and no handle anywhere in the copy.')
+    L.append('   - No customer count and no result that is not his own number from slot 5.')
+    if shape == 'report':
+        L.append('   - The report page carries all five: the client\'s name, the goal, the scores,')
+        L.append('     the report number and the date. One missing and the piece is refused.')
+    L.append('   - The audience is never named by a trade. Not these: %s.'
+             % ' · '.join('«%s»' % x for x in ((b.get('audience') or {}).get('excluded_terms') or [])[:6]))
+    _smax = int((((b.get('voice') or {}).get('sentence') or {}).get('max_words')) or 0)
+    if _smax:
+        L.append('   - No sentence longer than %d words. This is a hard cap, not advice.' % _smax)
+    _cmax = int((((b.get('color_rules') or {}).get('max_colors')) or 0))
+    if _cmax:
+        L.append('   - At most %d colours on one surface, one ground and one accent.' % _cmax)
+    L.append('   - No rhetorical question. A question is allowed in the first sentence (the hook)')
+    L.append('     and in the last one unless it opens by asserting: a negation, or a claim about')
+    L.append('     what the reader thinks or knows. A question word at the front never makes it')
+    L.append('     rhetorical. Slot 5d shows both directions.')
+    _outs = [o.get('what') or '' for o in pillars_data().get('off_topics') or []]
+    if _outs:
+        L.append('   - None of the topics-out list, in his file: %s.' % ' · '.join(_outs))
+    L.append('')
+    L.append('7. HOW TO WORK')
+    L.append('   Step one: three hooks of the type in slot 3, three different openings. Nothing else.')
+    L.append('   Stop there and let him pick one.')
+    L.append('   Step two: write the body under the hook he picked, to the structure and the cap.')
+    L.append('   Do not write the body before a hook is picked.')
+    return {'ok': True, 'text': '\n'.join(L), 'goal': goal, 'hook': hook, 'hook_why': hook_why,
+            'hook_source': hook_src, 'stage': stage, 'reader': reader, 'shape': shape,
+            'pillar': p['id'], 'topic': t['id'], 'platform': spec.get('id'),
+            'format': (fm or {}).get('id') or '', 'cap': cap, 'cap_what': cap_what,
+            'number': num}
+
+
+# ------------------------------------------------------------------ فحص المسودة
+# The second half of the loop: the brief sets the shape, and this says whether the draft has it.
+# Every line is true or false from the text itself. Nothing here scores the writing.
+AR_DIGITS = '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'
+# ------------------------------------------------------------------ is the last sentence an ask
+# A word list cannot tell an ask from a rhetorical question: «برد» carries «رد» inside it, so the
+# old substring match let a rhetorical closer through, and a real ask phrased the way people ask
+# carries no word from any list at all. The difference is who the sentence is put to and whether it
+# asks them for something, so the rule is those two things and nothing else:
+#   - put to the reader: a second-person form is in it (انت، ـك، نفسك، معاك، ليك، عندك، عايز);
+#   - asks them for something: a request verb in the reader's form (send, tell, write, share,
+#     reply, comment, try, pick, follow), or a want or an offer (نفسك تعرف، عايز، تحب).
+# A question that carries neither asserts something instead of asking, and that is the rhetorical
+# question the brand file bans.
+# This is a rule of this tool, not the book: the book bans the rhetorical question and does not
+# say how to tell one from an ask.
+ASK_EXAMPLES = ('ممكن تشرحلي الفكرة ببساطة؟', 'تقدر تبعت كلمة هدف في رسالة؟')
+RHET_EXAMPLES = ('انت فاكر إن اللي بعته حد قراه؟', 'مش ده اللي نفسك فيه؟')
+
+# The request verbs, as roots. A token matches when it is one of these, or one of these behind a
+# verb prefix, and with an enclitic on the end. Prefixes are the verb ones only: بـ is left out on
+# purpose, because it is what turned «برد» into «رد».
+REQUEST_ROOTS = ('بعت', 'قول', 'كتب', 'شارك', 'رد', 'كلم', 'ختار', 'جرب', 'سجل', 'بدا',
+                 'دخل', 'قرا', 'حمل', 'شوف', 'بص', 'خلي', 'تعال', 'كمل', 'عمل', 'ستخدم',
+                 'علق', 'دوس', 'تابع', 'حجز', 'طلب', 'ضيف', 'سيب', 'سأل', 'شير', 'شرح')
+# a want, an offer or a softener: the reader wants something, or is asking politely
+WANT_ROOTS = ('نفس', 'عايز', 'عاوز', 'تحب', 'محتاج', 'ممكن', 'ياريت', 'سمحت', 'فضلك',
+              'تقدر', 'ينفع')
+# the want forms that are second person on their own
+READER_WANT = ('عايز', 'عاوز', 'تحب', 'محتاج', 'عايزه', 'عاوزه', 'ممكن', 'ياريت', 'ينفع')
+# the reader, in forms that carry no verb of their own
+READER_WORDS = ('انت', 'انتي', 'انتم', 'انتوا', 'انتو', 'معاك', 'معاكم', 'ليك', 'ليكي',
+                'لكم', 'عندك', 'عندكم', 'بتاعك', 'بتاعتك', 'منك', 'فيك', 'عليك', 'عليكي',
+                'حضرتك')
+# A question is rhetorical only when it opens by asserting something: a negation, or a factive
+# claim about what the reader thinks or knows. These are the openers that do that.
+RHET_OPENERS = ('مش', 'ما', 'مفيش', 'لا', 'الا', 'هو', 'وانت', 'فاكر', 'متاكد', 'شايف', 'عارف')
+# «انت» on its own is not an assertion - «انت جربت الطريقة دي؟» is a real ask. It asserts when the
+# next word is a factive: what the reader thinks, knows or is sure of.
+FACTIVE = ('فاكر', 'فاكره', 'متاكد', 'متاكده', 'شايف', 'شايفه', 'عارف', 'عارفه', 'مقتنع',
+           'حاسس', 'حاسه')
+# The question words. They make a sentence a question and never a rhetorical one, so a question
+# that opens with one of these is an ask and is read for what it is asking: «ازاي أقيس؟» is an
+# ask, and treating the question word itself as the assertion is what refused real asks before.
+QUESTION_WORDS = ('ازاي', 'هل', 'ليه', 'فين', 'كام', 'امتى', 'مين', 'ايه', 'طب', 'امتي')
+_VERB_PREFIXES = ('وال', 'فال', 'لت', 'و', 'ف', 'ا', 'ت', 'ي', 'ن', 'ه')
+_ENCLITICS = ('لنا', 'لهم', 'لي', 'كم', 'كو', 'نا', 'ها', 'ك', 'ه', 'ي', 'وا')
+
+
+def _ask_roots(tok):
+    """Every root one token could be, with a verb prefix or an enclitic taken off. One token at a
+    time, so a root can never match across a word boundary or inside a longer word."""
+    forms = {tok}
+    for p in _VERB_PREFIXES:
+        if tok.startswith(p) and len(tok) - len(p) >= 3:
+            forms.add(tok[len(p):])
+    out = set()
+    for f in forms:
+        out.add(f)
+        for e in _ENCLITICS:
+            if f.endswith(e) and len(f) - len(e) >= 2:
+                out.add(f[:-len(e)])
+    return out
+
+
+def _opener_token(toks):
+    """The first word, with a conjunction in front of it taken off: «ومش ده اللي نفسك فيه؟» opens
+    the way «مش ده…» opens."""
+    if not toks:
+        return ''
+    t = toks[0]
+    known = set(RHET_OPENERS) | set(QUESTION_WORDS) | {'انت', 'انتي'}
+    if t in known:
+        return t
+    for p in ('و', 'ف'):
+        if t.startswith(p) and t[len(p):] in known:
+            return t[len(p):]
+    return t
+
+
+# the Arabic question mark and its neighbours sit inside the Arabic block, so a range test does not
+# remove them: they are named here
+_TOKEN_PUNCT = re.compile('[\u061f\u060c\u061b\u066b\u066c\u061d!?.,;:\\"\u00ab\u00bb()\-\u2013\u2014]+')
+
+
+def _ask_features(sent):
+    t = nrm(sent)
+    # the question mark rides on the last token («تجرب؟»), so it is stripped before any root is
+    # matched: without this the request verb at the end of a question is invisible
+    toks = [_TOKEN_PUNCT.sub('', x) for x in t.split()]
+    toks = [x for x in toks if x]
+    op = _opener_token(toks)
+    roots = set()
+    for x in toks:
+        roots |= _ask_roots(x)
+    reader = any(x in READER_WORDS for x in toks) or any(x in READER_WANT for x in toks) or \
+        any(x.endswith('ك') and x[:-1] in WANT_ROOTS for x in toks)
+    return {'tokens': toks, 'roots': roots,
+            'reader': reader,
+            'request': bool(roots & set(REQUEST_ROOTS)),
+            'want': bool(roots & set(WANT_ROOTS)),
+            'question': ('?' in str(sent)) or ('\u061f' in str(sent)),
+            'opener': op,
+            'opens_asserting': bool(op) and (op in RHET_OPENERS or
+                                             (op in ('انت', 'انتي') and len(toks) > 1
+                                              and toks[1] in FACTIVE)),
+            'opens_question_word': bool(op) and op in QUESTION_WORDS}
+
+
+def ask_kind(sent):
+    """'ask' | 'rhetorical' | 'statement'.
+
+    A question is rhetorical only when it opens by asserting: a negation, or a factive claim about
+    what the reader thinks or knows («انت فاكر…»، «مش ده اللي نفسك فيه؟»). A question word at the
+    front makes a sentence a question and never a rhetorical one, so «ازاي أقيس اللي بعمله؟» and
+    «هل ينفع تبعتلي التفاصيل؟» are asks. One exception cuts the other way: an asserting opener
+    with a want and a request inside it is a real offer («مش عايز تجرب؟»).
+    """
+    f = _ask_features(sent)
+    if f['question']:
+        if f['opens_asserting'] and not (f['want'] and f['request']):
+            return 'rhetorical'
+        return 'ask'
+    if f['opens_asserting'] and not (f['want'] and f['request']):
+        return 'statement'
+    if f['request'] or (f['reader'] and f['want']):
+        return 'ask'
+    return 'statement'
+
+
+def closing_question(sent, decision=''):
+    """What the last sentence is, and who decided it.
+
+    A question that opens by asserting (a negation, or a claim about what the reader thinks or
+    knows) is rhetorical, and the ban refuses it: the rule decided. A question that asks the reader
+    for something, a request or a want, is the ask, and the rule decided that too. Everything else
+    is a judgement about intent that no rule carries: it comes back as 'yours', with the line, and
+    he answers it with two buttons. His answer is recorded with the line and the gate follows it.
+    """
+    sent = str(sent or '').strip()
+    # it is the closing sentence that is being read, so a whole copy passed in is read from its
+    # last sentence rather than from its first word
+    _parts = [x for x in re.split(r'(?<=[.!?؟])\s+', sent) if x.strip()]
+    if _parts:
+        sent = _parts[-1]
+    f = _ask_features(sent)
+    out = {'line': sent, 'question': f['question'], 'verdict': 'none', 'why': '', 'decided_by': ''}
+    if not sent or not f['question']:
+        return out
+    if f['opens_asserting'] and not (f['want'] and f['request']):
+        out.update(verdict='rhetorical', decided_by='the rule',
+                   why='it opens by asserting rather than asking, so it is the rhetorical question '
+                       'the brand bans')
+        return out
+    if f['request'] or (f['reader'] and f['want']):
+        out.update(verdict='ask', decided_by='the rule',
+                   why='it is put to the reader and asks them for something')
+        return out
+    if decision in ('ask', 'rhetorical'):
+        out.update(verdict=decision, decided_by='you',
+                   why='you read it as %s' % ('an ask' if decision == 'ask' else 'a rhetorical question'))
+        return out
+    out.update(verdict='yours',
+               why='whether this asks the reader for something or asserts something is a judgement '
+                   'about intent, and the rule does not carry it')
+    return out
+
+
+def _is_ask_sentence(sent):
+    return ask_kind(sent) == 'ask'
+
+
+def _ar_to_latin_digits(t):
+    return ''.join(str(AR_DIGITS.index(ch)) if ch in AR_DIGITS else ch for ch in str(t or ''))
+
+
+def _sentences(t):
+    parts = re.split(r'(?<=[.!?؟])\s+', str(t or '').strip())
+    return [x.strip() for x in parts if x.strip()]
+
+
+def _words(t):
+    return [x for x in re.split(r'\s+', str(t or '').strip()) if x]
+
+
+def _numbers_in(t):
+    """Every number written in the text, Latin or Arabic-Indic, as plain integers."""
+    out = []
+    for m in re.finditer(r'[0-9]+', _ar_to_latin_digits(t)):
+        try:
+            out.append(int(m.group(0)))
+        except Exception:  # noqa: BLE001
+            pass
+    return out
+
+
+def check_draft(pid, draft, pillar=None, topic=None, platform=None, format_id=None, shape=None,
+                ask=''):
+    """Check a draft against the brief that was given for it. True or false from the text."""
+    text = str(draft or '').strip()
+    if not text:
+        return {'ok': False, 'why': 'There is no draft to check yet.'}
+    if not pillar or not topic:
+        for e in reversed(read_events()):
+            if e.get('kind') == 'piece' and e.get('pid') == pid:
+                pillar = pillar or e.get('pillar')
+                topic = topic or e.get('topic')
+                platform = platform or e.get('platform')
+                format_id = format_id or e.get('format')
+                break
+    spec = content_spec(pillar, topic, platform, format_id, None, shape)
+    if not spec.get('ok'):
+        return {'ok': False, 'why': spec.get('why') or 'The brief for this piece could not be rebuilt.'}
+    b = brand()
+    words = _words(text)
+    first8 = ' '.join(words[:8])
+    rows = []
+
+    def row(name, verdict, said):
+        rows.append({'check': name, 'verdict': verdict, 'said': said})
+
+    hook = spec.get('hook') or ''
+    if hook == 'question':
+        ok = '?' in first8 or '\u061f' in first8
+        row('The hook is in the first eight words', 'pass' if ok else 'fail',
+            ('The first eight words ask the question.' if ok else
+             'The first eight words do not ask anything: make the first sentence a question, and keep it inside eight words.'))
+    elif hook == 'surprising number':
+        ok = bool(_numbers_in(first8))
+        row('The hook is in the first eight words', 'pass' if ok else 'fail',
+            ('The first eight words carry a number.' if ok else
+             'No number is in the first eight words: put the number that surprises him first, inside eight words.'))
+    elif hook == 'before/after':
+        marks = ('قبل', 'بعد', 'before', 'after')
+        ok = any(m in first8.lower() for m in marks)
+        row('The hook is in the first eight words', 'pass' if ok else 'fail',
+            ('The first eight words carry the before or the after.' if ok else
+             'The first eight words do not carry a before or an after: say the before in one word and the after in the next.'))
+    else:
+        row('The hook is in the first eight words', 'cannot',
+            'The %s hook cannot be told from the text alone: it is a judgement about the writing, and this tool does not score writing.' % (hook or 'chosen'))
+
+    cap = spec.get('cap') or WORD_CAP
+    if len(words) > cap:
+        row('Inside the word cap', 'fail',
+            'The draft runs to %d words and the cap is %d: cut %d words, starting with the second idea.' % (len(words), cap, len(words) - cap))
+    else:
+        row('Inside the word cap', 'pass', '%d words of %d.' % (len(words), cap))
+
+    if '#' in text:
+        row('No hashtag', 'fail', 'A hashtag is in the draft: take every hashtag out, the copy carries none.')
+    else:
+        row('No hashtag', 'pass', 'No hashtag in the draft.')
+
+    banned = [x for x in ((b.get('banned') or {}).get('words') or []) if nrm(x) and nrm(x) in nrm(text)]
+    if banned:
+        row('None of the brand\'s banned words', 'fail',
+            'These words are on the brand\'s banned list: %s. Write the sentence without them.' % ' · '.join(banned[:4]))
+    else:
+        row('None of the brand\'s banned words', 'pass', 'None of the banned words is in the draft.')
+
+    num = spec.get('number') or {}
+    if num:
+        want = num.get('value')
+        try:
+            want_n = float(want)
+        except (TypeError, ValueError):
+            want_n = None
+        found = _numbers_in(text)
+        if want_n is not None and any(abs(f - want_n) < 1e-9 for f in found):
+            row('The proof number is the one he was given', 'pass',
+                'The number %s is in the draft.' % _fig(want))
+        elif found:
+            row('The proof number is the one he was given', 'fail',
+                'The brief gave one number, %s, and the draft carries %s instead: put the number from the brief back, with its page and its date.'
+                % (_fig(want), ', '.join(str(f) for f in found[:3])))
+        else:
+            row('The proof number is the one he was given', 'fail',
+                'No number is in the draft: the proof is %s from his own record, with its page and its date.' % _fig(want))
+    else:
+        row('The proof number is the one he was given', 'cannot',
+            'No reading on this platform yet, so the brief named no number to check against.')
+
+    sents = _sentences(text)
+    last = sents[-1] if sents else ''
+    # the hook may be a question of its own; the ask is counted in the sentences after it
+    body_asks = len([x for x in sents[1:] if ('?' in x or '\u061f' in x)])
+    # the same rule the gate uses: put to the reader, and asking them for something
+    _cq = closing_question(last, ask) if last else {'verdict': 'none', 'why': '', 'decided_by': ''}
+    last_kind = {'ask': 'ask', 'rhetorical': 'rhetorical'}.get(_cq['verdict'], 'statement')
+    if not last:
+        row('One ask, at the end', 'cannot', 'There is no sentence to check at the end.')
+    elif len(sents) == 1:
+        row('One ask, at the end', 'cannot',
+            'The draft is one sentence, so the ask at the end cannot be told from the hook: this line is yours to check.')
+    elif last_kind == 'ask':
+        row('One ask, at the end', 'pass' if body_asks == 1 else 'fail',
+            ('The last sentence is the one ask.' if body_asks == 1 else
+             'There are %d questions after the hook and one ask is allowed: keep the last one and turn the others into statements.' % body_asks))
+    elif last_kind == 'rhetorical':
+        row('One ask, at the end', 'fail',
+            'The last sentence is a question that asserts something instead of asking for it, and '
+            'the brand refuses the rhetorical question. Ask the reader for something: a request '
+            '(send, tell, write, share, reply, comment, try, pick) or something they want.')
+    elif _cq['verdict'] == 'yours':
+        row('One ask, at the end', 'you',
+            _cq['why'] + '. Does this line ask the reader for something, or does it assert '
+            'something? Your answer is recorded with the line and the gate follows it.')
+    else:
+        row('One ask, at the end', 'cannot',
+            'The last sentence is not a question and carries no request, so whether it is an ask '
+            'cannot be told from the text: this line is yours to check.')
+
+    row('One idea only', 'cannot',
+        'How many ideas a draft carries is a judgement about the writing, and this tool does not score writing.')
+
+    fails = [r for r in rows if r['verdict'] == 'fail']
+    res = {'ok': True, 'pid': pid, 'rows': rows, 'failed': len(fails),
+           'checked': len([r for r in rows if r['verdict'] != 'cannot']),
+           'cannot': len([r for r in rows if r['verdict'] == 'cannot']),
+           'at': time.strftime('%Y-%m-%d %H:%M'), 'hook': hook, 'cap': cap,
+           'words': len(words)}
+    prev = [e for e in read_events() if e.get('kind') == 'draft_check' and e.get('pid') == pid]
+    res['previous'] = (prev[-1].get('failed') if prev else None)
+    log_event(kind='draft_check', pid=pid, failed=res['failed'], checked=res['checked'],
+              words=len(words), hook=hook, at=res['at'],
+              said=[r['check'] for r in fails])
+    return res
+
+
+def last_draft_check(pid=None):
+    rows = [e for e in read_events() if e.get('kind') == 'draft_check']
+    if pid:
+        rows = [e for e in rows if e.get('pid') == pid]
+    return rows[-1] if rows else None
+
+
+def brief_set(count=1, platform=None, lang=None, shape=None):
+    """Several pieces for one day, each with a different angle.
+
+    The angles come from what the record already knows: the pillar furthest below its planned
+    share, the least used topic inside it, then the next pillars by the same rule. Nothing about
+    his numbers is invented, and if the pillars cannot supply as many different angles as he
+    asked for, it says so instead of printing one brief with a number on it."""
+    try:
+        count = max(1, min(4, int(count)))
+    except Exception:  # noqa: BLE001
+        count = 1
+    a = decide()
+    if not a.get('ok') or not a.get('is_content'):
+        return {'ok': True, 'asked': count, 'count': 0, 'briefs': [], 'short': False,
+                'why': (a.get('why') or 'Today is not a content day: the stage is not past launch.'),
+                'short_note': ''}
+    pillars = pillars_data().get('pillars') or []
+    ids = [p['id'] for p in pillars]
+    names = {p['id']: p.get('title') or '' for p in pillars}
+    st = state_model()
+    mix, mix_is_default = planned_mix(ids)
+    total = st['published_total'] or 0
+    gaps = {}
+    for i in ids:
+        actual = (st['per_pillar'].get(i, 0) / total * 100.0) if total else 0.0
+        gaps[i] = round(actual - mix.get(i, 0.0), 1)
+    picks, used = [], set()
+
+    def add(pillar, topic_id, topic_title, reason, source):
+        if len(picks) >= count:
+            return
+        if (pillar, topic_id) in used:
+            return
+        used.add((pillar, topic_id))
+        picks.append({'pillar': pillar, 'pillar_title': names.get(pillar, ''),
+                      'topic': topic_id, 'topic_title': topic_title or '',
+                      'reason': reason, 'source': source})
+
+    def _gap_words(pillar):
+        g = gaps.get(pillar, 0.0)
+        if g < 0:
+            return 'pillar %s is %.1f points below its planned share' % (pillar_label(pillar), abs(g))
+        if g > 0:
+            return 'pillar %s is already %.1f points above its planned share' % (pillar_label(pillar), g)
+        return 'pillar %s is level with its planned share' % pillar_label(pillar)
+
+    if a.get('topic_from') == 'month':
+        first_reason = ('today’s decision: the month you set picked this topic, and it is the least '
+                        'used of the month’s topics')
+    else:
+        first_reason = ('today’s decision: %s and this is its least used topic'
+                        % _gap_words(a.get('pillar')))
+    add(a.get('pillar'), a.get('topic'), a.get('topic_title'), first_reason,
+        'your record against the planned mix')
+    # one topic from each pillar in turn, the furthest-behind pillar first, so the angles differ
+    # by pillar as well as by topic
+    by_pillar = {}
+    for pillar in sorted(ids, key=lambda i: (gaps[i], ids.index(i))):
+        topics = (next((p for p in pillars if p['id'] == pillar), {}) or {}).get('topics') or []
+        by_pillar[pillar] = sorted([(st['per_topic'].get('%s/%s' % (pillar, t['id']), 0), n, t)
+                                    for n, t in enumerate(topics)], key=lambda x: (x[0], x[1]))
+    deepest = max([len(v) for v in by_pillar.values()] or [0])
+    for rank in range(deepest):
+        for pillar in by_pillar:
+            if len(picks) >= count:
+                break
+            rows = by_pillar[pillar]
+            if rank >= len(rows):
+                continue
+            used_n, _n, t = rows[rank]
+            add(pillar, t['id'], t.get('title'),
+                '%s; this topic has %d published pieces' % (_gap_words(pillar), used_n),
+                'your record against the planned mix')
+    out = []
+    for p in picks:
+        sp = content_spec(p['pillar'], p['topic'], platform, None, lang, shape)
+        out.append(dict(p, brief=sp, text=(sp or {}).get('text') or '',
+                        hook=(sp or {}).get('hook') or '', hook_why=(sp or {}).get('hook_why') or '',
+                        hook_source=(sp or {}).get('hook_source') or '',
+                        cap=(sp or {}).get('cap'), cap_what=(sp or {}).get('cap_what') or ''))
+    short = len(out) < count
+    note = ''
+    if short:
+        note = ('Only %d different angle%s exist in the pillars today, so %d %s offered rather than '
+                'the same brief with a number on it.'
+                % (len(out), '' if len(out) == 1 else 's', len(out),
+                   'is' if len(out) == 1 else 'are'))
+    return {'ok': True, 'asked': count, 'count': len(out), 'briefs': out, 'short': short,
+            'short_note': note, 'why': '', 'mix_is_default': mix_is_default}
 
 
 def piece_brief(pillar=None, topic_id=None, platform=None, format_id=None, lang=None):
@@ -2598,7 +3425,7 @@ COPY_FIX = {
 }
 
 
-def gate_report(path=None, platform=None, format_id=None, text=''):
+def gate_report(path=None, platform=None, format_id=None, text='', ask=''):
     """كل سطر: الفحص، اللي اتشاف، والحكم. pass معناها إن الفحص اشتغل وعدّى."""
     specs = platform_specs()
     spec = next((s for s in specs if s['id'] == platform), None) or (specs[0] if specs else None)
@@ -2779,10 +3606,10 @@ def gate_report(path=None, platform=None, format_id=None, text=''):
             'Give the gate the copy or the file, then run this again.')
 
     if text:
-        chk = brand_check(text, [], (fm or {}).get('gate_shape') or 'post', None)
+        chk = brand_check(text, [], (fm or {}).get('gate_shape') or 'post', None, ask)
         if chk.get('ok'):
             if chk['breaks']:
-                for x in chk['breaks'][:5]:
+                for x in chk['breaks']:
                     row('The copy: %s' % x['rule'], x['line'], 'outside', 'brand gate',
                         COPY_FIX.get(x['rule'], COPY_FIX['any']))
             else:
@@ -2792,6 +3619,16 @@ def gate_report(path=None, platform=None, format_id=None, text=''):
                 row('The copy, unchecked', 'Not read: %s.' % ', '.join(un), 'could not',
                     'brand gate',
                     'Check those rules yourself before you publish; the gate does not read them.')
+                # the sentence that keeps the brief and the gate the same rules: a rule the gate
+                # cannot read here is a rule that needs something from another screen, and it says
+                # which one rather than passing on silence
+                named = ['%s %s' % (u['rule'], u.get('needs') or '') for u in chk['unchecked']]
+                where = ['%s: %s' % (u['rule'], u.get('where') or 'not given') for u in chk['unchecked']]
+                row('Rules that need something from another screen',
+                    '%s. Where each one comes from: %s.' % (', '.join(named), '; '.join(where)),
+                    'could not', 'this tool, not the book',
+                    'Enter it on the screen named, then run this again. Until then these rules '
+                    'are not checked, and this is not a pass.')
 
     outside = [r for r in rows if r['verdict'] == 'outside']
     could = [r for r in rows if r['verdict'] == 'could not']
@@ -3227,7 +4064,9 @@ def build_state(token, port):
                         a.get('topic') if a.get('is_content') else None)
     return {
         'app': {'name': APP_NAME, 'version': APP_VERSION, 'note': VERSION_NOTE,
-                'dir': APP_DIR, 'data': DATA_DIR},
+                'dir': APP_DIR, 'data': DATA_DIR,
+                'prompt_platform': (load_config().get('prompt_platform') or ''),
+                'prompt_lang': (load_config().get('prompt_lang') or '')},
         'phone': {'url': ('http://%s:%d/t/%s/' % (ip, port, token)) if ip else '',
                   'same_wifi': True},
         'assignment': a,
@@ -3253,6 +4092,7 @@ def build_state(token, port):
         'tree': tree_state(),
         'spec_checks': {s['id']: spec_check_state(s['id']) for s in platform_specs()},
         'shelf': shelf(),
+        'last_draft': last_draft_check(),
         'judge': judge_section(),
         'organs': organs_state(),
         'reply_block': reply_block_state(),
@@ -3271,6 +4111,28 @@ def dispatch(path, payload):
     """One dispatcher for every route: the old server and the window's core both call it."""
     payload = payload or {}
 
+    if path == '/api/draft-check':
+        res = check_draft((payload.get('pid') or '').strip(), payload.get('draft'),
+                          (payload.get('pillar') or '').strip() or None,
+                          (payload.get('topic') or '').strip() or None,
+                          (payload.get('platform') or '').strip() or None,
+                          (payload.get('format') or '').strip() or None,
+                          (payload.get('shape') or '').strip() or None,
+                          (payload.get('ask') or '').strip())
+        return _json_passthrough(res)
+
+    if path == '/api/prompt-choice':
+        # the platform and the language he picked for the piece he is about to write. It is a
+        # choice, not a reading, so it lives in the settings and not in the record.
+        cfg = load_config()
+        if 'platform' in payload:
+            cfg['prompt_platform'] = (payload.get('platform') or '').strip()
+        if 'lang' in payload:
+            cfg['prompt_lang'] = (payload.get('lang') or '').strip()
+        save_config(cfg)
+        return _json_passthrough({'ok': True, 'platform': cfg.get('prompt_platform') or '',
+                                  'lang': cfg.get('prompt_lang') or ''})
+
     if path == '/api/piece':
         pillar = (payload.get('pillar') or '').strip()
         topic = (payload.get('topic') or '').strip()
@@ -3282,14 +4144,33 @@ def dispatch(path, payload):
         pid = (payload.get('pid') or '').strip() or ('p%s%s' % (time.strftime('%y%m%d%H%M%S'),
                                                                secrets.token_hex(2)))
         # الفحص بسمّي اللي برّه وبيسجّله مع القطعة. مش بيرفض، ومش بيمنع اللوج.
+        ask = (payload.get('ask') or '').strip()
         chk = brand_check(payload.get('words'), payload.get('colors'), shape,
-                          payload.get('report'))
+                          payload.get('report'), ask)
+        # the stamp: when it was judged, under which rules, and who decided the closing question
+        _sent = [x for x in re.split(r'(?<=[.!?؟])\s+', str(payload.get('words') or '').strip()) if x.strip()]
+        _cq = closing_question(_sent[-1], ask) if _sent else {'verdict': 'none', 'decided_by': '',
+                                                              'line': '', 'why': ''}
+        _open = [u for u in (chk.get('unchecked') or []) if u.get('rule') == 'out']
+        stamp = {'at': time.strftime('%Y-%m-%d %H:%M'),
+                 'state': ('outside the rules' if (chk.get('breaks') or [])
+                           else ('open question' if _open else 'passed')),
+                 'open_line': (_open[0].get('line') if _open else ''),
+                 'rules': (brand() or {}).get('brand_version') or
+                          (((brand() or {}).get('source') or {}).get('version') or ''),
+                 'ask_decided_by': (_cq.get('decided_by') or
+                                    ('yours' if _cq.get('verdict') == 'yours' else '')),
+                 'ask_verdict': _cq.get('verdict') or '',
+                 'ask_line': _cq.get('line') or '',
+                 'passed': (not (chk.get('breaks') or [])) and not _open}
         log_event(kind='piece', pid=pid, pillar=pillar, topic=topic, shape=shape,
                   identity=(payload.get('identity') or 'personal'),
                   platform=(payload.get('platform') or '').strip(),
+                  hook=(payload.get('hook') or '').strip(),
                   published=bool(payload.get('published')),
+                  ask=ask, stamp=stamp,
                   flags=chk.get('breaks') or [], unchecked=chk.get('unchecked') or [])
-        return _json_passthrough({'ok': True, 'pid': pid, 'check': chk, 'audit': audit(),
+        return _json_passthrough({'ok': True, 'pid': pid, 'check': chk, 'stamp': stamp, 'audit': audit(),
                            'assignment': decide(), 'state': state_model()})
 
     if path == '/api/platform':
@@ -3331,7 +4212,8 @@ def dispatch(path, payload):
         res = gate_report((payload.get('path') or '').strip() or None,
                           (payload.get('platform') or '').strip() or None,
                           (payload.get('format') or '').strip() or None,
-                          payload.get('text') or '')
+                          payload.get('text') or '',
+                          (payload.get('ask') or '').strip())
         return _json_passthrough(res)
 
     if path == '/api/pick-file':
