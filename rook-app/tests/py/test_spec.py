@@ -83,6 +83,32 @@ bs = rooklib.brief_set(4, 'instagram', 'eg_ar')
 check(not any('+' in (b.get('reason') or '') and 'below' in (b.get('reason') or '')
               for b in bs.get('briefs') or []),
       'a piece card says a positive gap is below the plan: %r' % ([b.get('reason') for b in bs.get('briefs') or []],))
+# ---- a spec field that holds a number with its source goes through the shelf's check without raising,
+# and the number it searches the page for is the number he wrote. Two functions shared one name - one
+# returning the numbers as written, one returning integers - so the field check got integers and threw
+# on the first field that carried one: a field he fills in, on a path that shipped.
+check(rooklib._numbers_in('1,300') == [1300], 'a thousands separator was not read as one number')
+check(rooklib._numbers_in('1.5') == [1.5], 'a decimal was split into two numbers')
+check(rooklib._numbers_in('\u0661\u0662\u0663\u0664') == [1234],
+      'an Arabic-Indic number was not read as a number')
+_specs = [{'id': 't1', 'name': 'Test platform',
+           'fields': {'price': {'label': 'The price', 'value': '1,300',
+                                'source': 'https://example.test/p'}}}]
+_old_specs, _old_fetch = rooklib.platform_specs, rooklib._fetch
+rooklib.platform_specs = lambda: _specs
+rooklib._fetch = lambda url: {'ok': True, 'status': 200, 'bytes': 22, 'sha': 'abc',
+                              'text': 'the price is 1,300 today'}
+try:
+    got = rooklib.check_spec('t1')
+finally:
+    rooklib.platform_specs, rooklib._fetch = _old_specs, _old_fetch
+check(got.get('ok') is True, 'the shelf check refused a platform it was handed: %r' % (got.get('why'),))
+row = (got.get('fields') or [{}])[0]
+check(str(row.get('verdict') or '').startswith('the page still carries'),
+      'a page that still carries the number was not reported as carrying it: %r' % (row.get('verdict'),))
+check('1,300' in (row.get('verdict') or ''),
+      'the shelf check did not name the number it found: %r' % (row.get('verdict'),))
+
 shutil.rmtree(data, ignore_errors=True)
 
 if fails:

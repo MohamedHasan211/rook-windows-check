@@ -1807,18 +1807,6 @@ def _fetch(url, timeout=20):
             'sha': hashlib.sha256(text.encode('utf-8')).hexdigest()[:16], 'text': text}
 
 
-def _numbers_in(value):
-    v = str(value or '')
-    out = [n.strip('.,') for n in re.findall(r'\d[\d,\.]*', v)]
-    out += [m for m in re.findall(r'\d{1,2}\s*:\s*\d{1,2}', v)]
-    seen, keep = set(), []
-    for n in out:
-        if n and n not in seen:
-            seen.add(n)
-            keep.append(n)
-    return keep
-
-
 def check_spec(pid):
     """بيقرا صفحات المنصة ويقارن. مش بيكتب أي رقم، ومبيكتبش حاجة لو الصفحة مقروتش."""
     specs = platform_specs()
@@ -1861,15 +1849,14 @@ def check_spec(pid):
             verdict = 'could not read the page'
         elif not nums:
             verdict = 'no number in the stored value to look for'
-        elif all(len(n.replace(' ', '')) <= 1 for n in nums):
+        elif all(len(str(n)) <= 1 for n in nums):
             verdict = ('the stored value is a single digit, too short to search a page for. '
                        'Check it yourself.')
         else:
-            flat = text.replace(',', '')
-            found = [n for n in nums if n.replace(',', '').replace(' ', '') in flat
-                     or re.sub(r'\s+', '', n) in flat]
-            verdict = ('the page still carries ' + ', '.join(found)) if found else \
-                      ('the page no longer carries ' + ', '.join(nums) +
+            flat = _ar_to_latin_digits(text).replace(',', '')
+            found = [n for n in nums if str(n) in flat]
+            verdict = ('the page still carries ' + ', '.join(_fig(n) for n in found)) if found else \
+                      ('the page no longer carries ' + ', '.join(_fig(n) for n in nums) +
                        '. The value is unchanged until you confirm it.')
         out['fields'].append({'key': key, 'label': f.get('label'), 'value': f.get('value'),
                               'source': f.get('source'), 'verdict': verdict})
@@ -2386,13 +2373,21 @@ def _words(t):
 
 
 def _numbers_in(t):
-    """Every number written in the text, Latin or Arabic-Indic, as plain integers."""
+    """Every number written in the text, Latin or Arabic-Indic, as numbers.
+
+    One function with one meaning. There were two with this name - one returning the numbers as they
+    were written, one returning integers - and whichever was defined last won, so the shelf's spec
+    check, which searches a page for the number he recorded, was handed integers and threw on the first
+    field that carried one. Decimals and thousands separators are read as one number, and Arabic-Indic
+    digits are read as the number they are."""
     out = []
-    for m in re.finditer(r'[0-9]+', _ar_to_latin_digits(t)):
+    for m in re.finditer(r'[0-9][0-9,]*(?:\.[0-9]+)?', _ar_to_latin_digits(t)):
+        raw = m.group(0).replace(',', '').rstrip('.')
         try:
-            out.append(int(m.group(0)))
-        except Exception:  # noqa: BLE001
-            pass
+            v = float(raw)
+        except ValueError:
+            continue
+        out.append(int(v) if v == int(v) else v)
     return out
 
 
