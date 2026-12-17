@@ -2709,9 +2709,13 @@ function screenStrategy() {
     s.appendChild(tc);
   });
   const counts = st.counts || {};
+  /* what the line counts, said plainly: a chapter with a body is written, not finished, and the
+     questions still open are said in the same breath so a written chapter never reads as done */
   s.appendChild(el('p', { class: 'hint', id: 'strategyCounts', text:
-    (counts.empty || 0) + ' empty, ' + (counts.written || 0) + ' written, ' +
-    (counts.confirmed || 0) + ' confirmed by you.' }));
+    'Chapters with no body yet: ' + (counts.empty || 0) +
+    ' · chapters written: ' + (counts.written || 0) +
+    ' · chapters you have confirmed: ' + (counts.confirmed || 0) +
+    ' · questions still open: ' + (st.open_questions || 0) + '.' }));
   (st.chapters || []).forEach(function (c) {
     const card = el('div', { class: 'card', id: 'strategyCard_' + c.id });
     card.appendChild(el('h2', { text: c.name }));
