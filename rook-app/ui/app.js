@@ -2688,17 +2688,6 @@ async function importStrategy(how) {
   toast(r.why || ('Imported ' + r.count + ' chapters.'));
 }
 
-async function loadKitFolder() {
-  let path = '';
-  try { path = await window.rook.pickFolder(); } catch (e) { path = ''; }
-  if (!path) { toast('Nothing was chosen.'); return; }
-  const r = await route('strategy', { action: 'load-kit', path: path });
-  if (!r.ok) { toast(r.why || 'That folder is not a brand kit.'); return; }
-  S.kitLoaded = r;
-  await loadStrategy();
-  toast('Brand loaded: ' + r.name + '.');
-}
-
 /* What is already on this machine: the stores, what is readable as it stands, and the one step where
    Windows or an app needs one - written as something to do, never as a limit. */
 async function lookAtMachine() {
@@ -3174,18 +3163,33 @@ async function loadBrandKit() {
 
 /* Load one kit folder. The aims come with the four questions and the layer table is read once, so
    both are dropped and read again: the list and the prompts follow the brand he just loaded. */
+/* One folder, two doors: the strategy card asks for it with nothing and gets the picker, and the kit
+   card hands one in from its own field. Both end in the same load, so the aims, the prompts and the
+   strategy are all read from the folder he chose. */
 async function loadKitFolder(folder) {
-  const r = await route('brand-kit', { action: 'load', folder: String(folder || '') });
+  let path = String(folder || '').trim();
+  const fromPicker = !path;
+  if (fromPicker) {
+    try { path = await window.rook.pickFolder(); } catch (e) { path = ''; }
+    if (!path) { toast('Nothing was chosen.'); return null; }
+  }
+  /* the strategy card asks with nothing and goes through the strategy route's own load-kit, which is
+     the door that route was built and tested with; the kit card hands in a folder from its field */
+  const r = fromPicker
+    ? await route('strategy', { action: 'load-kit', path: path })
+    : await route('brand-kit', { action: 'load', folder: path });
   if (!r || !r.ok) {
     toast((r && r.why) || 'That folder has no brand.json in it, so nothing was loaded.');
     return r;
   }
   S.brandKit = r;
+  S.kitLoaded = r;
   S.start = null;
   S.aims = null;
   S.layers = null;
   toast('The brand is loaded from that folder. The aims are read from it now.');
   if (S.screen === 'piece') await loadLayers();
+  if (S.screen === 'strategy' && S.strategy) await loadStrategy();
   render();
   return r;
 }
