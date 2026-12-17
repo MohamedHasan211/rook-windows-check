@@ -773,6 +773,10 @@ test('layers: every prompt says it is this layer, names one action, and its ques
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_layer_role.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
 });
+test('brand: the kit is decisions, checked on a layer\u2019s answer and on the finished piece', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_brand_exec.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
 test('judge: the finished piece is judged in four states, nothing measured is never a pass, no forecast', function () {
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_piece_judge.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));

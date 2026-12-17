@@ -175,6 +175,22 @@ STANDARD = ('The rule in part 3 and the question in part 1 are the standard: the
             'rewrite, and an answer that only restates them is not an answer.')
 
 
+def _brand_lines(brand, layer):
+    """The brand and the kit decisions this layer can break, in the kit's own words."""
+    if not brand:
+        return []
+    ident = brand.get('identity') or {}
+    name = str(ident.get('name_latin') or ident.get('name_ar') or brand.get('name') or '').strip()
+    out = ['   Brand: %s.' % name] if name else []
+    try:
+        import brand_exec
+        for line in brand_exec.prompt_lines(brand, layer):
+            out.append('   %s' % line)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
 def _material(source):
     """The material slot: the passage that answers this layer's rule, with its source beside it.
 
@@ -203,19 +219,16 @@ def piece_block(table, layer, piece, declared=None, brand=None, memory=None, sou
     the gap.
     """
     if not piece:
+        # the brand is the tool's, not the piece's, so its decisions are printed with or without one
         return (['THIS PIECE',
                  '   No piece is open, so this prompt is the layer\u2019s rule and nothing about a piece. '
                  'Open a piece - its type, platform, pillar and topic - and this section carries them, '
                  'with the answers the earlier layers settled.']
-                + _material(source) + ['   ' + STANDARD])
+                + _brand_lines(brand, layer) + _material(source) + ['   ' + STANDARD])
     L = ['THIS PIECE, AS IT STANDS']
     # the brand is the first rule of the tool, so every prompt written for a piece carries it: one
     # line, read from the kit he loaded, never restated from memory
-    if brand:
-        line = 'Brand: %s' % (brand.get('name') or '')
-        if brand.get('tagline'):
-            line += ' · %s' % brand['tagline']
-        L.append('   %s.' % line)
+    L.extend(_brand_lines(brand, layer))
     bits = ['type %s' % (piece.get('piece_type') or table.get('piece_type') or '')]
     if piece.get('platform'):
         bits.append('platform %s' % piece['platform'])

@@ -2643,12 +2643,9 @@ def _brand_line():
     name = str(ident.get('name_latin') or ident.get('name_ar') or '').strip()
     if not name:
         return None
-    tag = str((b.get('tagline') or {}).get('text') or '').strip()
-    if not tag.isascii():
-        # the prompt is English: his brand's own line is Arabic, and it is not pasted into an English
-        # prompt. The name is enough for the model to know whose brand it is following.
-        tag = ''
-    return {'name': name.title() if name.isascii() else name, 'tagline': tag}
+    # the whole kit, not a trimmed line: the prompt prints the decisions this layer can break, and
+    # the same kit is what checks the answer
+    return b
 
 
 def _rendered(v):
@@ -4327,16 +4324,34 @@ def dispatch(path, payload):
                             _blocking.append(b)
         except Exception:  # noqa: BLE001
             _blocking, _unavailable = [], None
+        _brand_breaks = []
+        try:
+            import brand_exec
+            _kit = brand()
+            if _kit.get('ok'):
+                _brand_breaks = brand_exec.check_words(payload.get('words'), _kit)
+                _lt2 = (payload.get('layer_type') or '').strip()
+                _layer2 = (payload.get('layer_answer_layer') or '').strip()
+                if _lt2 and _layer2:
+                    _tbl = (layer_prompts.layers.table_for(_lt2) or {}).get('layers') or []
+                    _L2 = next((x for x in _tbl if x.get('id') == _layer2), None)
+                    if _L2:
+                        _brand_breaks += brand_exec.check_answer(_L2, payload.get('layer_answer'), _kit)
+        except Exception:  # noqa: BLE001
+            _brand_breaks = []
         stamp = {'at': time.strftime('%Y-%m-%d %H:%M'),
-                 'state': ('outside the rules' if (chk.get('breaks') or [])
-                           else ('unavailable' if _unavailable
-                                 else ('open question' if _open
-                                       else ('waiting on him' if _blocking else 'passed')))),
-                 'open_line': (_open[0].get('line') if _open
-                               else (('%s %s' % (_unavailable['id'], _unavailable['name']))
-                                     if _unavailable
-                                     else ('%s %s' % (_blocking[0]['id'], _blocking[0]['name'])
-                                           if _blocking else ''))),
+                 'brand_breaks': _brand_breaks,
+                 'state': ('outside the brand' if _brand_breaks
+                           else ('outside the rules' if (chk.get('breaks') or [])
+                                 else ('unavailable' if _unavailable
+                                       else ('open question' if _open
+                                             else ('waiting on him' if _blocking else 'passed'))))),
+                 'open_line': (_brand_breaks[0]['rule'] if _brand_breaks else
+                               (_open[0].get('line') if _open
+                                else (('%s %s' % (_unavailable['id'], _unavailable['name']))
+                                      if _unavailable
+                                      else ('%s %s' % (_blocking[0]['id'], _blocking[0]['name'])
+                                            if _blocking else '')))),
                  'rules': (brand() or {}).get('brand_version') or
                           (((brand() or {}).get('source') or {}).get('version') or ''),
                  'ask_decided_by': (_cq.get('decided_by') or
@@ -4344,7 +4359,7 @@ def dispatch(path, payload):
                  'ask_verdict': _cq.get('verdict') or '',
                  'ask_line': _cq.get('line') or '',
                  'passed': ((not (chk.get('breaks') or [])) and not _open and not _blocking
-                            and not _unavailable),
+                            and not _unavailable and not _brand_breaks),
                  'unavailable_why': (_unavailable or {}).get('why') or '',
                  'waiting_on_him': [b['id'] for b in _blocking],
                  'consent_asked': bool(_consent) if _lt else False,
@@ -4568,29 +4583,6 @@ def dispatch(path, payload):
             return _json_passthrough({'ok': True, 'passages': sources.search(payload.get('query') or '')})
         return _json_passthrough(dict(sources.state(), ok=True))
 
-    if path == '/api/layer-behavior':
-        # the behavioral half: the prompt as generated, put to a model, and the reply read. The key
-        # comes from the Windows vault through the window's own channel, lives in this call only, and
-        # is never written to a log, a record or an answer.
-        import layer_behavior
-        action = str(payload.get('action') or 'state').strip()
-        if action == 'state':
-            return _json_passthrough({'ok': True, 'results': layer_behavior.recent(int(payload.get('limit') or 20)),
-                                      'last_full': layer_behavior.last_full(),
-                                      'prompt_code_sha': layer_behavior.prompt_code_sha(),
-                                      'model': (load_config() or {}).get('model_name') or '',
-                                      'prices_read': layer_behavior.PRICES_READ})
-        model = str(payload.get('model') or (load_config() or {}).get('model_name') or '').strip()
-        if model:
-            save_config({'model_name': model})
-        return _json_passthrough(layer_behavior.run(
-            piece_type=(payload.get('piece_type') or '').strip() or None,
-            model=model, key=str(payload.get('key') or ''),
-            max_calls=int(payload.get('max_calls') or 24),
-            spend=bool(payload.get('spend')), all_types=bool(payload.get('all')),
-            only=payload.get('layers') or None,
-            judge_model=(str(payload.get('judge') or '').strip() or None)))
-
     if path == '/api/growth':
         # the brain grows, the code does not: proposals from its own evidence, each with the check
         # that would prove it, and nothing adopted without that check
@@ -4693,6 +4685,17 @@ def dispatch(path, payload):
                                payload.get('words') or {})
         if isinstance(_j, dict):
             _j['file_name'] = str(payload.get('file_name') or '')
+            try:
+                import brand_exec
+                _kit = brand()
+                if _kit.get('ok'):
+                    _bb = brand_exec.check_piece(_j, _kit)
+                    _j['brand'] = {'breaks': _bb, 'unmeasured': brand_exec.unmeasured(_kit)}
+                    if _bb:
+                        _j['passed'] = False
+                        _j['state'] = 'outside the brand'
+            except Exception:  # noqa: BLE001
+                _j['brand'] = {'breaks': [], 'unmeasured': []}
         return _json_passthrough(_j)
 
     if path == '/api/accent':
