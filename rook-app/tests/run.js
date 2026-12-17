@@ -26,6 +26,35 @@ test('main.js: a renderer that draws nothing gets a sentence, not a blank window
   } finally { app.close(); }
 });
 
+/* 0b — the test home is the home the app uses, on whatever platform this runs.
+   This is the check the Windows run of 17 December was missing. The harness redirected HOME only,
+   and on Windows Electron keeps the app's record in %APPDATA%\\Rook and never looks at HOME, so
+   every fixture a test wrote went somewhere the app never read: the year and the month theme test
+   failed on Windows with an empty field while passing on Linux, and no test said why. */
+test('harness: the app reads the record from the test home, on this platform', async function () {
+  const seed = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rook-seed-'));
+  for (const f of fs.readdirSync(FIXTURE)) fs.copyFileSync(path.join(FIXTURE, f), path.join(seed, f));
+  const cfgFile = path.join(seed, 'settings.json');
+  const cfg = fs.existsSync(cfgFile) ? JSON.parse(fs.readFileSync(cfgFile, 'utf8')) : {};
+  cfg.anchor = 'the year the test wrote here';
+  fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2));
+  const app = await boot({ fixture: seed });
+  try {
+    const st = await app.waitFor('window.rook.call("state",{}).then(function(r){return JSON.stringify({data:((r.result||{}).app||{}).data||"",anchor:(r.result||{}).anchor||""});})', 30000);
+    const got = JSON.parse(st);
+    const home = path.resolve(app.home.home).toLowerCase();
+    const data = path.resolve(got.data || '').toLowerCase();
+    if (!data || data.indexOf(home) !== 0) {
+      throw new Error('the app is reading its record from ' + JSON.stringify(got.data) +
+        ', which is outside the test home ' + app.home.home + ' (platform ' + process.platform + ')');
+    }
+    if (got.anchor !== 'the year the test wrote here') {
+      throw new Error('the settings the test wrote did not reach the app: the year came back as ' +
+        JSON.stringify(got.anchor));
+    }
+  } finally { app.close(); }
+});
+
 /* 1b — a start gated on a slow core must not read as a dead window, and must never be replaced by a
    failure page: this is the fault that shipped in 2.1.0, reproduced with a core that answers late */
 test('main.js: a slow core shows the start line and its step, and never a failure page', async function () {
@@ -691,8 +720,16 @@ test('vault: a wrong password is a named failure on the window, not a silent one
 test('updater.js: a swap helper that cannot start says so instead of reporting success', function () {
   /* run in its own process: before the fix the missing helper raised an unhandled error event
      and took the whole process down, so this test would otherwise end the suite */
+  /* What "cannot start" has to mean on both platforms. The first version of this test pointed the
+     helper at a Rook.exe that does not exist, which works on Linux (there is no cmd.exe, so the
+     spawn itself fails) and proves nothing on Windows: cmd.exe exists and starts, the script runs,
+     and the bad exe path only breaks the last line of the swap. The run on 17 December reported
+     "a helper that never started was reported as started" for exactly that reason: the helper had
+     started. The condition the test is about is the spawn failing, so it makes the spawn fail. */
   const script = [
-    'const fs=require("fs"),os=require("os"),path=require("path");',
+    'const fs=require("fs"),os=require("os"),path=require("path"),EE=require("events");',
+    'const cp=require("child_process");',
+    'cp.spawn=function(){var e=new EE();setImmediate(function(){e.emit("error",new Error("spawn cmd.exe ENOENT"));});return e;};',
     'const u=require(' + JSON.stringify(path.join(ROOT, 'updater.js')) + ');',
     'const base=fs.mkdtempSync(path.join(os.tmpdir(),"rook-swap-"));',
     'const res=path.join(base,"resources");',

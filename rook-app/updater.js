@@ -385,27 +385,31 @@ async function apply(opts) {
      it, so a blocked helper is a failure here rather than a promise to the person using it. */
   const started = await new Promise(function (resolve) {
     let child;
+    let timer = null;
+    let settled = false;
+    /* one way out of this promise, so the ten-second guard is cleared the moment the answer is
+       known: a timer left running holds the process open for ten seconds after a failure, which is
+       what made the swap-helper test take ten seconds when the answer had arrived in four */
+    function done(result) {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolve(result);
+    }
     try {
       child = spawn('cmd.exe', ['/c', bat, resourcesDir, exePath], { detached: true, stdio: 'ignore', windowsHide: true, cwd: helperDir });
     } catch (e) {
-      return resolve({ ok: false, error: 'Starting the swap helper failed: ' + e.message });
+      return done({ ok: false, error: 'Starting the swap helper failed: ' + e.message });
     }
-    let settled = false;
     child.on('error', function (e) {
-      if (settled) return;
-      settled = true;
-      resolve({ ok: false, error: 'Starting the swap helper failed: ' + (e && e.message || e) });
+      done({ ok: false, error: 'Starting the swap helper failed: ' + (e && e.message || e) });
     });
     child.on('spawn', function () {
-      if (settled) return;
-      settled = true;
       try { child.unref(); } catch (e) {}
-      resolve({ ok: true, helperDir: helperDir });
+      done({ ok: true, helperDir: helperDir });
     });
-    setTimeout(function () {
-      if (settled) return;
-      settled = true;
-      resolve({ ok: false, error: 'The swap helper did not start within ten seconds.' });
+    timer = setTimeout(function () {
+      done({ ok: false, error: 'The swap helper did not start within ten seconds.' });
     }, 10000);
   });
   started.kept = kept;
