@@ -70,3 +70,10 @@ details.arithmetic summary{cursor:pointer;color:var(--teal);font-size:13px}
 .checkline .num{color:var(--muted);font-size:12px}
 
 #health{padding:5px 10px;border:1px solid var(--orange);border-radius:999px;color:var(--orange)}
+
+/* The aim picker: main aims as groups, the sub-aims inside them, and a search over both. */
+.aimlist{display:flex;flex-direction:column;gap:6px;margin:8px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.aimgroup{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:6px 0 0}
+.aimkids{margin-left:16px;border-left:2px solid var(--line);padding-left:10px}
+.aimbox input[type=text]{width:100%}
+.aimlist .chip{padding:5px 11px;font-size:12.5px}

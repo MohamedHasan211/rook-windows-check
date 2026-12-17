@@ -26,12 +26,18 @@ check("if (S.layers && S.layers.piece) S.layerPiece = S.layers.piece;" in APP,
       'the answer does not put the open piece back into the screen\u2019s state')
 
 # ---- the aim is a picker he searches, not a sentence he has to invent, and an aim he adds is kept
-for need in ("id: 'startAimSearch'", "id: 'startAimList'", "id: 'startAimAdd'", "id: 'startAim'"):
+for need in ("id: 'startAimSearch'", "id: 'startAimList'", "id: 'startAimAdd'", "id: 'startAim'",
+             "id: 'startAimId'", "id: 'startAimParent'"):
     check(need in APP, 'the aim picker is missing %s' % need)
 check("action: 'add-aim'" in APP, 'the screen has no way to keep an aim that is not in the list')
-check("aimStep.aims" in APP or "step('aim').aims" in APP,
-      'the aim picker does not paint the list the core sent with the question')
-check("aim: sAim.value" in APP, 'the aim he picked is not what the piece is opened with')
+check("aimStep.aim_groups" in APP, 'the aim picker does not paint the groups the core sent')
+check("g.children" in APP, 'the aim picker does not show the sub-aims under their main aim')
+check("entry.stale" in APP and "from_older_brand" in APP,
+      'the aim picker does not say when an aim belongs to an earlier brand')
+check("aim: sAim.value" in APP and "aim_id: sAimId.value" in APP and
+      "aim_parent: sAimParent.value" in APP,
+      'the aim he picked is not what the piece is opened with, with its place in the list')
+check("parent: addParent()" in APP, 'an aim he adds is not put under the main aim he is in')
 
 # ---- a piece is opened and an answer saved, through the routes that already exist
 check("route('piece-state', { action: 'open'" in APP, 'the screen never opens a piece')
