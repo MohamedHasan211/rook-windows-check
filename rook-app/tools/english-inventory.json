@@ -1,5 +1,4 @@
 {
- "note": "Every Arabic string in the tree, labelled. chrome is the files the person reads as the app itself, and they hold no Arabic at all: English-only is his first point. content is Arabic the work needs. A file that is not listed here and holds Arabic fails the test until it is labelled, and a file labelled chrome fails outright. core/rooklib.py is labelled content for his words and the book's, and its screen-bound strings are chrome and English: tools/screen_strings.py reads the file as a syntax tree and tests/py/test_english.py fails on any Arabic under a key the screens print. The ten section names that used to be listed here as content are gone: they were the label on every screen, they are English now, and tests/py/test_screen_language.py reads the payload the screens print rather than the source, so the next one cannot hide in a tuple.",
  "chrome_files": [
   "ui/app.js",
   "ui/index.html",
@@ -11,1163 +10,1159 @@
  ],
  "files": {
   "brand-src/GOVERNANCE.md": {
-   "label": "content",
    "arabic_chars": 2842,
+   "label": "content",
    "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
   },
   "brand-src/brand.json": {
-   "label": "content",
    "arabic_chars": 5949,
+   "label": "content",
    "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
   },
   "brand-src/mark/DIRECTIONS.txt": {
-   "label": "content",
    "arabic_chars": 924,
+   "label": "content",
    "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
   },
   "brand-src/mark/rakza-02-sallam-lockup-rtl.svg": {
-   "label": "content",
    "arabic_chars": 5,
+   "label": "content",
    "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
   },
   "brand-src/mark/rakza-02-sallam-mark-mono.svg": {
-   "label": "content",
    "arabic_chars": 5,
+   "label": "content",
    "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
   },
   "brand-src/mark/rakza-02-sallam-mark.svg": {
-   "label": "content",
    "arabic_chars": 5,
-   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
-  },
-  "core/rooklib.py": {
    "label": "content",
-   "arabic_chars": 6348,
-   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
-  },
-  "seed/brand.json": {
-   "label": "content",
-   "arabic_chars": 4967,
-   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
-  },
-  "seed/pillars.json": {
-   "label": "content",
-   "arabic_chars": 4077,
-   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
-  },
-  "seed/renderings.json": {
-   "label": "content",
-   "arabic_chars": 46,
-   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
-  },
-  "tests/fixture-growth/events.jsonl": {
-   "label": "content",
-   "arabic_chars": 4,
-   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
-  },
-  "tests/fixture/events.jsonl": {
-   "label": "content",
-   "arabic_chars": 2,
-   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
-  },
-  "tests/harness.js": {
-   "label": "content",
-   "arabic_chars": 71,
-   "why": "Arabic code comments in the test harness, not chrome: they explain why the electron binary is found differently on Windows."
-  },
-  "tests/py/test_accent.py": {
-   "label": "content",
-   "arabic_chars": 58,
-   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
-  },
-  "tests/py/test_ask_decision.py": {
-   "label": "content",
-   "arabic_chars": 251,
-   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
-  },
-  "tests/py/test_ask_rule.py": {
-   "label": "content",
-   "arabic_chars": 696,
-   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
-  },
-  "tests/py/test_brief_agrees.py": {
-   "label": "content",
-   "arabic_chars": 190,
-   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
-  },
-  "tests/py/test_draft.py": {
-   "label": "content",
-   "arabic_chars": 212,
-   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
-  },
-  "tests/py/test_gate_and_backup.py": {
-   "label": "content",
-   "arabic_chars": 10,
-   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
-  },
-  "tests/py/test_gate_inputs.py": {
-   "label": "content",
-   "arabic_chars": 76,
-   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
-  },
-  "tests/py/test_gate_rules.py": {
-   "label": "content",
-   "arabic_chars": 105,
    "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
   },
   "core/brand_exec.py": {
-   "label": "content",
    "arabic_chars": 18,
-   "why": "The kit’s own decisions are in his words, and two checks match Arabic: the word «مضمون» and the promise’s condition."
+   "label": "content",
+   "why": "The kit\u2019s own decisions are in his words, and two checks match Arabic: the word \u00ab\u0645\u0636\u0645\u0648\u0646\u00bb and the promise\u2019s condition."
+  },
+  "core/brand_police.py": {
+   "arabic_chars": 86,
+   "label": "content",
+   "why": "Arabic the check needs: the brand's own words for the things it forbids and the way it says them, which are matched against his posts exactly as the kit writes them."
   },
   "core/plain_words.py": {
-   "label": "content",
    "arabic_chars": 14,
-   "why": "His words in the module docstring, quoted: the complaint that the tool’s words are hard."
-  },
-  "tests/py/test_brand_exec.py": {
    "label": "content",
-   "arabic_chars": 104,
-   "why": "The kit’s own words: the banned words and the promise’s condition, used to prove they are checked."
+   "why": "His words in the module docstring, quoted: the complaint that the tool\u2019s words are hard."
   },
-  "tests/py/test_layer_compose.py": {
+  "core/rooklib.py": {
+   "arabic_chars": 6348,
    "label": "content",
-   "arabic_chars": 10,
-   "why": "His pillar and topic ids are Arabic, so the piece the test builds uses them as the record does."
-  },
-  "tests/py/test_layer_states.py": {
-   "label": "content",
-   "arabic_chars": 52,
-   "why": "a test that writes Arabic copy on purpose: it logs a piece through the route and needs real copy for the gate to read."
-  },
-  "tests/py/test_report_shape.py": {
-   "label": "content",
-   "arabic_chars": 24,
    "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
   },
-  "tests/py/test_spec.py": {
+  "seed/brand.json": {
+   "arabic_chars": 4967,
    "label": "content",
-   "arabic_chars": 122,
-   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
-  },
-  "tests/run.js": {
-   "label": "content",
-   "arabic_chars": 49,
-   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
-  },
-  "tools/ingest_platforms.py": {
-   "label": "content",
-   "arabic_chars": 279,
-   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
-  },
-  "tools/seed_brand.py": {
-   "label": "content",
-   "arabic_chars": 396,
-   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
-  },
-  "tools/seed_from_md.py": {
-   "label": "content",
-   "arabic_chars": 203,
    "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
   },
   "seed/phrases/phrase-bank.csv": {
-   "label": "content",
    "arabic_chars": 5152,
+   "label": "content",
    "why": "His own phrases and their meanings: the bank is his words, and the tool prints them as they are. Not chrome, and never translated."
   },
   "seed/phrases/phrase-bank.json": {
-   "label": "content",
    "arabic_chars": 5414,
+   "label": "content",
    "why": "His own phrases and their meanings: the bank is his words, and the tool prints them as they are. Not chrome, and never translated."
   },
-  "core/brand_police.py": {
+  "seed/pillars.json": {
+   "arabic_chars": 4077,
    "label": "content",
-   "arabic_chars": 86,
-   "why": "Arabic the check needs: the brand's own words for the things it forbids and the way it says them, which are matched against his posts exactly as the kit writes them."
+   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
+  },
+  "seed/renderings.json": {
+   "arabic_chars": 46,
+   "label": "content",
+   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
+  },
+  "tests/fixture-growth/events.jsonl": {
+   "arabic_chars": 4,
+   "label": "content",
+   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
+  },
+  "tests/fixture/events.jsonl": {
+   "arabic_chars": 2,
+   "label": "content",
+   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
+  },
+  "tests/py/test_accent.py": {
+   "arabic_chars": 58,
+   "label": "content",
+   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
+  },
+  "tests/py/test_ask_decision.py": {
+   "arabic_chars": 251,
+   "label": "content",
+   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
+  },
+  "tests/py/test_ask_rule.py": {
+   "arabic_chars": 696,
+   "label": "content",
+   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
+  },
+  "tests/py/test_brand_exec.py": {
+   "arabic_chars": 104,
+   "label": "content",
+   "why": "The kit\u2019s own words: the banned words and the promise\u2019s condition, used to prove they are checked."
   },
   "tests/py/test_brand_police.py": {
-   "label": "content",
    "arabic_chars": 91,
+   "label": "content",
    "why": "Arabic the check needs: the brand's own words for the things it forbids and the way it says them, which are matched against his posts exactly as the kit writes them."
+  },
+  "tests/py/test_brief_agrees.py": {
+   "arabic_chars": 190,
+   "label": "content",
+   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
+  },
+  "tests/py/test_draft.py": {
+   "arabic_chars": 212,
+   "label": "content",
+   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
+  },
+  "tests/py/test_gate_and_backup.py": {
+   "arabic_chars": 10,
+   "label": "content",
+   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
+  },
+  "tests/py/test_gate_inputs.py": {
+   "arabic_chars": 76,
+   "label": "content",
+   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
+  },
+  "tests/py/test_gate_rules.py": {
+   "arabic_chars": 105,
+   "label": "content",
+   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
+  },
+  "tests/py/test_layer_compose.py": {
+   "arabic_chars": 10,
+   "label": "content",
+   "why": "His pillar and topic ids are Arabic, so the piece the test builds uses them as the record does."
+  },
+  "tests/py/test_layer_states.py": {
+   "arabic_chars": 52,
+   "label": "content",
+   "why": "a test that writes Arabic copy on purpose: it logs a piece through the route and needs real copy for the gate to read."
+  },
+  "tests/py/test_report_shape.py": {
+   "arabic_chars": 24,
+   "label": "content",
+   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
+  },
+  "tests/py/test_spec.py": {
+   "arabic_chars": 122,
+   "label": "content",
+   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
+  },
+  "tests/run.js": {
+   "arabic_chars": 49,
+   "label": "content",
+   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
+  },
+  "tools/ingest_platforms.py": {
+   "arabic_chars": 279,
+   "label": "content",
+   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
+  },
+  "tools/seed_brand.py": {
+   "arabic_chars": 396,
+   "label": "content",
+   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
+  },
+  "tools/seed_from_md.py": {
+   "arabic_chars": 203,
+   "label": "content",
+   "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
   }
  },
+ "note": "Every Arabic string in the tree, labelled. chrome is the files the person reads as the app itself, and they hold no Arabic at all: English-only is his first point. content is Arabic the work needs. A file that is not listed here and holds Arabic fails the test until it is labelled, and a file labelled chrome fails outright. core/rooklib.py is labelled content for his words and the book's, and its screen-bound strings are chrome and English: tools/screen_strings.py reads the file as a syntax tree and tests/py/test_english.py fails on any Arabic under a key the screens print. The ten section names that used to be listed here as content are gone: they were the label on every screen, they are English now, and tests/py/test_screen_language.py reads the payload the screens print rather than the source, so the next one cannot hide in a tuple.",
  "string_labels": {
-  "note": "Arabic string literals inside the file that renders text to the screen. Each one is labelled: content the work needs, or chrome that should not be there. A literal that is not listed here fails the test, which is what catches a new Arabic label in rooklib before it reaches him.",
   "file": "core/rooklib.py",
+  "note": "Arabic string literals inside the file that renders text to the screen. Each one is labelled: content the work needs, or chrome that should not be there. A literal that is not listed here fails the test, which is what catches a new Arabic label in rooklib before it reaches him.",
   "strings": {
-   "٠١٢٣٤٥٦٧٨٩": {
-    "label": "content",
+   "(\u062a\u062e\u064a\u0644 \u0645\u0639\u0627\u064a\u0627|\u062a\u062e\u064a\u0644 \u0645\u0639\u064a|\u0644\u0648 \u0643\u0646\u062a \u0645\u0643\u0627\u0646\u0643|\u0625\u064a\u0647 \u0631\u0623\u064a\u0643 \u0641\u064a)": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "أي رقم بيتكتب في الواجهة إنجليزي، حتى لو المعرّف جاي بأرقام ": {
-    "label": "content",
+   "(\u0639\u0645\u064a\u0644|\u0639\u0645\u0644\u0627\u0621|\u0646\u062a\u0627\u064a\u062c|\u0646\u062a\u064a\u062c\u0629|\u0646\u062a\u0627\u0626\u062c)": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "كتابة ذرّية: ملف مؤقت، تفريغ على القرص، وبعدين استبدال. مش ن": {
-    "label": "content",
+   "(\u0645\u0633\u062a\u062d\u0642\u061f\u060c \u0645\u062a\u0623\u062e\u0631\u061f) \u2014 \u0644\u0648 \u0627\u0644\u0648\u0642\u062a \u0641\u0627\u062a \u0648\u0627\u0644\u0644\u0627\u0628\u062a\u0648\u0628 \u0643\u0627\u0646 \u0645\u0642\u0641\u0648\u0644\u060c \u062a\u062a\u0628\u0639\u062a \u0645": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "سطر واحد في سطر واحد: كتابة واحدة على ملف مفتوح بالإضافة، وم": {
-    "label": "content",
+   "**Rook \u0628\u064a\u0643\u062a\u0628 \u0627\u0644\u0635\u0641 \u0647\u0646\u0627 \u0644\u0645\u0627 \u062a\u062d\u062a\u0641\u0638 \u0628\u0627\u0644\u0643\u0633\u0631 \u0648\u062a\u0643\u062a\u0628 \u0627\u0644\u0633\u0628\u0628.**": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "القراءات الخمسة من سجله هو. اللي مش متسجل بيبقى None، ومش صف": {
-    "label": "content",
+   "Never \u00ab\u0645\u0636\u0645\u0648\u0646\u00bb on its own: the promise always carries its con": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "الراية من اللينك نفسه: صفحة مطوّرين أو إعلانات بتاخد رايتها ": {
-    "label": "content",
+   "Numbers in the copy are Arabic-Indic: \u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669.": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "الرف بيفتح بالحاجة الحقيقية الوحيدة اللي عندنا: صفحات المنصا": {
-    "label": "content",
+   "\u00ab\u0643\u0644\u0646\u0627 \u0639\u0627\u0631\u0641\u064a\u0646 \u0627\u0644\u0646\u062a\u064a\u062c\u0629\u060c \u0635\u062d\u061f\u00bb among them, because that is a jud": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "الحكم من سجله هو. مش بيتحدد بإيد، ومش بيتحدد مني.": {
-    "label": "content",
+   "\u00ab\u0645\u0636\u0645\u0648\u0646\u00bb is on it with no condition next to it": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "الرف: ادعاءات بمصدرها ونصها، وحكمها من السجل. اللي سجله ناقض": {
+   "\u061f": {
+    "count": 2,
     "label": "content",
-    "count": 1,
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "ادعاء من غير جملة منقولة مبيخشش: النقل بالمعنى هو اللي بيحصل": {
-    "label": "content",
+   "\u0622": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "سجلات المحرك من سجله هو: قطعة واحدة = سطر واحد، والمنصة هي ا": {
-    "label": "content",
+   "\u0623": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "المحرك واحد. لو مش في البيلد، القسم بيقول كده ومبيكدبش.": {
-    "label": "content",
+   "\u0623\u062d\u062f\u062b \u0646\u0633\u062e\u0629\u060c \u0648\u0644\u0648 \u0627\u0644\u0627\u062a\u0646\u064a\u0646 \u0645\u0648\u062c\u0648\u062f\u064a\u0646 \u0628\u0646\u0641\u0633 \u0627\u0644\u0627\u0633\u0645\u060c \u0627\u0644\u0644\u064a \u0641\u064a \u0645\u062c\u0644\u062f \u0627\u0644\u0646\u0633": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "الأرقام بتتكتب بس لو معاها الصفحة اللي اتقريت منها والتاريخ.": {
-    "label": "content",
+   "\u0623\u0631\u0628\u0639 \u0633\u0637\u0648\u0631\u060c \u0628\u0646\u0641\u0633 \u0643\u0644\u0627\u0645 \u0627\u0644\u0634\u0627\u0634\u0629.": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "بلوك الرد: بعد النشر على طول، وطوله هو اللي يحدده. الكتاب مب": {
-    "label": "content",
+   "\u0623\u0631\u0642\u0627\u0645 \u0643\u0623\u0631\u0642\u0627\u0645\u060c \u0645\u0634 \u0646\u0635: 1.10.0 \u0623\u062d\u062f\u062b \u0645\u0646 1.2.0. \u0648\u0645\u062a\u0633\u0627\u0648\u064a\u0629 \u0627\u0644\u0637\u0648\u0644 \u062f\u0627": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "القطع في النهر: فين كل واحدة، ومين ماسكها، وقد إيه في نفس ال": {
-    "label": "content",
+   "\u0623\u0633\u0626\u0644\u0629": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "اسم البيلار في كل حتة: الرقم بس، مكتوب إنجليزي.": {
-    "label": "content",
+   "\u0623\u0633\u0627\u0633 \u0627\u0644\u0633\u0637\u0631: \u0643\u0644 \u062d\u0627\u062c\u0629 \u0628\u0642\u064a\u0645\u0629 \u0648\u0645\u0635\u062f\u0631\u0647\u0627. \u0627\u0644\u0644\u064a \u0645\u0627\u0644\u0647\u0627\u0634 \u0645\u0635\u062f\u0631 \u0628\u062a\u062a\u0634\u0627\u0644.": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "الخطة: هو اللي كاتباها، وإلا قسمة متساوية كبداية من الأداة ن": {
-    "label": "content",
+   "\u0623\u0633\u0639\u0627\u0631": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "الأسبوع من إعداداته: السعة، والإيقاع، والخطة، والفجوة.": {
-    "label": "content",
+   "\u0623\u064a .new \u0627\u062a\u0642\u0637\u0639 \u0641\u064a \u0646\u0635\u0647 \u0628\u064a\u062a\u0634\u0627\u0644. \u0627\u0644\u0645\u0644\u0641 \u0627\u0644\u0623\u0635\u0644\u064a \u0641\u0636\u0644 \u0632\u064a \u0645\u0627 \u0647\u0648.": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "الدور من كلام المصدر نفسه، عشان كل سطر يقول هو جاي من مين.": {
-    "label": "content",
+   "\u0623\u064a \u0631\u0642\u0645 \u0628\u064a\u062a\u0643\u062a\u0628 \u0641\u064a \u0627\u0644\u0648\u0627\u062c\u0647\u0629 \u0625\u0646\u062c\u0644\u064a\u0632\u064a\u060c \u062d\u062a\u0649 \u0644\u0648 \u0627\u0644\u0645\u0639\u0631\u0651\u0641 \u062c\u0627\u064a \u0628\u0623\u0631\u0642\u0627\u0645 ": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "أساس السطر: كل حاجة بقيمة ومصدرها. اللي مالهاش مصدر بتتشال.": {
-    "label": "content",
+   "\u0624": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "سطر من غير أساس مبيظهرش خالص. اللي مالوش قراية ولا قاعدة ولا": {
-    "label": "content",
+   "\u0625": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "القرار من خريطة المرحلة، مش من عدد المنشور. أول فرع حقيقي بي": {
-    "label": "content",
+   "\u0626": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "(عميل|عملاء|نتايج|نتيجة|نتائج)": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "تطبيع عربي للمقارنة: من غير تشكيل ولا علامات، وة=ه وى=ي.": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "أ": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ا": {
-    "label": "content",
+   "\u0627": {
     "count": 4,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "إ": {
-    "label": "content",
+   "\u0627\u062f\u0639\u0627\u0621 \u0645\u0646 \u063a\u064a\u0631 \u062c\u0645\u0644\u0629 \u0645\u0646\u0642\u0648\u0644\u0629 \u0645\u0628\u064a\u062e\u0634\u0634: \u0627\u0644\u0646\u0642\u0644 \u0628\u0627\u0644\u0645\u0639\u0646\u0649 \u0647\u0648 \u0627\u0644\u0644\u064a \u0628\u064a\u062d\u0635\u0644": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "آ": {
-    "label": "content",
+   "\u0627\u0632\u0627\u064a": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "ى": {
-    "label": "content",
+   "\u0627\u0633\u0645 \u0627\u0644\u0628\u064a\u0644\u0627\u0631 \u0641\u064a \u0643\u0644 \u062d\u062a\u0629: \u0627\u0644\u0631\u0642\u0645 \u0628\u0633\u060c \u0645\u0643\u062a\u0648\u0628 \u0625\u0646\u062c\u0644\u064a\u0632\u064a.": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "ي": {
+   "\u0627\u0644\u0623\u0631\u0642\u0627\u0645 \u0628\u062a\u062a\u0643\u062a\u0628 \u0628\u0633 \u0644\u0648 \u0645\u0639\u0627\u0647\u0627 \u0627\u0644\u0635\u0641\u062d\u0629 \u0627\u0644\u0644\u064a \u0627\u062a\u0642\u0631\u064a\u062a \u0645\u0646\u0647\u0627 \u0648\u0627\u0644\u062a\u0627\u0631\u064a\u062e.": {
+    "count": 1,
     "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u0623\u0633\u0628\u0648\u0639 \u0645\u0646 \u0625\u0639\u062f\u0627\u062f\u0627\u062a\u0647: \u0627\u0644\u0633\u0639\u0629\u060c \u0648\u0627\u0644\u0625\u064a\u0642\u0627\u0639\u060c \u0648\u0627\u0644\u062e\u0637\u0629\u060c \u0648\u0627\u0644\u0641\u062c\u0648\u0629.": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u0623\u0645\u0627\u0643\u0646 \u0627\u0644\u0644\u064a \u0645\u0645\u0643\u0646 \u064a\u0643\u0648\u0646 \u0641\u064a\u0647\u0627 brand.json \u0623\u062d\u062f\u062b \u062c\u0646\u0628 \u0627\u0644\u062a\u0637\u0628\u064a\u0642.": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u0625\u0646\u062c\u0644\u064a\u0632\u064a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u0627": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u0628\u0631\u064a\u064e\u064a\u0641 \u0627\u0644\u0644\u064a \u0628\u064a\u0627\u062e\u062f\u0647 \u0645\u0639\u0627\u0647. \u0625\u0646\u062c\u0644\u064a\u0632\u064a\u060c \u0648\u0627\u0644\u0643\u0648\u0628\u064a \u0639\u0631\u0628\u064a\u060c \u0648\u0643\u0644 \u0631\u0642\u0645 \u0645\u062a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u062a\u062d\u062f\u064a\u062b \u0627\u0644\u0644\u064a \u0627\u062a\u0642\u0637\u0639: \u0627\u0644\u0643\u0648\u062f \u0627\u0644\u0642\u062f\u064a\u0645 \u064a\u0631\u062c\u0639 \u0645\u0643\u0627\u0646\u0647 \u0642\u0628\u0644 \u0645\u0627 \u0623\u064a \u062d\u0627\u062c\u0629 \u062a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u062d\u0643\u0645 \u0645\u0646 \u0633\u062c\u0644\u0647 \u0647\u0648. \u0645\u0634 \u0628\u064a\u062a\u062d\u062f\u062f \u0628\u0625\u064a\u062f\u060c \u0648\u0645\u0634 \u0628\u064a\u062a\u062d\u062f\u062f \u0645\u0646\u064a.": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u062e\u0637\u0629: \u0647\u0648 \u0627\u0644\u0644\u064a \u0643\u0627\u062a\u0628\u0627\u0647\u0627\u060c \u0648\u0625\u0644\u0627 \u0642\u0633\u0645\u0629 \u0645\u062a\u0633\u0627\u0648\u064a\u0629 \u0643\u0628\u062f\u0627\u064a\u0629 \u0645\u0646 \u0627\u0644\u0623\u062f\u0627\u0629 \u0646": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u062f\u0648\u0631 \u0645\u0646 \u0643\u0644\u0627\u0645 \u0627\u0644\u0645\u0635\u062f\u0631 \u0646\u0641\u0633\u0647\u060c \u0639\u0634\u0627\u0646 \u0643\u0644 \u0633\u0637\u0631 \u064a\u0642\u0648\u0644 \u0647\u0648 \u062c\u0627\u064a \u0645\u0646 \u0645\u064a\u0646.": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u0631\u0627\u064a\u0629 \u0645\u0646 \u0627\u0644\u0644\u064a\u0646\u0643 \u0646\u0641\u0633\u0647: \u0635\u0641\u062d\u0629 \u0645\u0637\u0648\u0651\u0631\u064a\u0646 \u0623\u0648 \u0625\u0639\u0644\u0627\u0646\u0627\u062a \u0628\u062a\u0627\u062e\u062f \u0631\u0627\u064a\u062a\u0647\u0627 ": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u0631\u0641 \u0628\u064a\u0641\u062a\u062d \u0628\u0627\u0644\u062d\u0627\u062c\u0629 \u0627\u0644\u062d\u0642\u064a\u0642\u064a\u0629 \u0627\u0644\u0648\u062d\u064a\u062f\u0629 \u0627\u0644\u0644\u064a \u0639\u0646\u062f\u0646\u0627: \u0635\u0641\u062d\u0627\u062a \u0627\u0644\u0645\u0646\u0635\u0627": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u0631\u0641: \u0627\u062f\u0639\u0627\u0621\u0627\u062a \u0628\u0645\u0635\u062f\u0631\u0647\u0627 \u0648\u0646\u0635\u0647\u0627\u060c \u0648\u062d\u0643\u0645\u0647\u0627 \u0645\u0646 \u0627\u0644\u0633\u062c\u0644. \u0627\u0644\u0644\u064a \u0633\u062c\u0644\u0647 \u0646\u0627\u0642\u0636": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u0633\u062c\u0644 \u0627\u0644\u0644\u064a \u0627\u062a\u0633\u062d\u0628\u062a \u0645\u0646\u0647 \u0627\u0644\u062c\u0645\u0644\u0629: \u0643\u0627\u0645 \u062d\u062f\u062b\u060c \u0648\u0625\u0645\u062a\u0649.": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u0642\u0631\u0627\u0621\u0627\u062a \u0627\u0644\u062e\u0645\u0633\u0629 \u0645\u0646 \u0633\u062c\u0644\u0647 \u0647\u0648. \u0627\u0644\u0644\u064a \u0645\u0634 \u0645\u062a\u0633\u062c\u0644 \u0628\u064a\u0628\u0642\u0649 None\u060c \u0648\u0645\u0634 \u0635\u0641": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u0642\u0631\u0627\u0631 \u0645\u0646 \u062e\u0631\u064a\u0637\u0629 \u0627\u0644\u0645\u0631\u062d\u0644\u0629\u060c \u0645\u0634 \u0645\u0646 \u0639\u062f\u062f \u0627\u0644\u0645\u0646\u0634\u0648\u0631. \u0623\u0648\u0644 \u0641\u0631\u0639 \u062d\u0642\u064a\u0642\u064a \u0628\u064a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u0642\u0631\u0627\u064a\u0629: \u0628\u062a\u0633\u062c\u0651\u0644 \u0627\u0644\u0644\u064a \u062d\u0635\u0644. \u0637\u0627\u0644\u0645\u0627 \u0645\u0641\u064a\u0634 \u0627\u062a\u0635\u0627\u0644\u060c \u0628\u062a\u0642\u0648\u0644 \u0625\u0646\u0647\u0627 \u0645\u0642\u0631\u0627\u062a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u0642\u0637\u0639 \u0641\u064a \u0627\u0644\u0646\u0647\u0631: \u0641\u064a\u0646 \u0643\u0644 \u0648\u0627\u062d\u062f\u0629\u060c \u0648\u0645\u064a\u0646 \u0645\u0627\u0633\u0643\u0647\u0627\u060c \u0648\u0642\u062f \u0625\u064a\u0647 \u0641\u064a \u0646\u0641\u0633 \u0627\u0644": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u0644\u064a \u0627\u0644\u0633\u062c\u0644 \u0628\u064a\u0642\u062f\u0631 \u064a\u0642\u0648\u0644\u0647 \u0628\u062c\u062f. \u0648\u0644\u0648 \u0627\u0644\u0633\u062c\u0644 \u0631\u0641\u064a\u0639\u060c \u0628\u064a\u0642\u0648\u0644 \u0625\u0646\u0647 \u0631\u0641\u064a\u0639.": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u0645\u062d\u0631\u0643 \u0648\u0627\u062d\u062f. \u0644\u0648 \u0645\u0634 \u0641\u064a \u0627\u0644\u0628\u064a\u0644\u062f\u060c \u0627\u0644\u0642\u0633\u0645 \u0628\u064a\u0642\u0648\u0644 \u0643\u062f\u0647 \u0648\u0645\u0628\u064a\u0643\u062f\u0628\u0634.": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u0645\u0644\u0641\u0627\u062a \u0627\u0644\u0644\u064a \u0641\u064a \u0627\u0644\u0641\u0648\u0644\u062f\u0631 \u0632\u064a \u0645\u0627 \u0627\u0644\u0632\u064a\u0628 \u0633\u0627\u0628\u0647\u0627\u061f \u0644\u0648 \u0645\u0634 \u0632\u064a \u0628\u0639\u0636\u0647\u0627\u060c \u062f": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0644\u0645\u0648\u0627\u0636\u064a\u0639 \u0627\u0644\u0644\u064a \u0628\u0631\u0651\u0647. \u0627\u0644\u0639\u0644\u0627\u0645\u0629 \u0628\u062a\u062a\u0627\u062e\u062f \u0645\u0646 \u0646\u0635 \u0627\u0644\u0628\u0646\u062f \u0646\u0641\u0633\u0647\u060c \u0645\u0634 \u0645\u0646 \u0642": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0645\u062a\u0649": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0645\u062a\u064a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0646\u062a": {
+    "count": 3,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0646\u062a \u0641\u0627\u0643\u0631 \u0625\u0646 \u0627\u0644\u0644\u064a \u0628\u0639\u062a\u0647 \u062d\u062f \u0642\u0631\u0627\u0647\u061f": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0646\u062a\u0645": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0646\u062a\u0648": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0646\u062a\u0648\u0627": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0646\u062a\u064a": {
+    "count": 3,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u0646\u0643 \u062a\u0646\u0641\u0630": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0627\u064a\u0647": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0628\u062a\u0627\u0639\u062a\u0643": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0628\u062a\u0627\u0639\u0643": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0628\u062f\u0627": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0628\u062f\u0644 \u0648\u0631\u0642\u0629 \u0627\u0644\u0641\u062d\u0635: \u0628\u064a\u0642\u0631\u0627 \u0627\u0644\u0644\u064a \u0627\u062a\u0646\u0634\u0631 \u0648\u064a\u0642\u0648\u0644 \u0627\u0644\u0644\u064a \u0628\u0631\u0651\u0647. \u0648\u0644\u0648 \u0645\u0641\u064a\u0634 \u062d": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0628\u0634\u0631\u0637": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0628\u0635": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0628\u0639\u062a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0628\u0639\u062f": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0628\u0644\u0627\u063a\u064a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0628\u0644\u0648\u0643 \u0627\u0644\u0631\u062f: \u0628\u0639\u062f \u0627\u0644\u0646\u0634\u0631 \u0639\u0644\u0649 \u0637\u0648\u0644\u060c \u0648\u0637\u0648\u0644\u0647 \u0647\u0648 \u0627\u0644\u0644\u064a \u064a\u062d\u062f\u062f\u0647. \u0627\u0644\u0643\u062a\u0627\u0628 \u0645\u0628": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0628\u0646\u0633\u062d\u0628 \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0646\u0635\u0629 \u0646\u0641\u0633\u0647\u0627 \u0648\u0628\u0633. \u0645\u0641\u064a\u0634 \u0623\u064a \u062d\u0627\u062c\u0629 \u062a\u0627\u0646\u064a\u0629 \u0628\u062a\u062a\u0642\u0631\u064a \u0645\u0646 \u0627\u0644": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0628\u064a\u0631\u062c\u0651\u0639 \u0646\u0633\u062e\u0629 \u0641\u0648\u0642 \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a\u060c \u0648\u0628\u064a\u062d\u062a\u0641\u0638 \u0628\u0627\u0644\u062d\u0627\u0644\u064a \u062c\u0646\u0628\u0647 \u0642\u0628\u0644 \u0645\u0627 \u064a\u0644\u0645\u0633\u0647.": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0628\u064a\u0641\u062d\u0635 \u0627\u0644\u0633\u062c\u0644 \u0639\u0646\u062f \u0643\u0644 \u062a\u0634\u063a\u064a\u0644\u060c \u0648\u064a\u0642\u0648\u0644 \u0627\u0644\u0644\u064a \u0644\u0642\u0627\u0647 \u0648\u0645\u0643\u0627\u0646 \u0627\u0644\u0646\u0633\u062e\u0629. \u0645\u0634 \u0628": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0628\u064a\u0641\u062d\u0635 \u0627\u0644\u0642\u0637\u0639\u0629 \u0639\u0644\u0649 \u0627\u0644\u0642\u0648\u0627\u0639\u062f \u0627\u0644\u0645\u0642\u0641\u0648\u0644\u0629. \u0628\u064a\u0631\u062c\u0651\u0639 \u0627\u0644\u0644\u064a \u0643\u0633\u0631\u0647 \u0648\u0627\u0644\u0644\u064a \u0645\u0634": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0628\u064a\u0642\u0631\u0627 \u0635\u0641\u062d\u0627\u062a \u0627\u0644\u0645\u0646\u0635\u0629 \u0648\u064a\u0642\u0627\u0631\u0646. \u0645\u0634 \u0628\u064a\u0643\u062a\u0628 \u0623\u064a \u0631\u0642\u0645\u060c \u0648\u0645\u0628\u064a\u0643\u062a\u0628\u0634 \u062d\u0627\u062c\u0629 \u0644\u0648": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0629": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062a\u0627\u0628\u0639": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062a\u062d\u0628": {
+    "count": 2,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062a\u0637\u0628\u064a\u0639 \u0639\u0631\u0628\u064a \u0644\u0644\u0645\u0642\u0627\u0631\u0646\u0629: \u0645\u0646 \u063a\u064a\u0631 \u062a\u0634\u0643\u064a\u0644 \u0648\u0644\u0627 \u0639\u0644\u0627\u0645\u0627\u062a\u060c \u0648\u0629=\u0647 \u0648\u0649=\u064a.": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062a\u0639\u0627\u0644": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062a\u0642\u062f\u0631": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062a\u0642\u062f\u0631 \u062a\u0628\u0639\u062a \u0643\u0644\u0645\u0629 \u0647\u062f\u0641 \u0641\u064a \u0631\u0633\u0627\u0644\u0629\u061f": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062c\u0631\u0628": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062d\u0627\u0633\u0633": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062d\u0627\u0633\u0647": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062d\u062c\u0632": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062d\u0636\u0631\u062a\u0643": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062d\u0645\u0644": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062e\u062a\u0627\u0631": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062e\u0644\u064a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062f\u062e\u0644": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062f\u0642\u064a\u0642\u0629 \u0639\u0634\u0648\u0627\u0626\u064a\u0629 \u062c\u0648\u0651\u0647 \u0627\u0644\u0634\u0628\u0627\u0643\u060c \u0643\u0644 \u064a\u0648\u0645 \u062d\u0627\u062c\u0629 \u062a\u0627\u0646\u064a\u0629\u060c \u0645\u0634 \u0645\u0639\u0627\u062f \u062b\u0627\u0628\u062a.": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062f\u0648\u0633": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u062f\u0648\u0645\u064a\u0646": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0631\u0627\u0643\u0632\u0627": {
+    "count": 2,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0631\u062f": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0633\u0623\u0644": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0633\u062a\u062e\u062f\u0645": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0633\u062c\u0644": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0633\u062c\u0644\u0627\u062a \u0627\u0644\u0645\u062d\u0631\u0643 \u0645\u0646 \u0633\u062c\u0644\u0647 \u0647\u0648: \u0642\u0637\u0639\u0629 \u0648\u0627\u062d\u062f\u0629 = \u0633\u0637\u0631 \u0648\u0627\u062d\u062f\u060c \u0648\u0627\u0644\u0645\u0646\u0635\u0629 \u0647\u064a \u0627": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0633\u0637\u0631 \u0645\u0646 \u063a\u064a\u0631 \u0623\u0633\u0627\u0633 \u0645\u0628\u064a\u0638\u0647\u0631\u0634 \u062e\u0627\u0644\u0635. \u0627\u0644\u0644\u064a \u0645\u0627\u0644\u0648\u0634 \u0642\u0631\u0627\u064a\u0629 \u0648\u0644\u0627 \u0642\u0627\u0639\u062f\u0629 \u0648\u0644\u0627": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0633\u0637\u0631 \u0648\u0627\u062d\u062f \u0641\u064a \u0633\u0637\u0631 \u0648\u0627\u062d\u062f: \u0643\u062a\u0627\u0628\u0629 \u0648\u0627\u062d\u062f\u0629 \u0639\u0644\u0649 \u0645\u0644\u0641 \u0645\u0641\u062a\u0648\u062d \u0628\u0627\u0644\u0625\u0636\u0627\u0641\u0629\u060c \u0648\u0645": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0633\u0645\u062d\u062a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0633\u064a\u0628": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0634\u0627\u0631\u0643": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0634\u0627\u064a\u0641": {
+    "count": 2,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0634\u0627\u064a\u0641\u0647": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0634\u0631\u062d": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0634\u0648\u0641": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0634\u064a\u0631": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0636\u064a\u0641": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0637\u0628": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0637\u0644\u0628": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0639\u0627\u0631\u0641": {
+    "count": 2,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0639\u0627\u0631\u0641\u0647": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0639\u0627\u0648\u0632": {
+    "count": 2,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0639\u0627\u0648\u0632\u0647": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0639\u0627\u064a\u0632": {
+    "count": 2,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0639\u0627\u064a\u0632\u0647": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0639\u0644\u0642": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0639\u0644\u064a\u0643": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0639\u0644\u064a\u0643\u064a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0639\u0645\u0644": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0639\u0646\u062f\u0643": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0639\u0646\u062f\u0643\u0645": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0641": {
+    "count": 2,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0641\u0627\u0643\u0631": {
+    "count": 2,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0641\u0627\u0643\u0631\u0647": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0641\u0627\u0644": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0641\u0636\u0644\u0643": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0641\u064a\u0643": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0641\u064a\u0646": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0642\u0628\u0644": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0642\u0631\u0627": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0642\u0648\u0644": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0643": {
+    "count": 2,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0643\u0627\u0645": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0643\u062a\u0627\u0628\u0629 \u0630\u0631\u0651\u064a\u0629: \u0645\u0644\u0641 \u0645\u0624\u0642\u062a\u060c \u062a\u0641\u0631\u064a\u063a \u0639\u0644\u0649 \u0627\u0644\u0642\u0631\u0635\u060c \u0648\u0628\u0639\u062f\u064a\u0646 \u0627\u0633\u062a\u0628\u062f\u0627\u0644. \u0645\u0634 \u0646": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0643\u062a\u0628": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0643\u0644 \u0633\u0637\u0631: \u0627\u0644\u0641\u062d\u0635\u060c \u0627\u0644\u0644\u064a \u0627\u062a\u0634\u0627\u0641\u060c \u0648\u0627\u0644\u062d\u0643\u0645. pass \u0645\u0639\u0646\u0627\u0647\u0627 \u0625\u0646 \u0627\u0644\u0641\u062d\u0635 \u0627\u0634\u062a\u063a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0643\u0644 \u0645\u0646\u0635\u0629 \u0641\u064a \u0645\u0644\u0641 \u0644\u0648\u062d\u062f\u0647\u0627\u060c \u0648\u062a\u0627\u0631\u064a\u062e \u0622\u062e\u0631 \u0642\u0631\u0627\u064a\u0629 \u0628\u064a\u0638\u0647\u0631 \u0639\u0644\u0649 \u0627\u0644\u0634\u0627\u0634\u0629.": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0643\u0644\u0645": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0643\u0645": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0643\u0645\u0644": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0643\u0648": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0644\u0627": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0644\u062a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0644\u0643\u0645": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0644\u0646\u0627": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0644\u0647\u0645": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0644\u0648 \u0627\u0644\u062a\u0632\u0645\u062a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0644\u0648 \u0646\u0641\u0630\u062a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0644\u064a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0644\u064a\u0643": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0644\u064a\u0643\u064a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0644\u064a\u0646\u0643": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0644\u064a\u0647": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0645\u0627": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0645\u062a\u0627\u0643\u062f": {
+    "count": 2,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0645\u062a\u0627\u0643\u062f\u0647": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0645\u062d\u062a\u0627\u062c": {
+    "count": 2,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0645\u0634": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0645\u0634 \u062f\u0647 \u0627\u0644\u0644\u064a \u0646\u0641\u0633\u0643 \u0641\u064a\u0647\u061f": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0645\u0636\u0645\u0648\u0646": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0645\u0639\u0627\u0643": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0645\u0639\u0627\u0643\u0645": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0645\u0641\u064a\u0634": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0645\u0642\u062a\u0646\u0639": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0645\u0645\u0643\u0646": {
+    "count": 2,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0645\u0645\u0643\u0646 \u062a\u0634\u0631\u062d\u0644\u064a \u0627\u0644\u0641\u0643\u0631\u0629 \u0628\u0628\u0633\u0627\u0637\u0629\u061f": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0645\u0646\u0643": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0645\u064a\u0646": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0646": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0646\u0627": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0646\u062f\u0627\u0621 \u062a\u0644\u064a\u062c\u0631\u0627\u0645. \u0623\u064a \u0631\u0633\u0627\u0644\u0629 \u062e\u0637\u0623 \u0628\u062a\u0631\u062c\u0639 \u0645\u0646 \u063a\u064a\u0631 \u0627\u0644\u062a\u0648\u0643\u0646 \u0648\u0645\u0646 \u063a\u064a\u0631 \u0627\u0644\u0644\u064a\u0646": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0646\u0633\u062e \u0627\u0644\u0643\u0648\u062f \u0627\u0644\u0642\u062f\u064a\u0645 \u0627\u0644\u0644\u064a \u0627\u0644\u062a\u062d\u062f\u064a\u062b \u0633\u0627\u0628\u0647\u0627: \u0622\u062e\u0631 \u0623\u0631\u0628\u0639\u0629 \u0648\u0628\u0633.": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0646\u0633\u062e\u0629 \u0623\u062d\u062f\u062b: \u0641\u062d\u0635\u060c \u0646\u0633\u062e\u0629 \u0645\u0646 \u0627\u0644\u0643\u0648\u062f \u0627\u0644\u062d\u0627\u0644\u064a\u060c \u062a\u0628\u062f\u064a\u0644 \u0645\u0644\u0641 \u0645\u0644\u0641\u060c \u0648\u062a\u062d\u0642\u0642. ": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0646\u0633\u062e\u0629 \u0627\u0644\u064a\u0648\u0645: zip \u0641\u064a \u0645\u062c\u0644\u062f \u0627\u0644\u0646\u0633\u062e\u060c \u0648\u0646\u0633\u062e\u0629 \u062a\u0627\u0646\u064a\u0629 \u0641\u064a \u0645\u062c\u0644\u062f \u062a\u0627\u0646\u064a. \u0627\u0644\u0642": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0646\u0641\u0633": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0646\u0641\u0633 \u0634\u0643\u0644 \u0633\u062c\u0644 \u0627\u0644\u062f\u0644\u064a\u0644\u060c \u0648\u0628\u064a\u062a\u0643\u062a\u0628 \u0645\u0646 \u0627\u0644\u0633\u062c\u0644 \u0646\u0641\u0633\u0647\u060c \u0641\u0645\u0641\u064a\u0634 \u0646\u0633\u062e\u062a\u064a\u0646 \u0628\u064a\u062e\u062a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0647": {
+    "count": 3,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0647\u0627": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0647\u0644": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0647\u0648": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0648": {
+    "count": 3,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0648\u0627": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0648\u0627\u0644": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0648\u0627\u0646\u062a": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0648\u0639\u0648\u062f \u0628\u0645\u062f\u0629": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u0649": {
+    "count": 1,
+    "label": "content",
+    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
+   },
+   "\u064a": {
     "count": 4,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "ة": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ه": {
-    "label": "content",
-    "count": 3,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ؤ": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "و": {
-    "label": "content",
-    "count": 3,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ئ": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "الأماكن اللي ممكن يكون فيها brand.json أحدث جنب التطبيق.": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "المواضيع اللي برّه. العلامة بتتاخد من نص البند نفسه، مش من ق": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "بلاغي": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "أسئلة": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "؟": {
-    "label": "content",
+   "\u064a\u0627\u0631\u064a\u062a": {
     "count": 2,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "(تخيل معايا|تخيل معي|لو كنت مكانك|إيه رأيك في)": {
-    "label": "content",
+   "\u064a\u0631\u062c\u0651\u0639 \u0622\u062e\u0631 \u0646\u0633\u062e\u0629 \u0643\u0648\u062f \u0627\u062a\u0633\u0627\u0628\u062a. \u0627\u0644\u0628\u064a\u0627\u0646\u0627\u062a \u0645\u0634 \u0628\u062a\u062a\u0644\u0645\u0633.": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "الإنجليزي": {
-    "label": "content",
+   "\u064a\u0646\u0633\u062e \u062c\u0632\u0621 \u062c\u0632\u0621\u060c \u0648\u0643\u0644 \u0645\u0644\u0641 \u0628\u064a\u0648\u0635\u0644 \u0643\u0627\u0645\u0644 \u0623\u0648 \u0645\u0628\u064a\u0648\u0635\u0644\u0634: \u0643\u062a\u0627\u0628\u0629 \u0641\u064a .new \u0648": {
     "count": 1,
+    "label": "content",
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "أسعار": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "وعود بمدة": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "لينك": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "دومين": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "بيفحص القطعة على القواعد المقفولة. بيرجّع اللي كسره واللي مش": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "لو نفذت": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "انك تنفذ": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "لو التزمت": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "بشرط": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "مضمون": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "«مضمون» is on it with no condition next to it": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "Never «مضمون» on its own: the promise always carries its con": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "Numbers in the copy are Arabic-Indic: ٠١٢٣٤٥٦٧٨٩.": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "كل منصة في ملف لوحدها، وتاريخ آخر قراية بيظهر على الشاشة.": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "بنسحب صفحة المنصة نفسها وبس. مفيش أي حاجة تانية بتتقري من ال": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "بيقرا صفحات المنصة ويقارن. مش بيكتب أي رقم، ومبيكتبش حاجة لو": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "«كلنا عارفين النتيجة، صح؟» among them, because that is a jud": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "راكزا": {
-    "label": "content",
+   "\u064a\u0646\u0641\u0639": {
     "count": 2,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ممكن تشرحلي الفكرة ببساطة؟": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "تقدر تبعت كلمة هدف في رسالة؟": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "انت فاكر إن اللي بعته حد قراه؟": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "مش ده اللي نفسك فيه؟": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "بعت": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "قول": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "كتب": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "شارك": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "رد": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "كلم": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ختار": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "جرب": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "سجل": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "بدا": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "دخل": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "قرا": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "حمل": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "شوف": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "بص": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "خلي": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "تعال": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "كمل": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "عمل": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ستخدم": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "علق": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "دوس": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "تابع": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "حجز": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "طلب": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ضيف": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "سيب": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "سأل": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "شير": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "شرح": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "نفس": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "عايز": {
-    "label": "content",
-    "count": 2,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "عاوز": {
-    "label": "content",
-    "count": 2,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "تحب": {
-    "label": "content",
-    "count": 2,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "محتاج": {
-    "label": "content",
-    "count": 2,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ممكن": {
-    "label": "content",
-    "count": 2,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ياريت": {
-    "label": "content",
-    "count": 2,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "سمحت": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "فضلك": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "تقدر": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ينفع": {
-    "label": "content",
-    "count": 2,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "عايزه": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "عاوزه": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "انت": {
-    "label": "content",
-    "count": 3,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "انتي": {
-    "label": "content",
-    "count": 3,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "انتم": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "انتوا": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "انتو": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "معاك": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "معاكم": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ليك": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ليكي": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "لكم": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "عندك": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "عندكم": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "بتاعك": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "بتاعتك": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "منك": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "فيك": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "عليك": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "عليكي": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "حضرتك": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "مش": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ما": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "مفيش": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "لا": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "الا": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "هو": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "وانت": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "فاكر": {
-    "label": "content",
-    "count": 2,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "متاكد": {
-    "label": "content",
-    "count": 2,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "شايف": {
-    "label": "content",
-    "count": 2,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "عارف": {
-    "label": "content",
-    "count": 2,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "فاكره": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "متاكده": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "شايفه": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "عارفه": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "مقتنع": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "حاسس": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "حاسه": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ازاي": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "هل": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ليه": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "فين": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "كام": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "امتى": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "مين": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ايه": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "طب": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "امتي": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "وال": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "فال": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "لت": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ف": {
-    "label": "content",
-    "count": 2,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ت": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ن": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "لنا": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "لهم": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "لي": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "كم": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "كو": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "نا": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ها": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ك": {
-    "label": "content",
-    "count": 2,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "وا": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "قبل": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "بعد": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "البريَيف اللي بياخده معاه. إنجليزي، والكوبي عربي، وكل رقم مت": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "نفس شكل سجل الدليل، وبيتكتب من السجل نفسه، فمفيش نسختين بيخت": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "**Rook بيكتب الصف هنا لما تحتفظ بالكسر وتكتب السبب.**": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "بدل ورقة الفحص: بيقرا اللي اتنشر ويقول اللي برّه. ولو مفيش ح": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "السجل اللي اتسحبت منه الجملة: كام حدث، وإمتى.": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "اللي السجل بيقدر يقوله بجد. ولو السجل رفيع، بيقول إنه رفيع.": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "أحدث نسخة، ولو الاتنين موجودين بنفس الاسم، اللي في مجلد النس": {
     "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "نسخة اليوم: zip في مجلد النسخ، ونسخة تانية في مجلد تاني. الق": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "بيفحص السجل عند كل تشغيل، ويقول اللي لقاه ومكان النسخة. مش ب": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "بيرجّع نسخة فوق البيانات، وبيحتفظ بالحالي جنبه قبل ما يلمسه.": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "دقيقة عشوائية جوّه الشباك، كل يوم حاجة تانية، مش معاد ثابت.": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "القراية: بتسجّل اللي حصل. طالما مفيش اتصال، بتقول إنها مقرات": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "كل سطر: الفحص، اللي اتشاف، والحكم. pass معناها إن الفحص اشتغ": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "أرقام كأرقام، مش نص: 1.10.0 أحدث من 1.2.0. ومتساوية الطول دا": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "الملفات اللي في الفولدر زي ما الزيب سابها؟ لو مش زي بعضها، د": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "ينسخ جزء جزء، وكل ملف بيوصل كامل أو مبيوصلش: كتابة في .new و": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "أي .new اتقطع في نصه بيتشال. الملف الأصلي فضل زي ما هو.": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "التحديث اللي اتقطع: الكود القديم يرجع مكانه قبل ما أي حاجة ت": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "نسخة أحدث: فحص، نسخة من الكود الحالي، تبديل ملف ملف، وتحقق. ": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "يرجّع آخر نسخة كود اتسابت. البيانات مش بتتلمس.": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "نسخ الكود القديم اللي التحديث سابها: آخر أربعة وبس.": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "نداء تليجرام. أي رسالة خطأ بترجع من غير التوكن ومن غير اللين": {
-    "label": "content",
-    "count": 1,
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
-   "أربع سطور، بنفس كلام الشاشة.": {
-    "label": "content",
+   "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669": {
     "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "(مستحق؟، متأخر؟) — لو الوقت فات واللابتوب كان مقفول، تتبعت م": {
     "label": "content",
-    "count": 1,
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    }
   }
