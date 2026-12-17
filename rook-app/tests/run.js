@@ -2036,6 +2036,37 @@ test('a start read that never answers fails with its reason, and one read is in 
   } finally { app.close(); }
 });
 
+/* The version the package carries is written in more than one file, and the build names the package
+   from rook-app/VERSION. On 17 December package.json said 2.6.7 while VERSION still said 2.6.6, so the
+   package named itself 2.6.6 and the app inside it reported 2.6.6. This runs the guard both ways: two
+   numbers that agree pass and say which one the package will carry, and two that disagree fail with
+   both numbers on the line. */
+test('build/check-version.js: two numbers that disagree fail the build and both are named', function () {
+  const os = require('os');
+  const guard = path.join(ROOT, 'build', 'check-version.js');
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'rook-version-'));
+  fs.mkdirSync(path.join(base, 'core', 'burhan-engine'), { recursive: true });
+  fs.writeFileSync(path.join(base, 'core', 'burhan-engine', 'burhan_engine.py'), 'VERSION = "1.1.1"' + String.fromCharCode(10));
+  const run = function (version, pkgVersion) {
+    fs.writeFileSync(path.join(base, 'VERSION'), version + String.fromCharCode(10));
+    fs.writeFileSync(path.join(base, 'package.json'), JSON.stringify({ name: 'rook', version: pkgVersion }));
+    return spawnSync(process.execPath, [guard, base], { encoding: 'utf8' });
+  };
+  const same = run('2.6.7', '2.6.7');
+  if (same.status !== 0) throw new Error('two equal numbers failed the guard: ' + same.stdout + same.stderr);
+  if (String(same.stdout).indexOf('will be named 2.6.7') < 0) {
+    throw new Error('the guard does not say which number the package will carry: ' + same.stdout);
+  }
+  if (String(same.stdout).indexOf('burhan-engine=1.1.1') < 0) {
+    throw new Error('the engine number is not printed: ' + same.stdout);
+  }
+  const apart = run('2.6.6', '2.6.7');
+  if (apart.status !== 1) throw new Error('two numbers that disagree did not fail the guard (exit ' + apart.status + ')');
+  if (String(apart.stderr).indexOf('2.6.6') < 0 || String(apart.stderr).indexOf('2.6.7') < 0) {
+    throw new Error('the failure does not name both numbers: ' + apart.stderr);
+  }
+});
+
 /* ---------- runner ---------- */
 (async function () {
   let bad = 0;

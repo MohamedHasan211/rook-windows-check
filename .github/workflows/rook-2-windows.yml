@@ -40,6 +40,15 @@ jobs:
           }
           if ($missing.Count) { throw "docs/CHARTER.md no longer has the heading(s) $($missing -join ', ')" }
           Write-Host "charter present: $((Get-Item $p).Length) bytes, headings §0 and §1 present"
+      - name: 0b the version the package will carry
+        shell: pwsh
+        run: |
+          # The number is written in more than one place and the build names the package from VERSION.
+          # On 17 December package.json said 2.6.7 while VERSION still said 2.6.6, so the package named
+          # itself 2.6.6 and the app inside it reported 2.6.6. This fails the pass before anything is
+          # built, prints both numbers on one line, and says which one the package will be named with.
+          node rook-app/build/check-version.js rook-app
+          if ($LASTEXITCODE -ne 0) { throw "the version check failed with $LASTEXITCODE - the line above says which two numbers disagree" }
       - name: 1 build it the way Rakza is built
         shell: pwsh
         run: |
