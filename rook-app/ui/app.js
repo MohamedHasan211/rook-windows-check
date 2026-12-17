@@ -764,7 +764,9 @@ function screenPiece() {
       'The platform is the one picked for the piece above: ' + (S.platform || 'none') + '.' }));
     pieceRow.appendChild(el('button', { class: 'btn', type: 'button', id: 'layerOpenPiece',
       onclick: async function () {
-        const r = await route('piece-state', { action: 'open', piece_type: S.layerType,
+        /* the same default the type pick above uses: a piece opened with no type was recorded
+           without one while its prompts came from the default table */
+        const r = await route('piece-state', { action: 'open', piece_type: (S.layerType || sel.value),
                                                platform: S.platform, pillar: pickPillar,
                                                topic: topSel.value });
         if (r && r.piece) {

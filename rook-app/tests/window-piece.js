@@ -83,18 +83,24 @@ function say(line) { console.log(line); }
       process.exit(1);
     }
     say('open row: ' + String(opened).replace(/\s+/g, ' ').trim());
+    if (/^Open:\s*·/.test(String(opened).replace(/\s+/g, ' ').trim())) {
+      say('FAIL: the piece opened with no type, so its record names none while its prompts come from a table');
+      process.exit(1);
+    }
 
-    /* every card must now carry this piece's prompt, not the type's */
+    /* every card must now carry this piece's prompt, not the type's. The cards are <details>
+       elements and their prompt is inside, so the first one is opened before it is read. */
     const cards = await app.waitFor(
       "(function () { const l = document.querySelector('#layerList');" +
-      "return l ? l.querySelectorAll('.card, .layer, article, section').length : 0; })()", 30000);
+      "return l ? l.querySelectorAll('details.trace').length : 0; })()", 30000);
     const firstCard = await app.js(
-      "(function () { const l = document.querySelector('#layerList'); if (!l) return null;" +
-      "const c = l.firstElementChild; if (!c) return null;" +
-      "const t = (c.innerText || '').replace(/\\s+/g, ' ');" +
-      "return { heading: (c.querySelector('h3, h2, h4') || {}).innerText || ''," +
-      " hasThisPiece: t.indexOf('THIS PIECE') >= 0 || t.indexOf('as it stands') >= 0," +
-      " hasSubject: t.indexOf('Subject:') >= 0, text: t.slice(0, 400) }; })()");
+      "(function () { const c = document.querySelector('#layerCard-1') || document.querySelector('#layerList details.trace');" +
+      "if (!c) return null; c.open = true;" +
+      "const pre = c.querySelector('pre.layerPrompt');" +
+      "const t = ((pre && pre.innerText) || c.innerText || '').replace(/\\s+/g, ' ');" +
+      "return { heading: (c.querySelector('summary') || {}).innerText || ''," +
+      " hasThisPiece: t.indexOf('THIS PIECE') >= 0," +
+      " hasSubject: t.indexOf('Subject:') >= 0, text: t.slice(0, 300) }; })()");
     say('cards: ' + cards);
     say('first card: ' + JSON.stringify(firstCard));
     if (!firstCard || !firstCard.hasThisPiece) {
@@ -105,8 +111,8 @@ function say(line) { console.log(line); }
     /* the picture: the piece row and the first card under it, in one frame */
     const clip = await app.js(
       "(function () { const row = document.querySelector('#layerPiece');" +
-      "const list = document.querySelector('#layerList'); if (!row || !list) return null;" +
-      "const card = list.firstElementChild; if (!card) return null;" +
+      "const card = document.querySelector('#layerCard-1') || (document.querySelector('#layerList') || {}).firstElementChild;" +
+      "if (!row || !card) return null;" +
       "const a = row.getBoundingClientRect(); const b = card.getBoundingClientRect();" +
       "const left = Math.min(a.left, b.left) + window.scrollX; const top = Math.min(a.top, b.top) + window.scrollY;" +
       "const right = Math.max(a.right, b.right) + window.scrollX; const bottom = Math.max(a.bottom, b.bottom) + window.scrollY;" +
