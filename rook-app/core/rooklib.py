@@ -4357,9 +4357,14 @@ def dispatch(path, payload):
     if path == '/api/layers':
         # the layer prompts for one type, generated from its table; a refused table returns the
         # refusal rather than prompts, and names what is wrong with it
-        import layer_prompts
+        import layer_prompts, piece_state
         want = (payload.get('piece_type') or 'design post').strip()
-        res = layer_prompts.prompts_for(want)
+        # a prompt is written for a piece: with a piece open the cards carry its subject and the
+        # answers the layers above settled; with none they carry the layer's rule and say so
+        _pid = (payload.get('pid') or '').strip()
+        _piece = piece_state.load(_pid) if _pid else None
+        res = layer_prompts.prompts_for(want, piece=_piece)
+        res['piece'] = _piece
         # the pick, with the platform and the layer count, so a list of 45 can be grouped by
         # where the piece goes rather than read as one long alphabet
         _types = []
