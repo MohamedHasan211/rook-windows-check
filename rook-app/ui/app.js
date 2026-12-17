@@ -64,7 +64,7 @@ try { console.log('[start] renderer script started'); } catch (e) {}
 const S = { version: null, state: null, screen: 'today', lang: 'eg_ar', platform: 'instagram',
             brief: null, briefs: null, pieceCount: 1, check: null, update: null, draftCheck: null,
             piece: { pillar: null, topic: null, shape: 'post',
-            colors: [], published: false }, notify: null, gate: null, layerPiece: null, start: null };
+            colors: [], published: false }, notify: null, gate: null, layerPiece: null, start: null, paste: null };
 
 function el(tag, attrs, kids) {
   const n = document.createElement(tag);
@@ -934,6 +934,53 @@ function screenPiece() {
       render();
       toast('The piece is open: ' + r.layers + ' steps. The first one is ready to copy.');
     } }, ['Start this post']));
+  /* The whole paste at once: every answer he got back, in order, and the layer that fails first.
+     Nothing here spends, and nothing guesses a layer it cannot place. */
+  const pasteCard = el('div', { class: 'card', id: 'pasteCard' });
+  pasteCard.appendChild(el('h2', { text: 'Paste what you got back' }));
+  pasteCard.appendChild(el('p', { class: 'hint', id: 'pasteHint', text:
+    'Every answer in order, or each one marked with its layer id. Rook names the layer that fails ' +
+    'first, the rule it broke, and the line in the paste that broke it.' }));
+  const pasteBox = el('textarea', { id: 'pasteBox', rows: '6', placeholder: 'FP01: …' });
+  pasteBox.style.cssText = 'width:100%;min-height:120px;font:13px/1.5 ui-monospace,monospace;' +
+    'direction:auto;text-align:start';
+  pasteCard.appendChild(pasteBox);
+  pasteCard.appendChild(el('button', { class: 'btn', type: 'button', id: 'pasteCheck',
+    onclick: async function () {
+      S.paste = await api('paste-check', { piece_type: S.layerType, platform: S.platform,
+                                           pid: (S.layerPiece && S.layerPiece.pid) || '',
+                                           text: pasteBox.value });
+      render();
+    } }, ['Check the paste']));
+  if (S.paste && S.paste.ok === false) {
+    pasteCard.appendChild(el('p', { class: 'hint bad', id: 'pasteRefused', text: S.paste.why || 'This could not be read.' }));
+  } else if (S.paste) {
+    if (S.paste.first) {
+      pasteCard.appendChild(el('p', { class: 'hint bad', id: 'pasteFirst', text:
+        'Layer ' + S.paste.first.id + ' (' + (S.paste.first.name || '') + ') is the one that fails: ' +
+        (S.paste.first.rule || '') + (S.paste.first.line ? ' — ' + S.paste.first.line : '') }));
+    } else if (S.paste.clean) {
+      pasteCard.appendChild(el('p', { class: 'hint', id: 'pasteClean', text:
+        'Every layer has a part and nothing in it breaks a rule of the kit or the platform.' }));
+    } else {
+      pasteCard.appendChild(el('p', { class: 'hint bad', id: 'pasteUnplaced', text: S.paste.why || '' }));
+    }
+    const rows = el('div', { id: 'pasteRows' });
+    (S.paste.layers || []).forEach(function (row) {
+      if (row.state === 'clean') return;
+      rows.appendChild(el('div', { class: 'trow' }, [
+        el('div', { class: 'role' + (row.state === 'fails' ? ' bad' : ''), text: row.state }),
+        el('div', {}, [el('div', { text: row.id + ' ' + (row.name || '') }),
+                       el('div', { class: 'src', text: (row.breaks && row.breaks.length)
+                         ? (row.breaks[0].rule + (row.breaks[0].line ? ' — ' + row.breaks[0].line : ''))
+                         : (row.why || '') })] )
+      ]));
+    });
+    pasteCard.appendChild(rows);
+    pasteCard.appendChild(el('p', { class: 'hint', id: 'pasteCannot', text:
+      'Placed ' + S.paste.placed + ' of ' + S.paste.of + ' layers. ' + (S.paste.cannot || []).join(' ') }));
+  }
+  c.appendChild(pasteCard);
   c.appendChild(startCard);
   c.appendChild(lc);
 
