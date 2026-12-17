@@ -59,6 +59,15 @@ check('one read per platform per hour' in again['why'].lower() or 'One read per 
       'the refusal does not say the rule: %r' % again['why'])
 check(reader.can_read('linkedin')['ok'] is True, 'a platform never read was refused')
 
+# ---- what the Setup screen says about reading comes from this list, not from a flag written by hand
+import rooklib  # noqa: E402
+rows = {r['id']: r for r in rooklib.reality_state()['rows']}
+readable = set(reader.platforms())
+check(all(rows[p]['can_read'] is True for p in readable if p in rows),
+      'a platform the reader has screens for is marked as unreadable on the Setup screen')
+check(all(rows[p]['can_read'] is False for p in rows if p not in readable),
+      'a platform with no screens is marked as readable')
+
 # 7: the allowlist refuses every write before it reaches the page
 for act in ('post', 'publish this', 'send a message', 'change settings', 'delete', 'upload a video',
             'click the like button', 'save'):

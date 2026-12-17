@@ -812,8 +812,9 @@ function screenPiece() {
       'then on. A layer with no answer is named as a gap, not left out.' }));
   } else {
     pieceRow.appendChild(el('p', { class: 'hint', id: 'layerPieceClosed', text: piecePillars.length
-      ? ('No piece is open, so these cards carry the layer\u2019s rule and nothing about a piece. Pick a '
-         + 'pillar and a topic, open the piece, and each prompt is written for it.')
+      ? ('No piece is open, so these cards carry the layer\u2019s rule and nothing about a piece. The '
+         + 'pickers above do not open one: press Open this piece, and from then on every card is '
+         + 'written for that piece.')
       : 'No pillar is in the record yet, so no piece can be opened here. The pillars come from the '
         + 'strategy chapters.' }));
     if (piecePillars.length) {
@@ -2423,7 +2424,7 @@ function screenReview() {
      ['I did not do it', w.did_not_do]].forEach(function (row) {
       c.appendChild(el('div', { class: 'trow' }, [
         el('div', { class: 'role', text: row[0] }),
-        el('div', { text: String(row[1] == null ? 0 : row[1]) })
+        el('div', { text: row[1] == null ? 'not counted' : String(row[1]) })
       ]));
     });
     const states = w.states || {};
@@ -2492,6 +2493,11 @@ async function sendReminderNow() {
 function screenSetup() {
   const st = S.state || {};
   const s = el('div', { class: 'screen' });
+  if (!S.state) {
+    s.appendChild(el('h1', { text: 'Setup' }));
+    s.appendChild(card('Setup', '', [loadingLine('your record', 'setup')]));
+    return s;
+  }
   s.appendChild(el('h1', { text: 'Setup' }));
   s.appendChild(el('p', { class: 'sub', text: 'The accounts you open, the reminder, the checks, and the update.' }));
   add(s, organLine('arteries'));
@@ -2533,13 +2539,15 @@ function screenSetup() {
   s.appendChild(rc);
 
   const r = st.reality || {};
-  const pc = card('The platforms', 'Tick the ones you use. Each tick records the setup, not a read: this build cannot read a platform yet, and each row says so.');
+  const pc = card('The platforms', 'Tick the ones you use. A tick records the setup, not a read: reading happens on the Readings screen, in Rook\u2019s own window, after you sign in there. A platform with no screen is marked as having none.');
   (r.rows || []).forEach(function (row) {
     const line = el('div', { class: 'trow' }, [
       el('div', { class: 'role', text: row.name }),
       el('div', {}, [
         el('div', { text: row.on ? 'ticked' : 'not ticked' }),
-        el('div', { class: 'src', text: row.can_read ? ('read ' + (row.last_read || '')) : 'this build cannot read this platform yet' }),
+        el('div', { class: 'src', text: row.can_read
+          ? ('Rook reads this one \u00b7 ' + (row.last_read ? ('last read ' + row.last_read) : 'nothing read yet'))
+          : 'no screen for this platform yet' }),
         el('div', { class: 'src', text: 'steps: ' + (row.steps || []).slice(0, 3).join(' → ') })
       ])
     ]);
@@ -2553,7 +2561,7 @@ function screenSetup() {
   });
   s.appendChild(pc);
 
-  const specs = card('All ten platforms Rook keeps specs for', 'Each row is the platform’s own page, the day it was read, and how many content types it carries. Reading an account is a different thing, and this build cannot do it.');
+  const specs = card('All ten platforms Rook keeps specs for', 'Each row is the platform’s own page, the day it was read, and how many content types it carries. These are the specs, not your account: your own account is read on the Readings screen.');
   (st.platforms || []).forEach(function (pl) {
     const chk = (st.spec_checks || {})[pl.id] || {};
     specs.appendChild(el('div', { class: 'trow' }, [

@@ -57,6 +57,28 @@ check("Nothing yet: nothing has been written from a chapter" in APP and 'needs.w
       'the needs card says "nothing" whether nothing exists or everything is current')
 check("needs.count + ' of ' + (needs.written" in APP,
       'the needs card does not say how many things were written when some are stale')
+
+# Setup told him the tool could not read a platform, which is false in this build: the reader reads six
+check('this build cannot read a platform yet' not in APP,
+      'the platforms card still says this build cannot read a platform')
+check('this build cannot do it' not in APP, 'the specs card still says reading an account is impossible')
+check('reading happens on the Readings screen' in APP,
+      'the platforms card does not say where reading actually happens')
+check("'no screen for this platform yet'" in APP,
+      'a platform with no screen is not named as having none')
+check('These are the specs, not your account' in APP,
+      'the specs card does not tell the specs apart from his own account')
+check("if (!S.state) {" in APP and "loadingLine('your record', 'setup')" in APP,
+      'Setup draws the platforms before the record arrives')
+
+# the week: a number the answer does not carry is not a zero
+check('not counted' in APP and 'String(row[1] == null ? 0 : row[1])' not in APP,
+      'the week prints a zero for a count its answer did not carry')
+
+# the layer card, closed: it names the step that opens a piece
+check('pickers above do not open one' in APP,
+      'the layer card does not say that the pickers do not open a piece')
+
 # a card that has not been answered yet says so: no count and no "nothing" before the answer arrives
 check('function loadingLine(' in APP, 'there is no shared line for a card that is still loading')
 for need, label in (("!S.bank", 'the material bank'), ("!S.phrases", 'the words bank'),

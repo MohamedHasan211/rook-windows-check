@@ -3311,11 +3311,19 @@ def pick_read_time(cfg=None, day_offset=0):
 def reality_state():
     cfg = load_config()
     saved = cfg.get('platforms') or {}
+    # which platforms this build can actually read is the reader's own list of screens, not a flag
+    # written here: a card that said "this build cannot read a platform yet" while the reader reads
+    # six of them told him the tool could not do what it can
+    try:
+        import reader as reader_mod
+        readable = set(reader_mod.platforms())
+    except Exception:  # noqa: BLE001
+        readable = set()
     rows = []
     for p in PLATFORMS:
         s = saved.get(p['id']) or {}
         rows.append({'id': p['id'], 'name': p['name'], 'steps': list(p['steps']),
-                     'can_read': False, 'needs': p['needs'],
+                     'can_read': p['id'] in readable, 'needs': p['needs'],
                      'on': bool(s.get('on')), 'account': s.get('account') or '',
                      'confirmed_at': s.get('confirmed_at') or '',
                      'last_read': s.get('last_read') or '',
