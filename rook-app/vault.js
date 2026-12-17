@@ -142,6 +142,15 @@ function exe() {
   return process.env.ROOK_VAULT_EXE || 'powershell.exe';
 }
 
+/* الأداة الحقيقية powershell.exe، والبديل اللي الاختبارات بتستخدمه ملف node (.js).
+   على لينكس البديل بيشتغل لوحده لأن فيه shebang، وعلى ويندوز لأ — فلو المسار ملف
+   .js بيتشغّل بـprocess.execPath، وده الفرق الوحيد. */
+function command() {
+  const e = exe();
+  if (/\.js$/i.test(e)) return { file: process.execPath, before: [e] };
+  return { file: e, before: [] };
+}
+
 function run(op, opts) {
   opts = opts || {};
   return new Promise(function (resolve) {
@@ -157,7 +166,8 @@ function run(op, opts) {
       : ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded()];
     let child;
     try {
-      child = spawn(exe(), args, { env: env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+      const cmd = command();
+      child = spawn(cmd.file, cmd.before.concat(args), { env: env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     } catch (e) {
       return resolve({ ok: false, why: 'the vault could not be reached' });
     }
