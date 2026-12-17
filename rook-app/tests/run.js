@@ -862,6 +862,10 @@ test('layers: every prompt says it is this layer, names one action, and its ques
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_layer_role.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
 });
+test('layers: the screen loads the prompt for the open piece, records an answer, and spends nothing', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_layer_screen.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
 test('layers: the prompt is written for one piece, with the table\u2019s rule and question unchanged', function () {
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_layer_compose.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
