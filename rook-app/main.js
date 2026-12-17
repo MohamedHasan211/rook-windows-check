@@ -835,6 +835,10 @@ async function readerReadInner(chosenPlatform) {
   } catch (e) {
     return { ok: false, why: 'The page could not be read: ' + ((e && e.message) || e) };
   }
+  let posts = [];
+  try {
+    posts = await readerWin.webContents.executeJavaScript('(' + readPostsInPage.toString() + ')()');
+  } catch (e) { posts = []; }
   const parsed = await bridge.call('reader', { action: 'read-page', platform: target.platform,
     view: target.view, url: url, text: text }, 60000);
   if (!parsed || parsed.ok === false) {
@@ -844,9 +848,9 @@ async function readerReadInner(chosenPlatform) {
       stopped: !!(parsed && parsed.stopped) };
   }
   const rec = await bridge.call('reader', { action: 'record', platform: target.platform, view: target.view,
-    url: url, numbers: parsed.numbers || [], gaps: parsed.gaps || [] }, 60000);
-  return { ok: true, read: rec && rec.read, numbers: parsed.numbers || [], gaps: parsed.gaps || [],
-    platform: target.platform, view: target.view, says: target.says };
+    url: url, numbers: parsed.numbers || [], posts: posts, gaps: parsed.gaps || [] }, 60000);
+  return { ok: true, read: rec && rec.read, numbers: parsed.numbers || [], posts: posts,
+    gaps: parsed.gaps || [], platform: target.platform, view: target.view, says: target.says };
 }
 
 
@@ -946,6 +950,36 @@ ipcMain.handle('model:run', async function (evt, payload) {
     return { ok: false, why: 'the core did not answer: ' + ((e && e.message) || e) };
   }
 });
+
+/* What a post looks like on the page: the link that opens it, the words around it, and the picture.
+   Read only - nothing here clicks, types, likes or sends, and the page is his own list of his own
+   posts. It runs inside the page, so it is written as a function and sent as its own text. */
+function readPostsInPage() {
+  const out = [];
+  const seen = {};
+  const links = Array.prototype.slice.call(document.querySelectorAll('a[href]'));
+  links.forEach(function (a) {
+    const h = a.getAttribute('href') || '';
+    if (!/\/(p|reel|reels|posts|status|video)\//.test(h)) return;
+    const url = h.indexOf('http') === 0 ? h : (location.origin + h);
+    if (seen[url]) return;
+    let box = a;
+    for (let i = 0; i < 4 && box.parentElement; i++) {
+      box = box.parentElement;
+      if ((box.innerText || '').length > 80) break;
+    }
+    const text = String(box.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 1200);
+    if (!text) return;
+    const imgs = Array.prototype.slice.call(box.querySelectorAll('img')).filter(function (im) {
+      const r = im.getBoundingClientRect();
+      return r.width >= 120 && r.height >= 120;
+    });
+    imgs.sort(function (x, y) { return (y.naturalWidth || 0) - (x.naturalWidth || 0); });
+    seen[url] = 1;
+    out.push({ url: url, text: text, image: imgs[0] ? (imgs[0].currentSrc || imgs[0].src || '') : '' });
+  });
+  return out.slice(0, 24);
+}
 
 ipcMain.handle('reader:read', async function (evt, payload) {
   return readerRead((payload || {}).platform || '');
