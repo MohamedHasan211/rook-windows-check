@@ -67,7 +67,7 @@ def choices(platforms=None, pillars=None, renderings=None):
     return {'platform': plats, 'type': types, 'subject': subjects, 'topic': topics}
 
 
-def steps(platforms=None, pillars=None, renderings=None, aims=None):
+def steps(platforms=None, pillars=None, renderings=None, aims=None, aim_groups=None):
     """The four questions, in order, each with the picks it takes and the sentence that explains it."""
     ch = choices(platforms, pillars, renderings)
     out = []
@@ -82,10 +82,12 @@ def steps(platforms=None, pillars=None, renderings=None, aims=None):
             # carried with the question so the screen paints it without another call
             step['free_text'] = True
             step['picker'] = {'search': True, 'add': True}
-            if aims is None:
+            if aims is None or aim_groups is None:
                 import aims as aim_list
-                aims = aim_list.all_aims()
+                aims = aim_list.all_aims() if aims is None else aims
+                aim_groups = aim_list.tree() if aim_groups is None else aim_groups
             step['aims'] = list(aims)
+            step['aim_groups'] = list(aim_groups)
         out.append(step)
     return out
 
@@ -126,6 +128,8 @@ def begin(answers, platforms=None, pillars=None, renderings=None):
     aim = str(answers.get('aim')).strip()
     piece = piece_state.new(piece_type, str(answers.get('platform')).strip(), pillar, topic,
                             aim=aim, subject=aim,
+                            aim_id=str(answers.get('aim_id') or '').strip(),
+                            aim_parent=str(answers.get('aim_parent') or '').strip(),
                             pillar_name=subjects.get(pillar, ''),
                             topic_name=labels.get(topic, ''))
     piece_state.save(piece)
