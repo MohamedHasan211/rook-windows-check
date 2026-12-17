@@ -110,6 +110,48 @@ ASKS = {
 }
 
 
+# What the model does in this turn, one thing and named. It is read from the layer's own decider and
+# never from the type: a layer that is his is a question put to him, a layer the tool settles is
+# output to produce, and a layer between the two is a proposal to confirm.
+JOBS = {
+    'him': 'get his answer to this layer\u2019s question, and nothing more',
+    'tool': 'produce this layer\u2019s output, and nothing more',
+    'both': 'propose this layer\u2019s output and get his yes or his change, and nothing more',
+}
+
+# The line that closes the opening block, the same on every layer. He took the prompt for one layer
+# into a model and the model offered to review the specification, turn it into an implementation or
+# use it to check something: it read the layer as a document. So the prompt says what it is, and
+# names the shape it must not take.
+NOT_A_DOCUMENT = ('Do not describe this specification back to him, and do not ask what he wants done '
+                  'with it or offer him options about it: it is the job, not a document to discuss.')
+
+
+def role_block(table, layer, n, total):
+    """The opening of every layer prompt: what this prompt is, and the one thing to do with it.
+
+    A specification with no role and no instruction is a document to discuss, and a model handed one
+    discusses it. This says the model is this layer, names the single action in the layer's own terms,
+    puts the layer's own question as the only question it asks, and forbids the reading that failed:
+    describing the spec back, or offering options about what to do with it.
+    """
+    who = str(layer.get(layers.DECIDES) or '').strip().lower()
+    q = str((layer.get('prompt') or {}).get('role') or '').strip()
+    name = str(layer.get('name') or '').strip()
+    L = ['YOU ARE THIS LAYER OF ONE PIECE: LAYER %d OF %d OF A %s, THE %s LAYER.'
+         % (n, total, str(table.get('piece_type') or '').upper(), name.upper()),
+         'Your job in this turn is one thing: %s.' % JOBS.get(who, JOBS['him'])]
+    if who == 'tool':
+        # the layer answers this one itself; he is asked only what the layer's own text needs of him
+        L.append('This layer\u2019s question is the one you answer yourself: "%s"' % q)
+        L.append('Ask him only what this layer\u2019s rule and output shape need from him, and nothing '
+                 'else. ' + NOT_A_DOCUMENT)
+    else:
+        L.append('The one question you put to him is this layer\u2019s own, in your own words: "%s"' % q)
+        L.append('Ask him nothing else. ' + NOT_A_DOCUMENT)
+    return L
+
+
 def _def(field, value):
     """The index's own definition of a field's value, printed as the table wrote it."""
     text = str((layers.field_definitions().get(field) or ''))
@@ -128,6 +170,8 @@ def layer_prompt(table, layer, declared=None, thin=None):
         L.append('THIN TYPE: %s Read this layer\u2019s output harder before you trust it.'
                  % (thin if isinstance(thin, str) else
                     'the book and the platforms publish little for this type.'))
+    L.append('')
+    L.extend(role_block(table, layer, n, len(table['layers'])))
     L.append('')
     L.append('1. WHAT IT PRODUCES')
     L.append('   The question it answers: %s' % p.get('role'))
