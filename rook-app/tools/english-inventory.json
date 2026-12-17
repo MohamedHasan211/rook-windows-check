@@ -110,10 +110,20 @@
    "arabic_chars": 105,
    "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
   },
+  "core/brand_exec.py": {
+   "label": "content",
+   "arabic_chars": 18,
+   "why": "The kit\u2019s own decisions are in his words, and two checks match Arabic: the word \u00ab\u0645\u0636\u0645\u0648\u0646\u00bb and the promise\u2019s condition."
+  },
   "core/plain_words.py": {
    "label": "content",
    "arabic_chars": 14,
    "why": "His words in the module docstring, quoted: the complaint that the tool\u2019s words are hard."
+  },
+  "tests/py/test_brand_exec.py": {
+   "label": "content",
+   "arabic_chars": 104,
+   "why": "The kit\u2019s own words: the banned words and the promise\u2019s condition, used to prove they are checked."
   },
   "tests/py/test_layer_compose.py": {
    "label": "content",

@@ -303,6 +303,12 @@ def _check_words_fit(facts, layer):
 
 
 CHECKS = {
+    # the table's own ingredient names first: a check wired to a name no table uses is a check that
+    # never runs. 'edit', 'set_light', 'sound' and 'music' are the names the video tables carry.
+    'edit': _check_rough_cut,
+    'set_light': _check_set_and_light,
+    'sound': _check_sound,
+    'music': _check_mix,
     'rough_cut': _check_rough_cut,
     'set_and_light': _check_set_and_light,
     'sound_setup': _check_sound,
