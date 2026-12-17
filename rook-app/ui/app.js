@@ -401,13 +401,15 @@ function readerCard() {
   const ctl = el('div', { class: 'row', id: 'readerControls' }, [
     el('button', { class: 'btn', type: 'button', id: 'readerOpen', onclick: function () { return openReader(); } },
       ['Open the window and sign in']),
+    el('button', { class: 'btn ghost', type: 'button', id: 'readerSignIn', onclick: function () { return signInStored(); } },
+      ['Sign in with the stored password']),
     el('button', { class: 'btn ghost', type: 'button', id: 'readerRead', onclick: function () { return readNow(); } },
       ['Read this page'])
   ]);
   c.appendChild(ctl);
   if (!(r.platforms || []).length) {
     c.appendChild(el('p', { class: 'hint', id: 'readerEmpty',
-      text: 'Nothing has been read yet, because nothing has been signed in yet. Open the window, sign in to the platform yourself, go to its analytics, then press Read this page. Rook never types your password and never stores one.' }));
+      text: 'Nothing has been read yet, because nothing has been signed in yet. Open the window, sign in to the platform yourself or with a password you stored for it, go to its analytics, then press Read this page.' }));
   }
   if ((r.gap_lines || []).length) {
     const g = el('div', { id: 'readerGaps' });
@@ -425,16 +427,42 @@ function readerCard() {
 }
 
 async function openReader() {
-  const r = await window.rook.reader.open({});
-  if (!r.ok) { toast(r.why || 'The window could not open.'); return; }
+  let r = null;
+  try {
+    r = await window.rook.reader.open({});
+  } catch (e) {
+    S.readerSays = 'The reader window could not open: ' + ((e && e.message) || e);
+    toast(S.readerSays);
+    render();
+    return;
+  }
+  if (!r || !r.ok) {
+    S.readerSays = (r && (r.why || r.refused)) || 'The reader window could not open.';
+    toast(S.readerSays);
+    render();
+    return;
+  }
+  /* the window carries its own page, so what it is and what to do next is written there as well as
+     here: a window that says nothing is the state he reported */
+  S.readerSays = 'The reader window is open. It says what it is on its own page: open a platform ' +
+    'there, sign in yourself, go to its analytics, then come back and press Read this page.';
   toast('Sign in in that window, then come back and press Read this page.');
+  render();
 }
 
 async function readNow() {
   const plat = S.readerPlatform || '';
-  const r = await window.rook.reader.read({ platform: plat });
-  if (!r.ok) {
-    S.readerSays = r.why || 'That page could not be read.';
+  let r = null;
+  try {
+    r = await window.rook.reader.read({ platform: plat });
+  } catch (e) {
+    S.readerSays = 'The page could not be read: ' + ((e && e.message) || e);
+    toast(S.readerSays);
+    render();
+    return;
+  }
+  if (!r || !r.ok) {
+    S.readerSays = (r && r.why) || 'That page could not be read.';
     toast(S.readerSays);
     S.reader = await route('reader', { action: 'status' });
     render();
@@ -446,9 +474,126 @@ async function readNow() {
   toast('Read ' + (r.numbers || []).length + ' numbers from ' + r.platform + '.');
 }
 
+async function signInStored() {
+  const plat = S.readerPlatform || '';
+  let r = null;
+  try {
+    r = await window.rook.reader.signin({ platform: plat });
+  } catch (e) {
+    S.readerSays = 'The sign-in could not run: ' + ((e && e.message) || e);
+    toast(S.readerSays);
+    render();
+    return;
+  }
+  if (!r || !r.ok) {
+    S.readerSays = (r && r.why) || 'The sign-in did not go through.';
+    toast(S.readerSays);
+    S.reader = await route('reader', { action: 'status' });
+    render();
+    return;
+  }
+  S.readerSays = r.says || ('Signed in on ' + r.platform + '.');
+  toast(S.readerSays);
+  render();
+}
+
 async function loadReader() {
   S.reader = await route('reader', { action: 'status' });
   render();
+}
+
+/* --------------------------------------------------------------- the passwords Rook holds
+   A list by platform and account name, and never a value: no field here holds a password, nothing
+   is revealed, and there is no button that could show one. What he types goes straight to the
+   Windows vault through the window's own channel and is cleared from the box. */
+async function loadVault() {
+  let status = null;
+  let list = null;
+  try {
+    status = await window.rook.vault.status();
+    list = await window.rook.vault.list();
+  } catch (e) {
+    status = { ok: false, why: 'the vault could not be reached' };
+    list = { ok: false, items: [] };
+  }
+  S.vault = { status: status, items: (list && list.items) || [], why: (list && list.why) || '' };
+  render();
+}
+
+async function storePassword() {
+  const plat = (document.getElementById('vaultPlat') || {}).value || '';
+  const user = ((document.getElementById('vaultUser') || {}).value || '').trim();
+  const pass = ((document.getElementById('vaultPass') || {}).value || '');
+  const box = document.getElementById('vaultPass');
+  if (!plat) { toast('Pick the platform this password is for.'); return; }
+  if (!pass) { toast('There is no password in the box.'); return; }
+  let r = null;
+  try {
+    r = await window.rook.vault.put({ platform: plat, username: user, password: pass });
+  } catch (e) {
+    r = { ok: false, why: 'the vault could not be reached' };
+  }
+  /* the box is cleared whether it worked or not, and nothing keeps a copy */
+  if (box) box.value = '';
+  if (!r || !r.ok) { toast((r && r.why) || 'The password was not stored.'); return; }
+  toast('Stored in the Windows vault for ' + plat + '.');
+  await loadVault();
+}
+
+async function forgetPassword(platform) {
+  let r = null;
+  try {
+    r = await window.rook.vault.remove(platform);
+  } catch (e) {
+    r = { ok: false, why: 'the vault could not be reached' };
+  }
+  if (!r || !r.ok) { toast((r && r.why) || 'It was not forgotten.'); return; }
+  toast('Forgotten: ' + platform + '.');
+  await loadVault();
+}
+
+function vaultCard() {
+  const v = S.vault || { status: null, items: [], why: '' };
+  const c = card('The passwords Rook holds',
+    'Kept in the Windows vault (Credential Manager), encrypted against your Windows account. Not in a file, not in a log, not in a record.');
+  if (!v.status) {
+    c.appendChild(el('p', { class: 'hint', id: 'vaultState', text: 'Reading the vault…' }));
+    return c;
+  }
+  if (!v.status.ok) {
+    c.appendChild(el('p', { class: 'hint bad', id: 'vaultState',
+      text: 'The Windows vault is not reachable on this machine: ' + (v.status.why || 'no reason given') +
+        '. Sign in yourself in the reader window instead; nothing is stored.' }));
+    return c;
+  }
+  c.appendChild(el('p', { class: 'hint', id: 'vaultState',
+    text: 'Vault: ' + (v.status.api || 'Windows Credential Manager') + ' · ' + v.items.length +
+      (v.items.length === 1 ? ' password held' : ' passwords held') }));
+  v.items.forEach(function (it) {
+    c.appendChild(el('div', { class: 'trow', id: 'vault-' + it.platform }, [
+      el('div', { class: 'role', text: it.platform }),
+      el('div', {}, [
+        el('div', { text: 'account: ' + (it.username || 'no account name recorded') }),
+        el('div', { class: 'src', text: 'stored in the Windows vault · the value is not shown here and cannot be' })
+      ]),
+      el('button', { class: 'btn ghost', type: 'button', id: 'forget-' + it.platform,
+        onclick: function () { return forgetPassword(it.platform); } }, ['Forget'])
+    ]));
+  });
+  const sel = el('select', { id: 'vaultPlat' });
+  (S.reader && S.reader.pickable ? S.reader.pickable : []).forEach(function (p) {
+    sel.appendChild(el('option', { value: p, text: p }));
+  });
+  c.appendChild(field('Which platform this password is for', sel));
+  c.appendChild(field('The account name on that platform', el('input',
+    { type: 'text', id: 'vaultUser', autocomplete: 'off', placeholder: 'the name you sign in with' })));
+  c.appendChild(field('The password', el('input',
+    { type: 'password', id: 'vaultPass', autocomplete: 'new-password', placeholder: 'typed once, stored in the vault' })));
+  c.appendChild(el('button', { class: 'big-btn', type: 'button', id: 'vaultStore', onclick: storePassword },
+    ['Store it in the Windows vault']));
+  c.appendChild(el('p', { class: 'hint', text: 'Rook uses it only to sign in to that platform, and forgets it when you press Forget. The list above never shows a value, and there is no button anywhere that reveals one.' }));
+  c.appendChild(el('p', { class: 'hint', text: 'The honest limit: anything running as your Windows account can ask the vault for these passwords. The protection is your Windows account, not Rook.' }));
+  return c;
 }
 
 function screenReadings() {
@@ -478,6 +623,7 @@ function screenReadings() {
   } }, ['Save the numbers']));
   s.appendChild(c);
   s.appendChild(readerCard());
+  s.appendChild(vaultCard());
   return s;
 }
 
@@ -2037,6 +2183,9 @@ function go(screen) {
   }
   if (screen === 'readings' && !S.reader) {
     loadReader().catch(function () {});
+  }
+  if (screen === 'readings' && !S.vault) {
+    loadVault().catch(function () {});
   }
   if (screen === 'record' && !S.bank) {
     loadBank('').catch(function () {});

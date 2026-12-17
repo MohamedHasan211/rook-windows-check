@@ -25,7 +25,14 @@ contextBridge.exposeInMainWorld('rook', {
   reader: {
     open: (payload) => ipcRenderer.invoke('reader:open', payload || {}),
     navigate: (payload) => ipcRenderer.invoke('reader:navigate', payload || {}),
-    read: (payload) => ipcRenderer.invoke('reader:read', payload || {})
+    read: (payload) => ipcRenderer.invoke('reader:read', payload || {}),
+    signin: (payload) => ipcRenderer.invoke('reader:signin', payload || {})
+  },
+  vault: {
+    status: () => ipcRenderer.invoke('vault:status'),
+    list: () => ipcRenderer.invoke('vault:list'),
+    put: (payload) => ipcRenderer.invoke('vault:put', payload || {}),
+    remove: (platform) => ipcRenderer.invoke('vault:remove', { platform: platform })
   },
   reminder: {
     get: () => ipcRenderer.invoke('reminder:get'),

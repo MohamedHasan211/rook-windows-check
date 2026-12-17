@@ -10,6 +10,8 @@ const { createBridge } = require('./bridge');
 const updater = require('./updater');
 const { createWorker } = require('./worker');
 const monitor = require('./monitor');
+const vault = require('./vault');
+const signin = require('./signin');
 
 app.setName('Rook');
 
@@ -264,60 +266,563 @@ function createWindow() {
    A window inside Rook that he signs in to himself. It holds no password and stores nothing but its
    own profile folder. Every rule it obeys comes from the core's reader contract, asked before each
    action: the allowlist, the one read per hour, the stop on a challenge. The window does not keep a
-   second copy of any of those rules. */
-let readerWin = null;
+   second copy of any of those rules.
 
-function readerUrl() {
-  const p = settings().reader_partition || 'persist:rook-reader';
-  return p;
+   It never opens empty. It carries two pages of its own - a start page and a failure page - built
+   here and carried in the URL, so there is no file a package could leave out and no moment where the
+   window is a white rectangle with nothing behind it. 17 Dec 2026: it opened empty, and white was
+   the only thing he saw. A page that fails now says which page failed and what came back. */
+let readerWin = null;
+let readerLast = null;       /* the page it last tried to load, and what came back */
+let readerOnOwnPage = true;  /* true while the window is showing one of Rook's own pages */
+let readerPlats = [];        /* the platforms the core says it can read, as of the last open */
+
+const READER_TITLE = 'Rook \u2014 your account, read only';
+
+/* A platform's own front page. Navigation to it is all this window offers: he signs in there, on the
+   platform's page, and Rook never types. A platform the core can read but that has no front page
+   here is listed by name and not linked, so the window never offers a page it cannot open. */
+/* Where each platform's own sign-in page is. A platform whose sign-in leaves its own host (youtube
+   hands off to accounts.google.com) is not typed on: the host check below refuses, and says so,
+   rather than putting his password into a page Rook does not recognise. */
+const READER_SIGNIN = {
+  facebook: 'https://www.facebook.com/login',
+  instagram: 'https://www.instagram.com/accounts/login/',
+  linkedin: 'https://www.linkedin.com/login',
+  tiktok: 'https://www.tiktok.com/login',
+  x: 'https://x.com/i/flow/login'
+};
+
+const READER_HOME = {
+  facebook: 'https://www.facebook.com/',
+  instagram: 'https://www.instagram.com/',
+  linkedin: 'https://www.linkedin.com/',
+  tiktok: 'https://www.tiktok.com/',
+  x: 'https://x.com/',
+  youtube: 'https://studio.youtube.com/'
+};
+
+function readerPartition() {
+  const p = settings().reader_partition;
+  /* a partition that is not a name the browser can hold is a window with no session of its own, and
+     the app's own session is the last place the reader may land: it falls back to the reader's */
+  return (typeof p === 'string' && /^persist:[A-Za-z0-9._-]+$/.test(p)) ? p : 'persist:rook-reader';
+}
+
+function rEsc(t) {
+  return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function readerHead() {
+  return '<!doctype html><html lang="en" dir="ltr"><meta charset="utf-8">' +
+    '<title>' + rEsc(READER_TITLE) + '</title>' +
+    '<style>' +
+    'body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:#F2E6CF;color:#24211D;margin:0;' +
+    'padding:44px;line-height:1.7}' +
+    'h1{font-size:22px;margin:0 0 14px}p{margin:10px 0;max-width:72ch}' +
+    'code{background:#e9e1cf;padding:2px 6px;border-radius:6px;font-size:13px;word-break:break-all}' +
+    '.box{background:#fff;border:1px solid #e2dccb;border-radius:16px;padding:26px 28px;max-width:820px}' +
+    '.brand{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#6b6459;margin:0 0 18px}' +
+    'ul{margin:10px 0 0;padding-left:20px}li{margin:6px 0}' +
+    'a{color:#24211D;text-decoration:underline;text-underline-offset:3px}' +
+    '.foot{margin:22px 0 0;font-size:13px;color:#6b6459}' +
+    '</style>';
+}
+
+function readerPlatList() {
+  if (!readerPlats.length) {
+    return '<p>Rook could not read its own list of platforms from the core, so this page names none. ' +
+      'Open the window again from the Readings screen in Rook.</p>';
+  }
+  return '<ul>' + readerPlats.map(function (p) {
+    const home = READER_HOME[p];
+    return home
+      ? '<li><a href="' + rEsc(home) + '">' + rEsc(p) + '</a> <code>' + rEsc(home) + '</code></li>'
+      : '<li>' + rEsc(p) + ' <code>no page named for this platform in this build</code></li>';
+  }).join('') + '</ul>';
+}
+
+function readerStartHtml(note) {
+  const said = note ? '<p><code>' + rEsc(note) + '</code></p>' : '';
+  return readerHead() +
+    '<div class="box"><p class="brand">Rook</p>' +
+    '<h1>This window reads your account. It does not write to it.</h1>' +
+    '<p>You can sign in yourself here, or let Rook sign in with a password you stored for that ' +
+    'platform. A stored password is kept in the Windows vault (Credential Manager), never in a file, ' +
+    'a log or a record; Rook uses it only to sign in, and forgets it when you press Forget on the ' +
+    'Readings screen.</p>' +
+    '<p>Anything running as your Windows account can ask the vault for it too, so the real ' +
+    'protection is your Windows account, not Rook.</p>' +
+    '<p>One platform at a time. Open the platform below, sign in on its own page, go to its ' +
+    'analytics or its profile, then come back to Rook and press <b>Read this page</b>. Rook never ' +
+    'posts, sends, follows or changes a setting.</p>' +
+    readerPlatList() + said +
+    '<p class="foot">Nothing has been read yet in this window. A page that fails to load says which ' +
+    'page failed and what came back, instead of leaving this window white.</p></div></html>';
+}
+
+function readerFailHtml(title, detail, url, extra) {
+  return readerHead() +
+    '<div class="box"><p class="brand">Rook</p>' +
+    '<h1>' + rEsc(title || 'This page did not load') + '</h1>' +
+    '<p>The reader tried to load this page:</p>' +
+    '<p><code>' + rEsc(url || 'no page was named') + '</code></p>' +
+    '<p>What came back: <code>' + rEsc(detail || 'no reason was given') + '</code></p>' +
+    (extra ? '<p>' + rEsc(extra) + '</p>' : '') +
+    '<p>Nothing was read and nothing was filed.</p>' +
+    '<p>What to check: the address, the connection, and whether the platform is refusing this ' +
+    'window. Then try it again below.</p>' +
+    (url ? '<ul><li><a href="' + rEsc(url) + '">Try that page again</a></li></ul>' : '') +
+    '<p>Or open another platform:</p>' + readerPlatList() +
+    '<p class="foot">This window only reads. It never posts, sends, or changes a setting.</p></div></html>';
+}
+
+function readerOwnUrl(html) {
+  return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
+}
+
+async function readerShowStart(note) {
+  if (!readerWin || readerWin.isDestroyed()) return { ok: false, why: 'The reader window is not open.' };
+  readerOnOwnPage = true;
+  try {
+    await readerWin.loadURL(readerOwnUrl(readerStartHtml(note)));
+    return { ok: true };
+  } catch (e) {
+    log('reader: the start page did not load: ' + ((e && e.message) || e));
+    return { ok: false, why: (e && e.message) || String(e) };
+  }
+}
+
+async function readerShowFailure(title, detail, url, extra) {
+  if (!readerWin || readerWin.isDestroyed()) return;
+  readerOnOwnPage = true;
+  try {
+    await readerWin.loadURL(readerOwnUrl(readerFailHtml(title, detail, url, extra)));
+  } catch (e) {
+    /* the failure page itself cannot fail silently: it is the last thing that can be said here */
+    log('reader: the failure page did not load: ' + ((e && e.message) || e) + ' · for ' + url);
+  }
+}
+
+async function readerPlatsLoad() {
+  /* the window must not wait on a slow core to appear: the list is asked for with a short patience,
+     and a list read on an earlier open stands if this one does not answer */
+  try {
+    const st = await bridge.call('reader', { action: 'status' }, 8000);
+    const list = (st && st.pickable) || [];
+    if (list.length) readerPlats = list;
+  } catch (e) {
+    log('reader: the platform list could not be read from the core: ' + ((e && e.message) || e));
+  }
+  return readerPlats;
+}
+
+async function readerLoad(url) {
+  if (!readerWin || readerWin.isDestroyed()) return { ok: false, why: 'The reader window is not open.' };
+  url = String(url || '').trim();
+  if (!url) return { ok: false, why: 'A navigation needs a page.' };
+  readerLast = { url: url, at: new Date().toISOString(), error: '' };
+  try {
+    await readerWin.loadURL(url);
+    return { ok: true, url: url };
+  } catch (e) {
+    const why = (e && e.message) || String(e);
+    /* ERR_ABORTED is a navigation taking over from another one, not a page that failed */
+    if (!/ERR_ABORTED/.test(why)) {
+      readerLast.error = why;
+      log('reader: ' + url + ' did not load: ' + why);
+      reason('reader', url + ' did not load: ' + why);
+      readerShowFailure('This page did not load', why, url);
+    }
+    return { ok: false, why: why };
+  }
+}
+
+/* every navigation this window makes goes through here, and the contract is asked first */
+async function readerGo(url, doing) {
+  try {
+    return await readerGoInner(url, doing);
+  } catch (e) {
+    const why = 'That page could not be opened: ' + ((e && e.message) || e);
+    log('reader: ' + why);
+    reason('reader', why);
+    readerShowFailure('This page did not load', why, String(url || ''));
+    return { ok: false, why: why };
+  }
+}
+
+async function readerGoInner(url, doing) {
+  let verdict = null;
+  try {
+    verdict = await bridge.call('reader', { action: 'refuse', do: doing || 'goto' }, 30000);
+  } catch (e) {
+    const why = 'The core did not answer, so nothing was loaded: ' + ((e && e.message) || e);
+    log('reader: ' + why);
+    readerShowFailure('The reader could not check its own rule', why, url);
+    return { ok: false, why: why };
+  }
+  if (verdict && verdict.refused) {
+    log('reader: refused ' + String(doing || 'goto') + ' · ' + verdict.refused);
+    readerShowFailure('The reader refused that page', verdict.refused, url);
+    return { ok: false, refused: verdict.refused };
+  }
+  return readerLoad(url);
+}
+
+/* --------------------------------------------------------------- signing in with a stored password
+   The one place a password is used. The rule is asked first, the password comes from the Windows
+   vault, the page has to be the platform's own page, and only then are two fields filled. Nothing
+   here writes the password anywhere: not to the log, not to a reason, not to a record. */
+function signinPage(platform) {
+  const base = process.env.ROOK_READER_SIGNIN_BASE;
+  if (base) {
+    log('reader: a test sign-in base is in force, so sign-in pages come from ' + base);
+    return String(base).replace(/\/+$/, '') + '/' + platform + '/login';
+  }
+  return READER_SIGNIN[platform] || '';
+}
+
+function originOf(url) {
+  try { return new URL(String(url || '')).origin; } catch (e) { return ''; }
+}
+
+function readerWaitSettled(ms) {
+  return new Promise(function (resolve) {
+    let done = false;
+    const finish = function () {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { readerWin.webContents.removeListener('did-stop-loading', finish); } catch (e) {}
+      resolve();
+    };
+    const timer = setTimeout(finish, ms || 10000);
+    try { readerWin.webContents.once('did-stop-loading', finish); } catch (e) { finish(); }
+  });
+}
+
+async function readerSignIn(platform) {
+  const p = String(platform || '').trim().toLowerCase();
+  if (!p) return { ok: false, why: 'Pick the platform whose stored password Rook should use.' };
+  if (!readerWin || readerWin.isDestroyed()) {
+    return { ok: false, why: 'The reader window is not open. Open it first, then sign in.' };
+  }
+  try {
+    /* 1 — the rule, before anything is typed */
+    let verdict = null;
+    try {
+      verdict = await bridge.call('reader', { action: 'refuse', do: 'signin' }, 30000);
+    } catch (e) {
+      return { ok: false, why: 'The core did not answer, so nothing was typed.' };
+    }
+    if (verdict && verdict.refused) return { ok: false, refused: verdict.refused };
+
+    /* 2 — the password, from the Windows vault and from nowhere else */
+    const held = await vault.get(p);
+    if (!held.ok) {
+      return { ok: false, why: 'Rook holds no password for ' + p + '. Add one on the Readings ' +
+        'screen, or sign in yourself in this window.' };
+    }
+
+    /* 3 — the platform's own sign-in page. ROOK_READER_SIGNIN_BASE exists so a test can point this
+       at a local page; a real install has no such variable, and one that is set is written to the log
+       rather than used quietly. */
+    const where = signinPage(p);
+    if (!where) {
+      return { ok: false, why: 'Rook has no sign-in page for ' + p + ' in this build. Sign in ' +
+        'yourself in this window.' };
+    }
+    const loaded = await readerLoad(where);
+    if (!loaded.ok) {
+      return { ok: false, why: 'The sign-in page for ' + p + ' did not load, so nothing was typed: ' +
+        (loaded.why || '') };
+    }
+
+    /* 4 — the password goes only into the page Rook itself opened, and only while the window is
+       still on that address. A sign-in that moved elsewhere is not typed on. */
+    const pageUrl = String(readerWin.webContents.getURL() || '');
+    const here = originOf(pageUrl);
+    const there = originOf(where);
+    if (!here || here !== there) {
+      const why = 'Rook did not type the password: the sign-in page moved from ' + where +
+        ' to ' + pageUrl + '. Nothing was typed.';
+      log('reader:signin: ' + why);
+      reason('reader', why);
+      readerShowFailure('Rook did not sign in', why, pageUrl);
+      return { ok: false, why: why };
+    }
+    let target = null;
+    try {
+      target = await bridge.call('reader', { action: 'target', platform: p, url: pageUrl }, 30000);
+    } catch (e) { target = null; }
+    if (target && target.ok === true && target.platform && target.platform !== p) {
+      const why = 'Rook did not type the password: the page in the window is ' + target.platform +
+        ', and the password it holds is for ' + p + '.';
+      log('reader:signin: ' + why);
+      reason('reader', why);
+      readerShowFailure('Rook did not sign in', why, pageUrl);
+      return { ok: false, why: why };
+    }
+
+    /* 5 — two fields, and a submit */
+    const page = {
+      js: function (code) { return readerWin.webContents.executeJavaScript(code); }
+    };
+    const filled = await signin.fillAndSubmit(page, held.username, held.password);
+    if (!filled.ok) {
+      const why = 'Rook could not find the sign-in form on ' + p + ' (' + filled.why +
+        '), so nothing was typed. Sign in yourself in this window.';
+      log('reader:signin: ' + why);
+      reason('reader', why);
+      readerShowFailure('Rook did not sign in', why, pageUrl);
+      return { ok: false, why: why };
+    }
+
+    /* 6 — let the page answer, then read what it says */
+    await new Promise(function (r) { setTimeout(r, 1200); });
+    await readerWaitSettled(10000);
+    let text = '';
+    try {
+      text = await readerWin.webContents.executeJavaScript(
+        '(document.body && document.body.innerText || "").slice(0, 40000)');
+    } catch (e) { text = ''; }
+    const after = String(readerWin.webContents.getURL() || pageUrl);
+
+    /* 7 — a check or a warning stops it dead, and is recorded as one */
+    let chk = null;
+    try { chk = await bridge.call('reader', { action: 'challenge', text: text }, 30000); } catch (e) { chk = null; }
+    if (chk && chk.found) {
+      const said = 'stopped: ' + (chk.saw || 'a check on the page');
+      await bridge.call('reader', { action: 'record', platform: p, view: 'the sign-in', url: after,
+        gaps: [{ said: said, what: 'the sign-in stopped here and was not retried' }],
+        stopped: { saw: chk.saw || 'a check' } }, 60000).catch(function () {});
+      const why = 'Stopped: ' + p + ' asked for a check ("' + (chk.saw || 'a check') + '"). Rook did ' +
+        'not try to get past it, and nothing was read.';
+      readerShowFailure('Rook stopped at a check', why, after);
+      return { ok: false, stopped: true, why: why };
+    }
+
+    /* 8 — the password was refused: named, not silent */
+    const asking = await signin.stillAsking(page);
+    if (signin.refusedIn(text) || asking) {
+      const why = 'The platform refused the password Rook holds for ' + p + '. Nothing was read. ' +
+        'Change it or forget it on the Readings screen, or sign in yourself in this window.';
+      await bridge.call('reader', { action: 'record', platform: p, view: 'the sign-in', url: after,
+        gaps: [{ said: 'stopped: the password Rook holds was refused', what: 'the sign-in did not go through' }],
+        stopped: { saw: 'the password was refused' } }, 60000).catch(function () {});
+      readerShowFailure('The password Rook holds was refused', why, after);
+      return { ok: false, refused_password: true, why: why };
+    }
+
+    /* 9 — signed in */
+    log('reader: signed in on ' + p + ' with the stored password');
+    return { ok: true, platform: p, url: after,
+             says: 'Signed in on ' + p + '. Go to its analytics or its profile, then press Read this page.' };
+  } catch (e) {
+    /* a handler that rejects says nothing, and this one must never say anything about the password */
+    const why = 'The sign-in stopped: ' + ((e && e.message) || e);
+    log('reader:signin failed: ' + ((e && e.message) || e));
+    reason('reader', 'the sign-in failed: ' + ((e && e.message) || e));
+    return { ok: false, why: why };
+  }
+}
+
+ipcMain.handle('reader:signin', async function (evt, payload) {
+  return readerSignIn((payload || {}).platform || '');
+});
+
+/* --------------------------------------------------------------- what Rook holds
+   The list is by platform and account name only. There is no call that returns a value to a screen,
+   and no field anywhere that could show one. */
+ipcMain.handle('vault:status', async function () {
+  try { return await vault.status(); } catch (e) { return { ok: false, why: 'the vault could not be reached' }; }
+});
+
+ipcMain.handle('vault:list', async function () {
+  try { return await vault.list(); } catch (e) { return { ok: false, why: 'the vault could not be read', items: [] }; }
+});
+
+ipcMain.handle('vault:put', async function (evt, payload) {
+  payload = payload || {};
+  const platform = String(payload.platform || '').trim().toLowerCase();
+  try {
+    const r = await vault.put(platform, payload.username, payload.password);
+    /* the platform is named; the value never is, in any branch */
+    log(r.ok ? ('vault: a password for ' + r.platform + ' was stored in the Windows vault')
+             : ('vault: the password for ' + (platform || '(no platform)') + ' was not stored: ' + r.why));
+    return r;
+  } catch (e) {
+    return { ok: false, why: 'the vault could not be reached' };
+  }
+});
+
+ipcMain.handle('vault:remove', async function (evt, payload) {
+  const platform = String((payload || {}).platform || '').trim().toLowerCase();
+  try {
+    const r = await vault.remove(platform);
+    log(r.ok ? ('vault: the password for ' + r.platform + ' was forgotten')
+             : ('vault: the password for ' + (platform || '(no platform)') + ' was not forgotten: ' + r.why));
+    return r;
+  } catch (e) {
+    return { ok: false, why: 'the vault could not be reached' };
+  }
+});
+
+/* The one state that is a fault in the window rather than a slow page: a window with no page at all,
+   which is the white rectangle he saw. It is checked once, five seconds after opening, and the
+   answer is Rook's own page rather than nothing. */
+function readerGuard(tries) {
+  tries = tries || 1;
+  try {
+    if (!readerWin || readerWin.isDestroyed()) return;
+    const url = String(readerWin.webContents.getURL() || '');
+    if (!url || url === 'about:blank') {
+      /* no page at all: the fault he saw, and the only case that is replaced */
+      log('reader: the window had no page after 5s, so the start page was put in it');
+      reason('reader', 'the window had no page: ' + JSON.stringify(url));
+      readerShowStart('the window had no page of its own, so Rook put its start page in it');
+      return;
+    }
+    if (!readerOnOwnPage) return;
+    /* A page with a URL is a page that is loading or has loaded, and a slow machine is not a fault:
+       this is the 2.1.0 lesson. Rook's own page is looked at twice, twenty seconds apart, before it is
+       replaced, and never while the window is showing a platform's page. */
+    readerWin.webContents.executeJavaScript('(document.body && document.body.innerText || "").length')
+      .then(function (n) {
+        if (n) return;
+        if (tries < 2) {
+          log('reader: Rook\u2019s own page had drawn nothing yet at ' + (tries === 1 ? '5' : '25') +
+              's; it is left alone and looked at again');
+          setTimeout(function () { readerGuard(tries + 1); }, 20000);
+          return;
+        }
+        log('reader: Rook\u2019s own page still drew nothing after 25s, so it was put in again');
+        readerShowStart('Rook\u2019s own page did not draw, so it was put in again');
+      })
+      .catch(function (e) {
+        log('reader: Rook\u2019s own page could not be read: ' + ((e && e.message) || e));
+      });
+  } catch (e) {
+    /* a guard that throws is a guard that says nothing */
+    log('reader: the guard itself failed: ' + ((e && e.message) || e));
+  }
 }
 
 ipcMain.handle('reader:open', async function (evt, payload) {
   payload = payload || {};
-  /* the door has no handle: opening the window loads nothing. The contract is asked first, and a
-     navigation is the only thing that ever puts a page in it. */
-  const verdict = await bridge.call('reader', { action: 'refuse', do: payload.do || 'open' }, 30000);
+  /* the door has no handle: opening the window loads no platform page. The contract is asked first,
+     and a navigation is the only thing that ever puts a platform page in it. The window itself is
+     never empty, because Rook's own start page goes in before it is shown. */
+  let verdict = null;
+  try {
+    verdict = await bridge.call('reader', { action: 'refuse', do: payload.do || 'open' }, 30000);
+  } catch (e) {
+    const why = 'The core did not answer, so the reader window was not opened: ' + ((e && e.message) || e);
+    log('reader:open: ' + why);
+    return { ok: false, why: why };
+  }
   if (verdict && verdict.refused) return { ok: false, refused: verdict.refused };
   if (readerWin && !readerWin.isDestroyed()) {
     readerWin.show();
     return { ok: true, reused: true };
   }
-  readerWin = new BrowserWindow({
-    width: 1180, height: 900, title: 'Rook — your account, read only', show: true,
-    autoHideMenuBar: true,
-    webPreferences: {
-      partition: readerUrl(),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      spellcheck: false
-    }
+  await readerPlatsLoad();
+  try {
+    readerWin = new BrowserWindow({
+      width: 1180, height: 900, title: READER_TITLE, show: true,
+      backgroundColor: '#F2E6CF',
+      autoHideMenuBar: true,
+      webPreferences: {
+        partition: readerPartition(),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        spellcheck: false
+      }
+    });
+  } catch (e) {
+    const why = 'The reader window could not be created: ' + ((e && e.message) || e);
+    log('reader:open: ' + why);
+    return { ok: false, why: why };
+  }
+  readerWin.webContents.setWindowOpenHandler(function (details) {
+    /* one page at a time: a sign-in that wants a second window is recorded here, so it is a reason
+       and not a click that appears to do nothing */
+    const where = String(details && details.url || '');
+    log('reader: a second window was blocked · ' + where);
+    reason('reader', 'a second window was blocked: ' + where);
+    return { action: 'deny' };
   });
-  readerWin.webContents.setWindowOpenHandler(function () { return { action: 'deny' }; });
-  readerWin.on('closed', function () { readerWin = null; });
-  log('the reader window opened, empty · partition ' + readerUrl());
+  readerWin.webContents.on('did-start-navigation', function (e, url) {
+    readerOnOwnPage = String(url || '').indexOf('data:') === 0;
+  });
+  readerWin.webContents.on('did-fail-load', function (e, code, desc, url, isMainFrame) {
+    log('reader did-fail-load code=' + code + ' desc=' + desc + ' url=' + url + ' main=' + isMainFrame);
+    if (!isMainFrame) return;
+    if (code === -3) return;   /* an abort: another navigation took over from this one */
+    const why = String(desc || 'the page did not load') + ' (' + code + ')';
+    readerLast = { url: String(url || ''), at: new Date().toISOString(), error: why };
+    reason('reader', 'did-fail-load ' + why + ' for ' + url);
+    readerShowFailure('This page did not load', why, String(url || ''));
+  });
+  readerWin.webContents.on('render-process-gone', function (e, details) {
+    const why = 'the page\u2019s own process ended: ' + ((details && details.reason) || 'unknown');
+    log('reader render-process-gone ' + JSON.stringify(details || {}));
+    reason('reader', why);
+    readerShowFailure('The page stopped running', why,
+      (readerLast && readerLast.url) || String(readerWin.webContents.getURL() || ''));
+  });
+  readerWin.webContents.on('will-navigate', function (evt, url) {
+    /* only Rook's own pages are steered: a platform page navigates the way it wants, sign-in forms
+       and all, and this handler never stands between him and the page he is on */
+    if (!readerOnOwnPage) return;
+    evt.preventDefault();
+    readerGo(url);
+  });
+  readerWin.on('closed', function () {
+    readerWin = null;
+    readerOnOwnPage = true;
+    readerLast = null;
+  });
+  const shown = await readerShowStart('');
+  if (!shown || shown.ok !== true) {
+    const why = 'The window opened, but its own start page did not load: ' +
+      ((shown && shown.why) || 'no reason was given');
+    log('reader:open: ' + why);
+    reason('reader', why);
+    return { ok: false, why: why };
+  }
+  log('the reader window opened on its own start page \u00b7 partition ' + readerPartition());
+  setTimeout(function () { readerGuard(1); }, 5000);
   return { ok: true, reused: false };
 });
 
 ipcMain.handle('reader:navigate', async function (evt, payload) {
   payload = payload || {};
-  /* the contract decides, before anything reaches the page */
-  const verdict = await bridge.call('reader', { action: 'refuse', do: payload.do || 'goto' }, 30000);
-  if (verdict && verdict.refused) return { ok: false, refused: verdict.refused };
-  if (!readerWin || readerWin.isDestroyed()) return { ok: false, why: 'The reader window is not open.' };
-  const url = String(payload.url || '').trim();
-  if (!url) return { ok: false, why: 'A navigation needs a page.' };
-  try {
-    await readerWin.loadURL(url);
-    return { ok: true, url: url };
-  } catch (e) {
-    return { ok: false, why: (e && e.message) || String(e) };
-  }
+  return readerGo(payload.url, payload.do || 'goto');
 });
 
 async function readerRead(chosenPlatform) {
+  /* a handler that rejects is a handler that says nothing: every way out of here is a sentence */
+  try {
+    return await readerReadInner(chosenPlatform);
+  } catch (e) {
+    const why = 'The page could not be read: ' + ((e && e.message) || e);
+    log('reader:read: ' + why);
+    reason('reader', why);
+    return { ok: false, why: why };
+  }
+}
+
+async function readerReadInner(chosenPlatform) {
   if (!readerWin || readerWin.isDestroyed()) return { ok: false, why: 'The reader window is not open.' };
-  const url = readerWin.webContents.getURL();
+  const url = String(readerWin.webContents.getURL() || '');
+  if (!url || url.indexOf('data:') === 0) {
+    /* Rook's own page is not a page to read: saying so costs nothing and files no gap */
+    return { ok: false, why: 'The reader window is on Rook\u2019s own page, not on a platform page. ' +
+      'Open a platform in that window and sign in first.' };
+  }
   const target = await bridge.call('reader', { action: 'target', platform: chosenPlatform || '', url: url }, 30000);
   if (!target || target.ok === false) return { ok: false, why: (target && target.why) || 'That page could not be placed.' };
   const gate = await bridge.call('reader', { action: 'can-read', platform: target.platform }, 30000);
@@ -345,7 +850,6 @@ async function readerRead(chosenPlatform) {
 ipcMain.handle('reader:read', async function (evt, payload) {
   return readerRead((payload || {}).platform || '');
 });
-
 
 
 /* --------------------------------------------------------------- the monitor, always on

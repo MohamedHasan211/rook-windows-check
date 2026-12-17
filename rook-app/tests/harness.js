@@ -22,6 +22,9 @@ function connect(url) {
   const key = crypto.randomBytes(16).toString('base64');
   let buf = Buffer.alloc(0);
   let open = false;
+  /* a frame written before the handshake answered is a frame the endpoint may drop, and a dropped
+     frame is a request that never comes back: frames wait here until the connection is open */
+  const queue = [];
   const waiting = [];
   let seq = 0;
 
@@ -32,6 +35,7 @@ function connect(url) {
       if (i < 0) return;
       buf = buf.slice(i + 4);
       open = true;
+      while (queue.length) sock.write(queue.shift());
     }
     for (;;) {
       if (buf.length < 2) return;
@@ -68,7 +72,8 @@ function connect(url) {
       const masked = Buffer.alloc(data.length);
       for (let i = 0; i < data.length; i++) masked[i] = data[i] ^ mask[i % 4];
       waiting[id] = resolve;
-      sock.write(Buffer.concat([head, mask, masked]));
+      const frame = Buffer.concat([head, mask, masked]);
+      if (open) sock.write(frame); else queue.push(frame);
       setTimeout(function () { if (waiting[id]) { delete waiting[id]; reject(new Error('no answer to ' + obj.method)); } }, 30000);
     });
   }
@@ -76,7 +81,7 @@ function connect(url) {
 }
 
 /* ---------- an app folder a test can bend ---------- */
-const COPY = ['main.js', 'preload.js', 'bridge.js', 'worker.js', 'updater.js', 'monitor.js', 'package.json', 'VERSION', 'MANIFEST.json'];
+const COPY = ['main.js', 'preload.js', 'bridge.js', 'worker.js', 'updater.js', 'monitor.js', 'vault.js', 'signin.js', 'package.json', 'VERSION', 'MANIFEST.json'];
 const LINK = ['node_modules', 'core', 'seed', 'brand-src', 'platforms', 'tools', 'build'];
 
 function makeAppDir(mutate) {
@@ -177,7 +182,31 @@ async function boot(opts) {
     try { ws.close(); } catch (e) {}
     try { process.kill(-proc.pid, 'SIGKILL'); } catch (e) { try { proc.kill('SIGKILL'); } catch (e2) {} }
   }
-  return { appDir: appDir, home: home, proc: proc, exited: exited, js: js, waitFor: waitFor, close: close, output: function () { return out; } };
+  async function targets() {
+    try { return await fetchJson('http://127.0.0.1:' + port + '/json/list'); } catch (e) { return []; }
+  }
+  /* attach to another window of the same app, chosen by a predicate on its target */
+  async function attach(pred, ms) {
+    const until = Date.now() + (ms || 15000);
+    for (;;) {
+      const pages = (await targets()).filter(function (t) {
+        return t.type === 'page' && String(t.url).indexOf('devtools') < 0;
+      });
+      const t = pred ? pages.filter(pred)[0] : pages[0];
+      if (t) {
+        const c = connect(t.webSocketDebuggerUrl);
+        try {
+          await c.send({ method: 'Runtime.enable' });
+          await c.send({ method: 'Page.enable' });
+          return pageApi(c, t);
+        } catch (e) { c.close(); }
+      }
+      if (Date.now() > until) return null;
+      await new Promise(function (r) { setTimeout(r, 200); });
+    }
+  }
+  return { appDir: appDir, home: home, port: port, proc: proc, exited: exited, js: js, waitFor: waitFor,
+           targets: targets, attach: attach, close: close, output: function () { return out; } };
 }
 
 function fetchJson(url) {
@@ -193,4 +222,37 @@ function fetchJson(url) {
   });
 }
 
-module.exports = { boot: boot, makeAppDir: makeAppDir, makeHome: makeHome, connect: connect, ROOT: ROOT };
+/* ---------- a second window ---------- */
+/* Rook opens more than one window (the reader is its own). A test that only ever talks to the first
+   page cannot see the second one at all, so this attaches to whichever page the predicate picks. */
+function pageApi(c, target) {
+  async function js(code) {
+    const r = await c.send({ method: 'Runtime.evaluate', params: { expression: code, awaitPromise: true, returnByValue: true } });
+    if (r.result && r.result.exceptionDetails) {
+      throw new Error('page threw: ' + (r.result.exceptionDetails.exception && r.result.exceptionDetails.exception.description || r.result.exceptionDetails.text));
+    }
+    return r.result && r.result.result ? r.result.result.value : undefined;
+  }
+  async function waitFor(expr, ms) {
+    const until = Date.now() + (ms || 15000);
+    for (;;) {
+      let v = null;
+      try { v = await js(expr); } catch (e) { v = null; }
+      if (v) return v;
+      if (Date.now() > until) return null;
+      await new Promise(function (r) { setTimeout(r, 200); });
+    }
+  }
+  async function shot() {
+    const r = await c.send({ method: 'Page.captureScreenshot', params: { format: 'png' } });
+    return (r.result && r.result.data) || '';
+  }
+  return {
+    target: target, js: js, waitFor: waitFor, shot: shot,
+    text: function () { return js('(document.body && document.body.innerText || "")'); },
+    url: function () { return js('String(location.href)'); },
+    close: function () { try { c.close(); } catch (e) {} }
+  };
+}
+
+module.exports = { boot: boot, makeAppDir: makeAppDir, makeHome: makeHome, connect: connect, pageApi: pageApi, ROOT: ROOT };

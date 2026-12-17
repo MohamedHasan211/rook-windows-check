@@ -4420,6 +4420,9 @@ def dispatch(path, payload):
             return _json_passthrough({'ok': True, 'refused': reader.refuse(payload.get('do'))})
         if action == 'can-read':
             return _json_passthrough(reader.can_read(payload.get('platform')))
+        if action == 'challenge':
+            # one copy of the challenge rule for the read and for the sign-in
+            return _json_passthrough(reader.challenge(payload.get('text')))
         if action == 'due':
             return _json_passthrough(reader.due(payload.get('platform')))
         if action == 'seen':

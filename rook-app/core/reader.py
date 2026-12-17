@@ -37,9 +37,10 @@ CONTRACT = [
      'writes down what it saw, and does not try again.'},
     {'n': 6, 'part': 'rule', 'line': 'One read per platform per hour, at human speed.'},
     {'n': 7, 'part': 'reject', 'line': 'It may not write, post, send, change a setting or click '
-     'anything other than navigation.'},
-    {'n': 8, 'part': 'reject', 'line': 'It never holds a password of its own: he signs in, the reader '
-     'only reads.'},
+     'anything other than navigation and the sign-in form on the platform\'s own page.'},
+    {'n': 8, 'part': 'rule', 'line': 'It signs in only with the password he chose to store for that '
+     'platform, kept in the Windows credential vault. It types nothing else, and no password of his is '
+     'written to a file, a log or a record.'},
     {'n': 9, 'part': 'check', 'line': 'It never states a forecast or an estimate. What was not read is '
      'not there.'},
     {'n': 10, 'part': 'rule', 'line': 'It reads every uploaded post, not the account totals alone, '
@@ -51,7 +52,7 @@ CONTRACT = [
 ]
 
 # the only things the driver may do in the page. Anything else is refused before it reaches the page.
-NAVIGATION = ('open', 'goto', 'back', 'forward', 'scroll', 'wait', 'read')
+NAVIGATION = ('open', 'goto', 'back', 'forward', 'scroll', 'wait', 'read', 'signin')
 REFUSED_WORDS = ('post', 'publish', 'send', 'comment', 'like', 'follow', 'message', 'delete',
                  'settings', 'save', 'upload', 'edit', 'share', 'subscribe', 'buy', 'boost')
 
@@ -178,7 +179,11 @@ def status():
             'does_not': ['No posting, messaging or settings changes: the allowlist refuses them before '
                          'they reach the page.',
                          'No forecasts and no estimates: what was not read is not there.',
-                         'No password of its own: he signs in, the reader only reads.']}
+                         'No password in a file, a log or a record: a password he stores lives in the '
+                         'Windows credential vault, and this card lists what it holds by platform and '
+                         'account name, never by value.',
+                         'Anything running as his Windows account can ask the vault for those '
+                         'passwords: the protection is his Windows account, not Rook.']}
 
 
 # ------------------------------------------------------------------ the indicators and the decisions
@@ -277,6 +282,20 @@ SCREENS = {
 CHALLENGE = re.compile(r'(captcha|verify you are human|unusual activity|try again later|'
                        r'rate limit|temporarily blocked|checkpoint|security check|'
                        r'we suspect|automated behavior|confirm it.s you)', re.I)
+
+
+def challenge(text):
+    """Whether the page is asking him to prove he is a person, and the sentence that says so.
+
+    One copy of this rule for the whole app: the read stops on it, and so does a sign-in."""
+    body = str(text or '')
+    m = CHALLENGE.search(body)
+    if not m:
+        return {'found': False, 'saw': ''}
+    start = max(body.rfind('.', 0, m.start()) + 1, 0)
+    end = body.find('.', m.end())
+    sentence = re.sub(r'\s+', ' ', body[start:(end + 1) if end != -1 else m.end() + 80]).strip()[:200]
+    return {'found': True, 'saw': sentence or m.group(0)}
 NUMBER = re.compile(r'([A-Za-z][A-Za-z /\-]{2,28})\s*[:\n]?\s*(\d[\d,.]*\s*[kKmM]?)\b')
 
 

@@ -119,7 +119,7 @@ One line per item. Tick by changing the state, then fill the evidence in §11.
 17. `UNPROVEN` — The intake: image or video in, words pasted. Built in 2.2.0, not shippable tonight.
 18. `WORKS` — The sources library: rule, source and the measured date on every row, since 2.5.1 (§16).
 19. `UNPROVEN` — The monitor: in the tray, running 24 hours with a self-varying read time (2.5.1 and 2.6.3, §16). Not seen on his machine.
-20. `UNPROVEN` — Following his accounts: the reader, a browser window inside Rook he signs into himself (2.5.1, §16). Six platforms in the picker, ten recognised.
+20. `UNPROVEN` — Following his accounts: the reader, a browser window inside Rook he signs into himself (2.5.1, §16). Six platforms in the picker, ten recognised. **It opened white on his machine** — see §15.9: the window was blank by construction, fixed in the tree on 17 Dec, not published, and still not seen working on Windows.
 21. `NOT BUILT` — Growth: rule proposals from his own readings, approved before they take effect.
 22. `WORKS` — The market words bank inside the tool: 168 phrases with sources, carried in 2.5.1 (§16).
 23. `WORKS` — "It remembers" what he typed himself (1.4.2). Reading his platforms to remember what happened is item 19.
@@ -657,6 +657,38 @@ Note the collision with item 22 in §1, the market words bank. They are two diff
 The state, from his own words at 00:11 and 00:13: the reader opens a browser window inside Rook, he signs in himself, and it reads his accounts, his pages, every uploaded post with its numbers, the analysis and the analytics, across all platforms — read only, never writing, one read per platform per hour at human speed, and a full stop on any challenge. §0 carries the responsibilities. `main → him, 17 Dec 00:11 and 00:13`
 
 **Superseded, and named here so a later reader sees the decision change rather than a gap:** the version told to him at 23:55 was smaller — start with an import or typing into the reading screen, and treat a signed-in session as an experiment that is allowed to fail. He changed it at 00:11 by asking for the reading himself, and the import path is no longer the first step. It stays in the record because the reason matters: no platform hands reach-per-post to a desktop app, so the risk he accepted is real and the limits in §0 are what make it survivable.
+
+### 15.10 He asked Rook to hold his passwords
+
+On 17 December, after the blank-window fix, he asked for the reader to sign in for him: "keep Rook with my passwords, let it store them." `main → the fix task, 17 Dec 14:09, quoting him`
+
+**This changes a rule, and the change is his.** Until now line 8 of the reader's contract read "It never holds a password of its own: he signs in, the reader only reads", and the card said the same. It now reads: it signs in only with the password he chose to store for that platform, kept in the Windows credential vault; it types nothing else, and no password of his is written to a file, a log or a record. Lines 7 (the allowlist) and the sign-in action were changed with it, and `signin` is the one action added to the navigation allowlist.
+
+**Where the secret lives.** The Windows Credential Manager, as a generic credential named `Rook:<platform>` with the account name in its user-name field. Credential Manager encrypts each credential with DPAPI against his Windows account, so nothing sits in the app folder, the data folder, a log or a record, and a copy of the app folder on another machine holds nothing. It is reached through `powershell.exe` with the script carried in `-EncodedCommand` (no script file in the app folder to edit), the operation in the environment, and the secret on **stdin** and never in argv, because argv is visible to every process on the machine. `vault.js` is the only file that talks to it, it logs nothing, and it never returns a value to a screen: `list()` carries platforms and account names only.
+
+**What he sees.** A card on the Readings screen: what is held, by platform and account name, with a Forget button on each row, and a form to store one. No value is shown and there is no reveal button anywhere. The start page copy changed with the feature, because the old sentence ("Rook never types your password, never stores one") became a lie the moment this shipped.
+
+**The sign-in, and where it may type.** The rule is asked first (`refuse`, `signin`), the password comes from the vault, the window is sent to the platform's own sign-in page, and the password is typed only while the window is still on the origin of the page Rook itself opened. A sign-in that moves elsewhere is not typed on; a page that is another platform is not typed on; a page with no password field is a named failure. After the submit: a check or captcha stops it dead and is recorded as one gap; a refused password is named, recorded as one gap, and said on the window. Nothing is retried.
+
+**The honest limit, stated in the app.** Anything running as his Windows account can ask Credential Manager for these credentials. The protection is his Windows account, not Rook. The card says so in those words.
+
+**What is unproven.** The PowerShell script has never been run: this was built on Linux, where there is no Credential Manager, so the vault code was driven through a stand-in that speaks its protocol (`tests/fake-vault.js`) and the script itself is unexercised. The sign-in driver has never met a real platform's form, only a local page with an ordinary login form. Neither has been seen on Windows.
+
+`main → the fix task, 17 Dec 14:09; the design and its limits are the builder's, taken to satisfy his order and the read-only rule`
+
+---
+
+### 15.9 The reader window opened white, and white was all it said
+
+On 17 December he opened 2.6.4 on his Windows machine and the window titled "Rook — your account, read only" was an empty white rectangle: no page, no error, no sign-in form. `his screenshot, 17 Dec, relayed to the fix task`
+
+**The cause, read off the published package rather than guessed.** The reader window was created with `show: true` and no page at all (`main.js`, `reader:open`): "the door has no handle: opening the window loads nothing." Nothing ever loaded a page into it either, because `reader:navigate` had no caller in the screens, so the window could not be reached by any path a person has. The packaged `Rook-App-2.6.4.zip` carries `ui/index.html` and `core/reader.py` and no other page, so nothing the reader needed was missing from the package: the window was blank by construction, on every machine, not on his. Checked at the browser level: the second window was a page target with no URL, no title and no renderer answering.
+
+**The fix, 17 Dec.** The window now carries two pages of its own, built in `main.js` and carried in the URL, so no file can be missing from a package: a start page (what this window is, that he signs in himself, one platform at a time, and a link to each platform's own front page) and a failure page. A page that fails says which page it tried and what came back, in English, and says that nothing was read and nothing was filed. A refused navigation, a blocked second window, a page whose process dies and a window that somehow has no page each end on a page that says so. `reader:read` on Rook's own page answers in words and files no gap. A test drives the real window and fails on the code that shipped: 51 JS tests passed and it failed before, 52 pass after.
+
+**The read-only rule is unchanged.** Opening the window still loads no platform page: the contract is asked before every navigation, one platform at a time, and a navigation is still the only thing that puts a platform page in it. The window's own pages are Rook's, not a platform's.
+
+`main → the fix task, 17 Dec 13:47, from his screenshot; the decision to keep the rule and add only Rook's own pages is main's, taken with the fix`
 
 ---
 

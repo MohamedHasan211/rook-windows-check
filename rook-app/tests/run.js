@@ -394,7 +394,7 @@ test('reader: the empty state says what to do, and a write is refused before the
     if (!empty) throw new Error('the readings screen has no empty state for the reader');
     if (!/sign in/i.test(empty)) throw new Error('the empty state does not say to sign in: ' + JSON.stringify(empty));
     if (!/Read this page/.test(empty)) throw new Error('the empty state does not say what to do next');
-    if (!/never types your password/i.test(empty)) throw new Error('the empty state does not say it holds no password');
+    if (!/sign in/i.test(empty)) throw new Error('the empty state does not say he signs in');
     /* the platform is his to pick and the page is what decides: a picker, and the sentence it prints */
     const picker = await app.js('(function(){var n=document.getElementById("readerPlat");return n?Array.from(n.options).map(function(o){return o.value}).join(","):"";})()');
     if (!picker || picker.indexOf('instagram') < 0 || picker.indexOf('tiktok') < 0) {
@@ -411,6 +411,251 @@ test('reader: the empty state says what to do, and a write is refused before the
       '.then(function(r){return JSON.stringify(r)})'));
     if (noWin.ok !== false || !noWin.why) throw new Error('a read with no window did not say so: ' + JSON.stringify(noWin));
   } finally { app.close(); }
+});
+
+/* 10b — the reader window itself, driven through the window rather than read from the source: the
+   app is started, the button's own call opens the window, and the second window is read over the
+   browser's debug port. Before the fix this window was a page target with no URL, no title and
+   nothing behind it, and the failure below is the one he reported. */
+test('reader: the window never opens blank, and a failed page says which page failed and why', async function () {
+  const http = require('http');
+  const app = await boot({ fixture: FIXTURE });
+  let server = null;
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
+    const opened = JSON.parse(await app.js('window.rook.reader.open({}).then(function(r){return JSON.stringify(r)})'));
+    if (!opened.ok) throw new Error('the reader window did not open: ' + JSON.stringify(opened));
+    const reader = await app.attach(function (t) { return String(t.url).indexOf('index.html') < 0; }, 20000);
+    if (!reader) throw new Error('the reader window opened with nothing behind it: a window target with no page that answers');
+
+    /* 1 — first open, nothing signed in: the window says what it is and what to do */
+    const start = await reader.waitFor('(document.body && document.body.innerText || "").trim()', 20000);
+    if (!start) throw new Error('the reader window is blank on first open: the page said nothing at all');
+    if (!/sign in/i.test(String(start))) throw new Error('the start page does not say he signs in: ' + JSON.stringify(String(start).slice(0, 200)));
+    if (!/Windows vault/i.test(String(start))) throw new Error('the start page does not say where a stored password lives');
+    if (!/instagram/i.test(String(start))) throw new Error('the start page offers no platform: ' + JSON.stringify(String(start).slice(0, 200)));
+
+    /* 1b — and the guard does not replace a page that is merely slow: six seconds on, past the 5s
+       look, the same page is still there. This is the 2.1.0 fault, and it may not come back. */
+    await new Promise(function (r) { setTimeout(r, 6000); });
+    const still = await reader.text();
+    if (!/This window reads your account/.test(String(still))) {
+      throw new Error('the guard replaced a page that had drawn: ' + JSON.stringify(String(still).slice(0, 200)));
+    }
+
+    /* 2 — a page with nothing behind it: the window must name the page and say what came back */
+    const bad = 'http://127.0.0.1:45999/rook-no-server-here';
+    const nav = JSON.parse(await app.js('window.rook.reader.navigate({url:' + JSON.stringify(bad) + '})' +
+      '.then(function(r){return JSON.stringify(r)})'));
+    if (nav.ok !== false) throw new Error('a page with nothing behind it was reported as loaded: ' + JSON.stringify(nav));
+    const said = await reader.waitFor('(function(){var t=(document.body&&document.body.innerText||"");' +
+      'return /did not load|stopped running/i.test(t)?t:"";})()', 20000);
+    if (!said) throw new Error('the reader window went blank on a page that failed. It said: ' +
+      JSON.stringify(String(await reader.text()).slice(0, 200)));
+    if (String(said).indexOf(bad) < 0) throw new Error('the failure page does not name the page it tried to load: ' + JSON.stringify(String(said).slice(0, 300)));
+    if (!/ERR_|refused|did not load/i.test(String(said))) throw new Error('the failure page does not say what came back: ' + JSON.stringify(String(said).slice(0, 300)));
+    if (!/nothing was read/i.test(String(said))) throw new Error('the failure page does not say nothing was read');
+
+    /* 3 — still read only: a write is refused before it reaches any page, and the window says so */
+    const refused = JSON.parse(await app.js('window.rook.reader.navigate({url:"https://example.test/",do:"publish"})' +
+      '.then(function(r){return JSON.stringify(r)})'));
+    if (refused.ok !== false || !refused.refused) throw new Error('a write was not refused in the reader window: ' + JSON.stringify(refused));
+    const refusal = await reader.waitFor('(function(){var t=(document.body&&document.body.innerText||"");' +
+      'return /refused/i.test(t)?t:"";})()', 15000);
+    if (!refusal) throw new Error('a refused navigation left the window saying nothing');
+    if (!/never posts, sends/i.test(String(refusal))) throw new Error('the refusal page does not carry the rule');
+
+    /* 4 — reading Rook's own page is answered in words, and files no gap */
+    const onOwn = JSON.parse(await app.js('window.rook.reader.read({platform:"instagram"})' +
+      '.then(function(r){return JSON.stringify(r)})'));
+    if (onOwn.ok !== false || !/own page/i.test(onOwn.why || '')) throw new Error('a read on Rook\u2019s own page did not say so: ' + JSON.stringify(onOwn));
+
+    /* 5 — a real page loads in the same window, through the same path: the window is not a dead end */
+    server = http.createServer(function (req, res) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end('<!doctype html><title>a page</title><p>the page arrived</p>');
+    });
+    await new Promise(function (r) { server.listen(0, '127.0.0.1', r); });
+    const good = 'http://127.0.0.1:' + server.address().port + '/page';
+    const loaded = JSON.parse(await app.js('window.rook.reader.navigate({url:' + JSON.stringify(good) + '})' +
+      '.then(function(r){return JSON.stringify(r)})'));
+    if (!loaded.ok) throw new Error('a page that answers was refused: ' + JSON.stringify(loaded));
+    const arrived = await reader.waitFor('(function(){var t=(document.body&&document.body.innerText||"");' +
+      'return t.indexOf("the page arrived")>=0?t:"";})()', 20000);
+    if (!arrived) throw new Error('the page never drew in the reader window: ' + JSON.stringify(String(await reader.text()).slice(0, 200)));
+    reader.close();
+  } finally {
+    if (server) { try { server.close(); } catch (e) {} }
+    app.close();
+  }
+});
+
+
+/* ------------------------------------------------------------------ the passwords Rook holds
+   The vault is driven through the same call the screen makes, against a stand-in that speaks the
+   PowerShell script's protocol. What is proved: the password is used to sign in, it is stored and
+   forgotten, a wrong password is named, and the value appears in no log, no record and no list. */
+function walk(dir, out) {
+  out = out || [];
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch (e) { return out; }
+  for (const n of names) {
+    const p = path.join(dir, n);
+    let st = null;
+    try { st = fs.statSync(p); } catch (e) { continue; }
+    if (st.isDirectory()) walk(p, out); else if (st.isFile()) out.push(p);
+  }
+  return out;
+}
+
+function vaultSetup() {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rook-vault-'));
+  process.env.ROOK_VAULT_EXE = path.join(__dirname, 'fake-vault.js');
+  process.env.ROOK_FAKE_VAULT_DIR = dir;
+  try { fs.chmodSync(path.join(__dirname, 'fake-vault.js'), 0o755); } catch (e) {}
+  return dir;
+}
+
+function signInServer(reply) {
+  const http = require('http');
+  const seen = { posts: [], pages: 0 };
+  const server = http.createServer(function (req, res) {
+    let body = '';
+    req.on('data', function (d) { body += d; });
+    req.on('end', function () {
+      if (req.method === 'POST') {
+        seen.posts.push(body);
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(reply === 'refuse'
+          ? '<!doctype html><title>Instagram</title><form><input type="password" name="password"></form>' +
+            '<p>Wrong password. Try again.</p>'
+          : '<!doctype html><title>Instagram</title><p>Signed in</p><p>Reach 12,480</p>');
+      }
+      seen.pages += 1;
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end('<!doctype html><title>Instagram</title><h2>Log in</h2>' +
+        '<form method="post" action="/instagram/login">' +
+        '<input type="text" name="username" autocomplete="username">' +
+        '<input type="password" name="password">' +
+        '<button type="submit">Log in</button></form>');
+    });
+  });
+  return { server: server, seen: seen };
+}
+
+test('vault: a stored password signs in, and the value is in no log, no record and no list', async function () {
+  const http = require('http');
+  const SECRET = 'r00k-test-' + Date.now() + '-pw';
+  const dir = vaultSetup();
+  const srv = signInServer('accept');
+  await new Promise(function (r) { srv.server.listen(0, '127.0.0.1', r); });
+  process.env.ROOK_READER_SIGNIN_BASE = 'http://127.0.0.1:' + srv.server.address().port;
+  const app = await boot({ fixture: FIXTURE });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
+    /* stored through the same channel the screen uses */
+    const put = JSON.parse(await app.js('window.rook.vault.put({platform:"instagram",username:"mohammed",password:' +
+      JSON.stringify(SECRET) + '}).then(function(r){return JSON.stringify(r)})'));
+    if (!put.ok) throw new Error('the password was not stored: ' + JSON.stringify(put));
+    if (JSON.stringify(put).indexOf(SECRET) >= 0) throw new Error('storing it echoed the value back to the screen');
+
+    const opened = JSON.parse(await app.js('window.rook.reader.open({}).then(function(r){return JSON.stringify(r)})'));
+    if (!opened.ok) throw new Error('the reader window did not open: ' + JSON.stringify(opened));
+
+    const signed = JSON.parse(await app.js('window.rook.reader.signin({platform:"instagram"})' +
+      '.then(function(r){return JSON.stringify(r)})'));
+    if (!signed.ok) throw new Error('the sign-in did not go through: ' + JSON.stringify(signed));
+    if (srv.seen.posts.length !== 1) throw new Error('the sign-in form was posted ' + srv.seen.posts.length + ' times');
+    if (srv.seen.posts[0].indexOf(encodeURIComponent(SECRET)) < 0 && srv.seen.posts[0].indexOf(SECRET) < 0) {
+      throw new Error('the password Rook holds never reached the form: ' + JSON.stringify(srv.seen.posts[0].slice(0, 200)));
+    }
+
+    /* the list he is shown: platform and account name, and nothing else */
+    const list = JSON.parse(await app.js('window.rook.vault.list().then(function(r){return JSON.stringify(r)})'));
+    if (!list.ok || !list.items.length) throw new Error('the list is empty after storing: ' + JSON.stringify(list));
+    const one = list.items.filter(function (i) { return i.platform === 'instagram'; })[0];
+    if (!one || one.username !== 'mohammed') throw new Error('the list does not name the platform and the account: ' + JSON.stringify(list.items));
+    if (JSON.stringify(list).indexOf(SECRET) >= 0) throw new Error('the list carries the value');
+
+    /* and nowhere on the machine: not the log, not a record, not the vault stand-in's own list */
+    const files = walk(app.home.home);
+    for (const f of files) {
+      const text = fs.readFileSync(f, 'utf8');
+      if (text.indexOf(SECRET) >= 0 && f.indexOf('vault.json') < 0) {
+        throw new Error('the password was written to ' + f);
+      }
+    }
+    const log = fs.readFileSync(path.join(app.home.data, 'startup.log'), 'utf8');
+    if (log.indexOf(SECRET) >= 0) throw new Error('the password is in the startup log');
+    if (!/vault: a password for instagram was stored/.test(log)) throw new Error('the log does not record that a password was stored');
+    if (!/signed in on instagram with the stored password/.test(log)) throw new Error('the log does not record the sign-in');
+  } finally {
+    delete process.env.ROOK_VAULT_EXE;
+    delete process.env.ROOK_FAKE_VAULT_DIR;
+    delete process.env.ROOK_READER_SIGNIN_BASE;
+    try { srv.server.close(); } catch (e) {}
+    app.close();
+  }
+});
+
+test('vault: forgetting a password removes it, and the list says so', async function () {
+  const dir = vaultSetup();
+  const app = await boot({ fixture: FIXTURE });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
+    const put = JSON.parse(await app.js('window.rook.vault.put({platform:"tiktok",username:"mh",password:"another-secret"})' +
+      '.then(function(r){return JSON.stringify(r)})'));
+    if (!put.ok) throw new Error('the password was not stored: ' + JSON.stringify(put));
+    const before = JSON.parse(await app.js('window.rook.vault.list().then(function(r){return JSON.stringify(r)})'));
+    if (!before.items.some(function (i) { return i.platform === 'tiktok'; })) throw new Error('the stored password is not in the list');
+    const gone = JSON.parse(await app.js('window.rook.vault.remove("tiktok").then(function(r){return JSON.stringify(r)})'));
+    if (!gone.ok) throw new Error('forgetting failed: ' + JSON.stringify(gone));
+    const after = JSON.parse(await app.js('window.rook.vault.list().then(function(r){return JSON.stringify(r)})'));
+    if (after.items.some(function (i) { return i.platform === 'tiktok'; })) throw new Error('the forgotten password is still listed');
+    const store = JSON.parse(fs.readFileSync(path.join(dir, 'vault.json'), 'utf8'));
+    if (store['Rook:tiktok']) throw new Error('the forgotten password is still in the vault');
+    /* forgetting one that is not there says so, rather than pretending */
+    const again = JSON.parse(await app.js('window.rook.vault.remove("tiktok").then(function(r){return JSON.stringify(r)})'));
+    if (again.ok !== false || !again.why) throw new Error('forgetting a password that is not there said nothing: ' + JSON.stringify(again));
+  } finally {
+    delete process.env.ROOK_VAULT_EXE;
+    delete process.env.ROOK_FAKE_VAULT_DIR;
+    app.close();
+  }
+});
+
+test('vault: a wrong password is a named failure on the window, not a silent one', async function () {
+  const SECRET = 'wrong-one-' + Date.now();
+  const dir = vaultSetup();
+  const srv = signInServer('refuse');
+  await new Promise(function (r) { srv.server.listen(0, '127.0.0.1', r); });
+  process.env.ROOK_READER_SIGNIN_BASE = 'http://127.0.0.1:' + srv.server.address().port;
+  const app = await boot({ fixture: FIXTURE });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
+    await app.js('window.rook.vault.put({platform:"instagram",username:"mohammed",password:' + JSON.stringify(SECRET) + '})');
+    await app.js('window.rook.reader.open({})');
+    const reader = await app.attach(function (t) { return String(t.url).indexOf('index.html') < 0; }, 20000);
+    if (!reader) throw new Error('the reader window never appeared');
+    const r = JSON.parse(await app.js('window.rook.reader.signin({platform:"instagram"})' +
+      '.then(function(x){return JSON.stringify(x)})'));
+    if (r.ok !== false) throw new Error('a refused password was reported as a sign-in: ' + JSON.stringify(r));
+    if (!r.refused_password) throw new Error('the refusal does not say the password was refused: ' + JSON.stringify(r));
+    if (!/refused the password/i.test(r.why || '')) throw new Error('the failure does not name what happened: ' + JSON.stringify(r.why));
+    if ((r.why || '').indexOf('instagram') < 0) throw new Error('the failure does not name the platform');
+    const said = await reader.waitFor('(function(){var t=(document.body&&document.body.innerText||"");' +
+      'return /refused/i.test(t)?t:"";})()', 15000);
+    if (!said) throw new Error('the window says nothing about the refused password');
+    if (String(said).indexOf(SECRET) >= 0) throw new Error('the failure page carries the password');
+    const log = fs.readFileSync(path.join(app.home.data, 'startup.log'), 'utf8');
+    if (log.indexOf(SECRET) >= 0) throw new Error('the refused password is in the log');
+  } finally {
+    delete process.env.ROOK_VAULT_EXE;
+    delete process.env.ROOK_FAKE_VAULT_DIR;
+    delete process.env.ROOK_READER_SIGNIN_BASE;
+    try { srv.server.close(); } catch (e) {}
+    app.close();
+  }
 });
 
 /* 6 — a swap helper that cannot start is a failure, not a promise */

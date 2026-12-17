@@ -22,7 +22,7 @@ const ELECTRON_VERSION = process.env.ROOK_ELECTRON || '45.6.2';
 const ELECTRON_URL = 'https://github.com/electron/electron/releases/download/v' +
   ELECTRON_VERSION + '/electron-v' + ELECTRON_VERSION + '-win32-x64.zip';
 
-const APP_FILES = ['main.js', 'preload.js', 'updater.js', 'bridge.js', 'worker.js', 'monitor.js', 'package.json', 'VERSION',
+const APP_FILES = ['main.js', 'preload.js', 'updater.js', 'bridge.js', 'worker.js', 'monitor.js', 'vault.js', 'signin.js', 'package.json', 'VERSION',
                    'ui', 'seed', 'brand-src', 'platforms', 'tools', 'core'];
 
 function log(m) { console.log('[build] ' + m); }
