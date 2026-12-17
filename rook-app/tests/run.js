@@ -798,6 +798,10 @@ test('layers: the prompts come from every table, two types differ, a thin type s
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_layer_prompts.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
 });
+test('layers: every prompt says it is this layer, names one action, and its question is the only one', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_layer_role.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
 test('rooklib: the gate names the rules it could not read and where each one comes from', function () {
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_gate_inputs.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));

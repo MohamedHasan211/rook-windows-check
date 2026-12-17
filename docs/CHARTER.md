@@ -197,7 +197,7 @@ He accepted this by using it: the next instruction was to take another type and 
 
 ### 3.2 The six parts of a layer prompt
 
-Every layer's prompt has six parts and nothing else. `main → him, 16 Dec 20:43, verbatim`
+Every layer's prompt has one short opening block and then six parts, and nothing else. The six parts are `main → him, 16 Dec 20:43, verbatim`; the block is `main → builder, 17 Dec 14:21`.
 
 1. **Role** — what it produces, in what form, and nothing else.
 2. **Input** — what it may read: only the layers already decided, and it may not read the ones after it.
@@ -210,6 +210,12 @@ Every layer's prompt has six parts and nothing else. `main → him, 16 Dec 20:43
 
 - Every layer has a measured target: "stops the scroll", "carries the claim", "fits the space". Not "is nice".
 - The prompt asks for the candidate **with its reason**, so the check judges the reason and not the taste. A prompt that asks for the result without the reason has nothing guaranteeing it is right.
+
+**The opening block, and why it is there.** The prompt used to open straight into the six parts. On 17 December he took the prompt for layer 1 of 24 of a Facebook photo post — the pillar layer — into a model, and the model did not act as the layer: it asked what he wanted done with the specification, offering to review it, turn it into an implementation, or use it to check a pillar selection. A second model described what the layer checks. The specification was complete and said nothing about being a job, so it read as a document to discuss. `main → builder, 17 Dec 14:21, from his first use of the prompt`
+
+The block is four lines, between the two identifying lines the screen reads and part 1: that the prompt is this layer of one piece; the one thing to do in this turn, named from the layer's own decider — his answer, the layer's output, or a proposal he confirms; the layer's own question, quoted, as the only question put to him; and the refusal — do not describe the specification back, do not ask what he wants done with it, do not offer him options about it. The six parts behind it are unchanged. `main → builder, 17 Dec 14:21`
+
+**Testable consequence, and this is a test, not a claim:** `tests/py/test_layer_role.py` reads the prompt Rook generates for every one of the 1,762 layers, and fails unless it carries the opening, names the one action, puts the layer's own question as the only question in the block, and forbids the offer to review the specification. The same prompt with the block cut out must fail the same checks, or the test proves nothing: that is the control, and it runs every time. `built and run, 17 Dec`
 
 ### 3.3 The preparation line
 
