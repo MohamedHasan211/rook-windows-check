@@ -2525,6 +2525,27 @@ function screenSetup() {
     } }, ['Install it']));
   }
   s.appendChild(uc);
+  /* the stores already on his machine: read as they stand, and the one step where one is needed */
+  const lc = el('div', { class: 'card', id: 'localCard' });
+  lc.appendChild(el('h2', { text: 'What is already on this machine' }));
+  lc.appendChild(el('p', { class: 'hint', text:
+    'Rook reads what is readable as it stands. Where Windows or an app needs one step, the step is ' +
+    'written here as something to do. Nothing here writes to any of these stores.' }));
+  lc.appendChild(el('div', { class: 'row' }, [
+    el('button', { class: 'btn', type: 'button', id: 'localLook',
+                   onclick: function () { return lookAtMachine(); } }, ['Look at this machine'])]));
+  if (S.local && S.local.stores) {
+    lc.appendChild(el('p', { class: 'src', id: 'localLine', text: S.local.why }));
+    (S.local.stores || []).forEach(function (st) {
+      lc.appendChild(el('div', { class: 'prow', id: 'localStore_' + st.id }, [
+        el('div', { class: 'src', text: st.label + ' · ' + (st.there ? ((st.kindWords || st.kind) + (st.readable ? ' · readable' : '')) : 'not on this machine') }),
+        el('div', { class: 'hint', text: st.readable ? ('It reads: ' + st.reads + '. It cannot read: ' + st.cannot + '.') : st.step })]));
+    });
+    if (S.local.exports) {
+      lc.appendChild(el('p', { class: 'src', id: 'localExports', text: S.local.exports.why }));
+    }
+  }
+  s.appendChild(lc);
   return s;
 }
 
@@ -2568,6 +2589,14 @@ async function loadKitFolder() {
   S.kitLoaded = r;
   await loadStrategy();
   toast('Brand loaded: ' + r.name + '.');
+}
+
+/* What is already on this machine: the stores, what is readable as it stands, and the one step where
+   Windows or an app needs one - written as something to do, never as a limit. */
+async function lookAtMachine() {
+  S.local = await route('local', { action: 'probe' });
+  render();
+  toast((S.local && S.local.why) || 'Looked.');
 }
 
 async function decideRule(rule, yes) {

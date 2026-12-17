@@ -33,6 +33,8 @@ for need in ("screenStrategy", "id: 'strategyCard_'", "id: 'strategyQ_'", "id: '
 check("['strategy', 'Strategy']" in APP, 'the strategy screen is not in the way in')
 check('What needs writing again' in APP and 'now need writing again' in APP,
       'the screen does not say what a chapter change left behind')
+for need in ("id: 'localCard'", "id: 'localLook'", "action: 'probe'", "id: 'localStore_'"):
+    check(need in APP, 'the local store card is missing %s' % need)
 for need in ("id: 'strategyImport'", "id: 'importZip'", "id: 'importFolder'", "id: 'importKit'",
              "action: 'import-strategy'", "action: 'load-kit'", "id: 'trackCard_'",
              "id: 'importState'"):

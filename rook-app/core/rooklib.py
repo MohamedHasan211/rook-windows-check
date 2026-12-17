@@ -4632,6 +4632,26 @@ def dispatch(path, payload):
                                        'aim': _begun['piece'].get('aim')})
         return _json_passthrough(_begun)
 
+    if path == '/api/local':
+        # What is already on his machine: the stores, what is readable as it stands, and the one step
+        # where Windows or an app needs one. Reading only - every database is opened read-only.
+        import local_stores
+        action = str(payload.get('action') or 'probe').strip()
+        if action == 'probe':
+            got = local_stores.probe()
+            got['exports'] = local_stores.exports()
+            return _json_passthrough(got)
+        if action == 'read-whatsapp':
+            return _json_passthrough(local_stores.read_whatsapp_export(payload.get('path')))
+        if action == 'read-telegram':
+            return _json_passthrough(local_stores.read_telegram_export(payload.get('path')))
+        if action == 'read-mail':
+            return _json_passthrough(local_stores.read_mbox(payload.get('path')))
+        if action == 'read-sqlite':
+            return _json_passthrough(local_stores.read_sqlite(payload.get('path'),
+                                                              payload.get('query') or ''))
+        return _json_passthrough({'ok': False, 'why': 'There is no local action called %r.' % action})
+
     if path == '/api/police':
         # The brand police: the published posts the reader read, checked against the chapters. The dry
         # run comes first - nothing alerts until he has accepted a rule - and a rule this build cannot
