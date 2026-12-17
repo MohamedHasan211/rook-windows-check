@@ -33,11 +33,16 @@ def _clean(v, n=80):
     return re.sub(r'\s+', ' ', str(v or '')).strip()[:n]
 
 
-def pid_for(piece_type, platform, pillar, topic):
-    """A stable id for one piece of one type, on one platform, on one subject. The same pick twice
-    is the same piece, so an answer recorded once is found again."""
+def pid_for(piece_type, platform, pillar, topic, aim=''):
+    """A stable id for one piece of one type, on one platform, on one subject, for one aim. The same
+    pick twice is the same piece, so an answer recorded once is found again.
+
+    The aim is part of the id because he posts many times a day on the same subject with a different
+    aim each time: two aims on one subject are two posts, and opening the second must not write over
+    the first one's answers. A piece opened with no aim keeps the id it had before aims were part of
+    it."""
     seed = '|'.join([_clean(piece_type).lower(), _clean(platform).lower(),
-                     _clean(pillar), _clean(topic)])
+                     _clean(pillar), _clean(topic)] + ([_clean(aim, 120)] if _clean(aim) else []))
     slug = re.sub(r'[^a-z0-9]+', '-', seed.lower()).strip('-')[:32] or 'piece'
     # the slug keeps the piece readable in the folder; the hash keeps two picks apart when the slug
     # cannot carry them (his pillar and topic ids are Arabic, and they do not survive a slug)
@@ -49,9 +54,12 @@ def path(pid):
 
 
 def new(piece_type, platform='', pillar='', topic='', identity='personal', format_id='',
-        pid=None, subject='', pillar_name='', topic_name=''):
-    """A piece with nothing answered yet. The subject is his topic's wording where the record has it."""
-    return {'pid': pid or pid_for(piece_type, platform, pillar, topic),
+        pid=None, subject='', pillar_name='', topic_name='', aim=''):
+    """A piece with nothing answered yet. The subject is his topic's wording where the record has it,
+    and the aim is the one he picked from the list, kept so the same aim on the same subject is the
+    same piece and a different aim is a different post."""
+    return {'pid': pid or pid_for(piece_type, platform, pillar, topic, aim),
+            'aim': _clean(aim, 120),
             'piece_type': _clean(piece_type), 'platform': _clean(platform),
             'format': _clean(format_id), 'identity': _clean(identity),
             'pillar': _clean(pillar, 20), 'topic': _clean(topic, 40),

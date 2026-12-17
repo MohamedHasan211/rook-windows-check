@@ -4534,15 +4534,23 @@ def dispatch(path, payload):
         # The way in: four plain questions in order, the picks in English, ideas when he has none, and
         # a piece opened only when all four are answered. Nothing here touches the network: the only
         # step that needs one is pasting the prompt into a model, and that is his.
-        import start_flow, topics as topic_ideas
+        import start_flow, topics as topic_ideas, aims as aim_list
         action = str(payload.get('action') or 'steps').strip()
         _pil = pillars_data().get('pillars') or []
         _rend = read_json(RENDERINGS_PATH, {}) or {}
         if action == 'steps':
             _cfg = load_config() or {}
             _kit = brand_kit.summary(brand_kit.load(_cfg.get('brand_kit'))) if _cfg.get('brand_kit') else []
-            return _json_passthrough({'ok': True, 'steps': start_flow.steps(PLATFORMS, _pil, _rend),
+            return _json_passthrough({'ok': True,
+                                      'steps': start_flow.steps(PLATFORMS, _pil, _rend,
+                                                                aim_list.all_aims()),
                                       'brand': _kit})
+        if action == 'aims':
+            # the aims are a list he picks from and searches, not a sentence he has to invent
+            return _json_passthrough(aim_list.state())
+        if action == 'add-aim':
+            # an aim that is not in the list is kept for next time, and the same aim twice is one aim
+            return _json_passthrough(aim_list.add(payload.get('aim')))
         if action == 'ideas':
             _theme = str(payload.get('theme') or (load_config() or {}).get('month_theme') or '').strip()
             return _json_passthrough({'ok': True,
