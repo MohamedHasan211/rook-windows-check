@@ -967,7 +967,7 @@ function screenPiece() {
   const kitIn = A.phase === 'loaded';
   /* a draw that lands before the start answer, with nothing on its way, asks for it: the card must
      end up saying something true about the folder, not sit on "reading" because the draw came first */
-  if (A.phase === 'reading' && !S.start && !S.aimsAsking) {
+  if ((A.phase === 'reading' || A.phase === 'failed') && !S.start && !S.aimsAsking) {
     S.aimsAsking = true;
     loadLayers().then(function () { S.aimsAsking = false; render(); },
                       function () { S.aimsAsking = false; render(); });
@@ -3148,9 +3148,12 @@ function aimsHint(phase, why) {
          'in on the Strategy screen and this card opens.' + (why ? ' ' + why : '');
 }
 function aimsStateFrom(start) {
-  const steps = (start && start.steps) || [];
-  if (!steps.length) return { phase: 'reading', why: '', hint: aimsHint('reading', ''),
-                              tree: [], aims: [], earlier: [] };
+  /* no answer yet is "reading"; an answer that came back with nothing in it is a failure with its
+     reason, because waiting for ever is not a state the card can say */
+  if (!start) return { phase: 'reading', why: '', hint: aimsHint('reading', ''),
+                       tree: [], aims: [], earlier: [] };
+  const steps = start.steps || [];
+  if (!steps.length) return aimsStateFailed(start.why || 'The four questions came back empty.');
   const aimStep = steps.filter(function (x) { return x.id === 'aim'; })[0] || {};
   const phase = aimStep.aim_loaded ? 'loaded' : 'none';
   return { phase: phase, why: aimStep.aim_gate || '', hint: aimsHint(phase, aimStep.aim_gate || ''),
