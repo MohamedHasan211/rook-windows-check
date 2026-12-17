@@ -99,12 +99,13 @@ def kit_id(folder):
     return {'kit': name, 'kit_sha': hashlib.sha1(raw).hexdigest()[:12]}
 
 
-def _row(aim, source, parent='', kit='', kit_sha='', added_on='', used_on=''):
+def _row(aim, source, parent='', kit='', kit_sha='', added_on='', used_on='', derived_from=None):
     text = _norm(aim)
     return {'id': aim_id(text), 'aim': text, 'parent': str(parent or ''),
             'source': source if source in SOURCE_TEXT else HIS,
             'kit': str(kit or ''), 'kit_sha': str(kit_sha or ''),
-            'added_on': str(added_on or ''), 'used_on': str(used_on or '')}
+            'added_on': str(added_on or ''), 'used_on': str(used_on or ''),
+            'derived_from': {str(k): int(v) for k, v in (derived_from or {}).items()}}
 
 
 def _read():
@@ -132,7 +133,8 @@ def _read():
             src = HIS
         out.append(_row(text, src, r.get('parent') or r.get('parent_id') or '',
                         r.get('kit') or '', r.get('kit_sha') or '',
-                        r.get('added_on') or '', r.get('used_on') or ''))
+                        r.get('added_on') or '', r.get('used_on') or '',
+                        r.get('derived_from') or {}))
     return out
 
 
@@ -317,7 +319,7 @@ def add(aim, parent='', kit=None):
             'tree': tree(kit)['groups'], 'aims': all_aims(kit)}
 
 
-def add_generated(rows, kit=None, parent=''):
+def add_generated(rows, kit=None, parent='', derived_from=None):
     """Keep aims the model generated from the brand. Not wired to a model: this is the door it will
     come through, and the record it leaves - which kit, and under which main aim.
 
@@ -343,7 +345,7 @@ def add_generated(rows, kit=None, parent=''):
             continue
         prow = next((r for r in have if r['aim'].lower() == par.lower()), None) if par else None
         row = _row(text, GENERATED, (prow or {}).get('id') or '', kit_name, kit_sha,
-                   time.strftime('%Y-%m-%d'))
+                   time.strftime('%Y-%m-%d'), derived_from=derived_from)
         have.append(row)
         kept.append(row)
     if kept:

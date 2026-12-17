@@ -1,0 +1,343 @@
+# -*- coding: utf-8 -*-
+"""The brand strategy document inside Rook: eight chapters, their versions, and what derived from them.
+
+His rule, in his words: the brand strategy document lives inside Rook, Rook keeps it and studies it, and
+everything in Rook is determined and updated from it. So the document is not a page he reads once; it
+is the thing the aims, the themes, the tone and the checks are written out of.
+
+The eight chapters are fixed: the ICP, positioning, the personas, the messaging, the proof, the
+competitors, the tone, the plan. Channel strategy, the goals and the number chain, and volume and
+cadence are content inside the plan - they are not chapters of their own.
+
+A chapter is never one editable field. It is a list of versions, each with its number, its date, where
+its content came from, and who wrote it. A chapter with no version is empty: it says so, it carries the
+one question that would fill it, and nothing is derived from it - not by a direct call and not from
+the aim path or the theme path, which are the two places he will meet it first.
+
+Everything that comes out of the document records which chapter version it read. When a chapter moves
+on, what read the old version is marked stale - kept, never deleted, and named with the chapter that
+moved and the version it moved from - so the screen can say what needs regenerating. A chapter change
+marks; it never rewrites anything by itself.
+"""
+import hashlib
+import json
+import os
+import time
+
+DATA_DIR = os.environ.get('ROOK_DATA') or os.path.join(os.path.expanduser('~'), 'Rook')
+STORE = os.path.join(DATA_DIR, 'strategy.json')
+LEDGER = os.path.join(DATA_DIR, 'derivations.jsonl')
+
+CHAPTERS = ('icp', 'positioning', 'personas', 'messaging', 'proof', 'competitors', 'tone', 'plan')
+
+NAMES = {
+    'icp': 'The ICP',
+    'positioning': 'Positioning',
+    'personas': 'The personas',
+    'messaging': 'The messaging',
+    'proof': 'The proof',
+    'competitors': 'The competitors',
+    'tone': 'The tone',
+    'plan': 'The plan',
+}
+
+# One question per chapter, in plain words: what would fill it. An empty chapter asks this and nothing
+# else, so he is never asked to write a document, only to answer a question.
+QUESTIONS = {
+    'icp': 'Who is this brand for, and who is it not for?',
+    'positioning': 'What does this brand do that nobody else does, in one sentence?',
+    'personas': 'Who is the person this brand speaks to: their situation, what they want, what they '
+                'fear, and the words they use?',
+    'messaging': 'What are the three things this brand always says, and the one thing it never says?',
+    'proof': 'What proof does this brand have, and what proof does it not have yet?',
+    'competitors': 'Who is this brand compared with, and what is different about it?',
+    'tone': 'How does this brand sound when it is warm, and how does it sound when it is formal?',
+    'plan': 'What goes out, where, how often, and what is it meant to do?',
+}
+
+SOURCES = ('he wrote it', 'imported', 'generated', 'learned from replies')
+
+EMPTY = 'empty'
+WRITTEN = 'written'
+CONFIRMED = 'confirmed'
+
+
+def _now():
+    return time.strftime('%Y-%m-%d %H:%M')
+
+
+def _read(path, default):
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def _write(path, obj):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(obj, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
+def _sha(kit):
+    """The kit fingerprint: a kit record, a folder, or a bare fingerprint."""
+    if isinstance(kit, dict):
+        if 'kit_sha' in kit:
+            return str(kit.get('kit_sha') or '')
+        return ''
+    if kit and os.path.isdir(str(kit)):
+        from brand_kit import load as load_kit
+        got = load_kit(str(kit))
+        if not got.get('ok'):
+            return ''
+        with open(os.path.join(str(kit), 'brand.json'), 'rb') as f:
+            return hashlib.sha1(f.read()).hexdigest()[:12]
+    return str(kit or '')
+
+
+def _docs():
+    return _read(STORE, {}) or {}
+
+
+def _blank(sha):
+    return {'kit_sha': sha, 'chapters': {c: {'versions': [], 'confirmed': False} for c in CHAPTERS},
+            'created': _now()}
+
+
+def _doc(sha, create=False):
+    docs = _docs()
+    got = docs.get(sha)
+    if got is None and create:
+        got = _blank(sha)
+        docs[sha] = got
+        _write(STORE, docs)
+    return got
+
+
+def _chapter_view(cid, raw):
+    versions = list((raw or {}).get('versions') or [])
+    cur = versions[-1] if versions else None
+    status = EMPTY if not cur else (CONFIRMED if (raw or {}).get('confirmed') else WRITTEN)
+    out = {'id': cid, 'name': NAMES.get(cid, cid), 'status': status,
+           'current': (cur or {}).get('n') or 0, 'at': (cur or {}).get('at') or '',
+           'source': (cur or {}).get('source') or '', 'body': (cur or {}).get('body') or '',
+           'by': (cur or {}).get('by') or '', 'versions': versions,
+           'question': QUESTIONS.get(cid, '')}
+    if not cur:
+        out['says'] = ('This chapter is empty. It is filled by answering: %s' % out['question'])
+    return out
+
+
+def state(kit=None):
+    """The eight chapters as they stand for this brand, empty ones included, with their questions."""
+    sha = _sha(kit)
+    doc = _doc(sha) if sha else None
+    chapters = []
+    if not sha:
+        # no kit, no document: eight empty chapters would invite writing into nothing
+        return {'ok': True, 'kit_sha': '', 'loaded': False, 'chapters': [], 'empty': list(CHAPTERS),
+                'counts': {'empty': len(CHAPTERS), 'written': 0, 'confirmed': 0},
+                'why': 'No brand kit is loaded, so there is no strategy document yet.'}
+    for cid in CHAPTERS:
+        raw = (doc or {}).get('chapters', {}).get(cid)
+        chapters.append(_chapter_view(cid, raw))
+    empty = [c['id'] for c in chapters if c['status'] == EMPTY]
+    return {'ok': True, 'kit_sha': sha, 'loaded': bool(sha), 'chapters': chapters,
+            'empty': empty, 'counts': {'empty': len(empty), 'written': sum(
+                1 for c in chapters if c['status'] == WRITTEN),
+                'confirmed': sum(1 for c in chapters if c['status'] == CONFIRMED)},
+            'why': ('No brand kit is loaded, so there is no strategy document yet.' if not sha else '')}
+
+
+def chapter(kit, cid):
+    cid = str(cid or '').strip()
+    if cid not in CHAPTERS:
+        return {'ok': False, 'why': 'There is no chapter called %r. The chapters are: %s.'
+                                    % (cid, ', '.join(CHAPTERS))}
+    sha = _sha(kit)
+    if not sha:
+        return {'ok': False, 'loaded': False,
+                'why': 'No brand kit is loaded, so there is no strategy document to read.'}
+    doc = _doc(sha) or _blank(sha)
+    return {'ok': True, 'kit_sha': sha, 'chapter': _chapter_view(cid, doc['chapters'].get(cid))}
+
+
+def add_version(kit, cid, body, source='he wrote it', by='him'):
+    """A new version of one chapter. The old ones stay: a version is history, not an edit."""
+    cid = str(cid or '').strip()
+    if cid not in CHAPTERS:
+        return {'ok': False, 'why': 'There is no chapter called %r. The chapters are: %s.'
+                                    % (cid, ', '.join(CHAPTERS))}
+    sha = _sha(kit)
+    if not sha:
+        return {'ok': False, 'loaded': False,
+                'why': 'No brand kit is loaded, so there is nowhere to keep a chapter.'}
+    text = str(body or '').strip()
+    if not text:
+        return {'ok': False, 'why': 'The chapter was not written: there is nothing in it. An empty '
+                                    'chapter is not a version.'}
+    docs = _docs()
+    doc = docs.get(sha) or _blank(sha)
+    raw = doc['chapters'].setdefault(cid, {'versions': [], 'confirmed': False})
+    n = (raw['versions'][-1]['n'] if raw['versions'] else 0) + 1
+    raw['versions'].append({'n': n, 'at': _now(),
+                            'source': source if source in SOURCES else 'he wrote it',
+                            'body': text, 'by': str(by or 'him')})
+    # a new version is not confirmed: he confirms the words he has read
+    raw['confirmed'] = False
+    docs[sha] = doc
+    _write(STORE, docs)
+    return {'ok': True, 'kit_sha': sha, 'chapter': _chapter_view(cid, raw),
+            'stale': needs_regenerating(kit)}
+
+
+def confirm(kit, cid, n=None):
+    """He has read this version and it is his. Confirming marks the current version, nothing else."""
+    sha = _sha(kit)
+    if not sha:
+        return {'ok': False, 'why': 'No brand kit is loaded, so there is no chapter to confirm.'}
+    docs = _docs()
+    doc = docs.get(sha) or _blank(sha)
+    raw = doc['chapters'].get(str(cid or '').strip())
+    if not raw or not raw.get('versions'):
+        return {'ok': False, 'why': 'That chapter is empty, so there is nothing to confirm yet.'}
+    cur = raw['versions'][-1]['n']
+    if n is not None and int(n) != cur:
+        return {'ok': False, 'why': 'Version %s is not the current one (%s), so it was not confirmed.'
+                                    % (n, cur)}
+    raw['confirmed'] = True
+    docs[sha] = doc
+    _write(STORE, docs)
+    return {'ok': True, 'chapter': _chapter_view(str(cid), raw)}
+
+
+def versions(kit):
+    """The chapter versions a derivation reads right now, or the ones that are missing."""
+    got = state(kit)
+    have, missing = {}, []
+    for c in got['chapters']:
+        if c['status'] == EMPTY:
+            missing.append({'chapter': c['id'], 'question': c['question']})
+        else:
+            have[c['id']] = c['current']
+    return have, missing
+
+
+def require(kit, ids, used_as=None):
+    """Whether a derivation may run: every chapter it needs has a version.
+
+    This is the door the aim path and the theme path go through, so an empty chapter stops them with
+    the question that fills it, rather than letting them derive from nothing."""
+    ids = [str(x) for x in (ids or [])]
+    sha = _sha(kit)
+    if not sha:
+        return {'ok': False, 'loaded': False, 'missing': [],
+                'why': 'No brand kit is loaded, so there is no strategy document to derive from.'}
+    have, missing = versions(kit)
+    gone = [m for m in missing if m['chapter'] in ids]
+    if gone:
+        return {'ok': False, 'missing': gone, 'have': have,
+                'why': 'The strategy document is not ready: %s. %s'
+                       % (', '.join(m['chapter'] for m in gone),
+                          ' '.join(m['question'] for m in gone))}
+    out = {'ok': True, 'have': {k: v for k, v in have.items() if k in ids}, 'used_as': []}
+    if used_as:
+        # a derivation that used one chapter in place of another says so, with the version it read
+        for stand_in, for_what in used_as.items():
+            if stand_in not in have:
+                return {'ok': False, 'missing': [{'chapter': stand_in,
+                                                  'question': QUESTIONS.get(stand_in, '')}],
+                        'why': 'The chapter standing in for %s is empty, so nothing can be derived '
+                               'from it.' % for_what}
+            out['used_as'].append({'chapter': stand_in, 'version': have[stand_in],
+                                   'used_as': str(for_what)})
+    return out
+
+
+def stale(chapters, kit):
+    """Whether a derivation's recorded chapter versions are still the current ones.
+
+    Returns what moved, and nothing when it all still stands."""
+    if not chapters:
+        return []
+    have, _missing = versions(kit)
+    moved = []
+    for cid, n in sorted((chapters or {}).items()):
+        cur = have.get(cid, 0)
+        if cur != n:
+            moved.append({'chapter': cid, 'recorded': n, 'current': cur})
+    return moved
+
+
+def record(kind, ident, kit, chapters, used_as=None, extra=None):
+    """One line for one derived thing: what it is, and which chapter versions it read.
+
+    The composed prompt is not stored, so this line is what keeps its derivation: the prompt's hash is
+    in extra, and the chapter versions are here."""
+    sha = _sha(kit)
+    line = {'at': _now(), 'kind': str(kind), 'id': str(ident), 'kit_sha': sha,
+            'chapters': {str(k): int(v) for k, v in (chapters or {}).items()},
+            'used_as': list(used_as or []), 'extra': dict(extra or {})}
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(LEDGER, 'a', encoding='utf-8') as f:
+        f.write(json.dumps(line, ensure_ascii=False) + '\n')
+    return line
+
+
+def _lines():
+    out = []
+    try:
+        with open(LEDGER, encoding='utf-8') as f:
+            for raw in f:
+                raw = raw.strip()
+                if not raw:
+                    continue
+                try:
+                    out.append(json.loads(raw))
+                except ValueError:
+                    continue
+    except OSError:
+        return []
+    return out
+
+
+def derived(kit=None):
+    """Every derived thing, newest line per thing, with whether its chapters have moved since."""
+    sha = _sha(kit) if kit is not None else ''
+    latest, order = {}, []
+    for line in _lines():
+        if sha and line.get('kit_sha') != sha:
+            continue
+        key = (line.get('kind'), line.get('id'))
+        prev = latest.get(key)
+        cur = dict(line)
+        if prev is not None:
+            # the older line stays in the file; this is the mark that it was written again
+            cur['superseded_by'] = line.get('at')
+            cur['previous'] = prev.get('at')
+        latest[key] = cur
+        if key not in order:
+            order.append(key)
+    out = []
+    for key in order:
+        line = dict(latest[key])
+        line['moved'] = stale(line.get('chapters'), kit) if kit is not None else []
+        line['stale'] = bool(line['moved'])
+        out.append(line)
+    return out
+
+
+def needs_regenerating(kit=None):
+    """What a chapter change left behind, grouped by the chapter that moved: the screen's list."""
+    groups = {}
+    for line in derived(kit):
+        for m in line.get('moved') or []:
+            g = groups.setdefault(m['chapter'], {'chapter': m['chapter'], 'name': NAMES.get(m['chapter'], m['chapter']),
+                                                 'current': m['current'], 'things': []})
+            g['things'].append({'kind': line.get('kind'), 'id': line.get('id'),
+                                'recorded': m['recorded'], 'at': line.get('at')})
+    out = [groups[k] for k in CHAPTERS if k in groups]
+    return {'ok': True, 'count': sum(len(g['things']) for g in out), 'groups': out}

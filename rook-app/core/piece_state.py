@@ -55,7 +55,7 @@ def path(pid):
 
 def new(piece_type, platform='', pillar='', topic='', identity='personal', format_id='',
         pid=None, subject='', pillar_name='', topic_name='', aim='', aim_id='', aim_parent='',
-        kit='', kit_sha=''):
+        kit='', kit_sha='', derived_from=None):
     """A piece with nothing answered yet. The subject is his topic's wording where the record has it,
     and the aim is the one he picked from the list, kept so the same aim on the same subject is the
     same piece and a different aim is a different post."""
@@ -63,6 +63,7 @@ def new(piece_type, platform='', pillar='', topic='', identity='personal', forma
             'aim': _clean(aim, 120), 'aim_id': _clean(aim_id, 40),
             'aim_parent': _clean(aim_parent, 40), 'kit': _clean(kit, 80),
             'kit_sha': _clean(kit_sha, 40),
+            'derived_from': {str(k): int(v) for k, v in (derived_from or {}).items()},
             'piece_type': _clean(piece_type), 'platform': _clean(platform),
             'format': _clean(format_id), 'identity': _clean(identity),
             'pillar': _clean(pillar, 20), 'topic': _clean(topic, 40),

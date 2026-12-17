@@ -144,6 +144,7 @@ def begin(answers, platforms=None, pillars=None, renderings=None, aim_state=None
                             aim_parent=str(answers.get('aim_parent') or '').strip(),
                             kit=str(answers.get('kit') or '').strip(),
                             kit_sha=str(answers.get('kit_sha') or '').strip(),
+                            derived_from=answers.get('derived_from') or {},
                             pillar_name=subjects.get(pillar, ''),
                             topic_name=labels.get(topic, ''))
     piece_state.save(piece)
