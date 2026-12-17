@@ -1871,17 +1871,17 @@ function swapRun(opts) {
   fs.writeFileSync(stub, '@exit /b 0\r\n', 'utf8');
   fs.writeFileSync(u.pendingFile(res), String(Date.now()) + ' 9.9.9', 'utf8');
   const fake = path.join(base, 'Rook.exe');
-  fs.copyFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe'), fake);
+  fs.copyFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'ping.exe'), fake);
   /* a bare cmd that waits for input: one process named Rook.exe and no child, so nothing of its
      own outlives the kill and holds the helper's pipe open */
-  const copy = spawn(fake, ['/k'], { stdio: 'ignore', windowsHide: true });
+  const copy = spawn(fake, ['-n', '300', '127.0.0.1'], { stdio: 'ignore', windowsHide: true });
   const appPid = opts.pidOfCopy ? copy.pid : 999999;
   const started = Date.now();
   let run;
   try {
     run = spawnSync('cmd.exe', ['/c', bat, res, stub, '9.9.9', String(appPid)],
       { cwd: helperDir, encoding: 'utf8', timeout: 45000, windowsHide: true,
-        env: Object.assign({}, process.env, opts.env || {}) });
+        env: Object.assign({}, process.env, { ROOK_SWAP_NOLAUNCH: '1' }, opts.env || {}) });
   } finally {
     try { copy.kill(); } catch (e) {}
   }
