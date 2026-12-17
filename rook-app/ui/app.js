@@ -2535,10 +2535,104 @@ async function runCheck() {
   render();
 }
 
+/* ------------------------------------------------------------------ the strategy document */
+
+async function loadStrategy() {
+  S.strategy = await route('strategy', { action: 'state' });
+  S.strategyNeeds = await route('strategy', { action: 'needs-regenerating' });
+  render();
+}
+
+async function saveChapter(cid) {
+  const box = document.getElementById('strategyBody_' + cid);
+  const body = box ? String(box.value || '') : '';
+  if (!body.trim()) { toast('A chapter with nothing in it is not a version.'); return; }
+  const r = await route('strategy', { action: 'add-version', chapter: cid, body: body });
+  if (!r.ok) { toast(r.why || 'The chapter was not saved.'); return; }
+  if (box) box.value = '';
+  await loadStrategy();
+  const moved = (S.strategyNeeds && S.strategyNeeds.count) || 0;
+  toast(moved ? ('Saved. ' + moved + ' thing' + (moved === 1 ? '' : 's') + ' written from the old version now need writing again.')
+              : 'Saved as version ' + r.chapter.current + '.');
+}
+
+async function confirmChapter(cid) {
+  const r = await route('strategy', { action: 'confirm', chapter: cid });
+  if (!r.ok) { toast(r.why || 'It was not confirmed.'); return; }
+  await loadStrategy();
+  toast('Confirmed: this is your words.');
+}
+
+/* The document Rook keeps and studies: eight chapters, each a version, an empty one asking its one
+   question, and what a change left needing to be written again. */
+function screenStrategy() {
+  const s = el('div', { class: 'screen' });
+  const st = S.strategy || {};
+  s.appendChild(el('h1', { text: 'The strategy document' }));
+  s.appendChild(el('p', { class: 'sub', text:
+    'Rook keeps it and everything is written out of it. Each chapter is a version with a date and a ' +
+    'source, and a change marks what was written from the old one instead of rewriting it.' }));
+  if (!st.loaded) {
+    s.appendChild(el('p', { class: 'hint', text: st.why || 'No brand kit is loaded, so there is no document yet.' }));
+    return s;
+  }
+  const counts = st.counts || {};
+  s.appendChild(el('p', { class: 'hint', id: 'strategyCounts', text:
+    (counts.empty || 0) + ' empty, ' + (counts.written || 0) + ' written, ' +
+    (counts.confirmed || 0) + ' confirmed by you.' }));
+  (st.chapters || []).forEach(function (c) {
+    const card = el('div', { class: 'card', id: 'strategyCard_' + c.id });
+    card.appendChild(el('h2', { text: c.name }));
+    card.appendChild(el('p', { class: 'src', id: 'strategyLine_' + c.id, text:
+      c.status === 'empty'
+        ? ('Empty. Version 0.')
+        : ('Version ' + c.current + ' · ' + c.at + ' · ' + c.source +
+           (c.status === 'confirmed' ? ' · confirmed by you' : ' · not confirmed yet')) }));
+    if (c.status === 'empty') {
+      card.appendChild(el('p', { class: 'hint', id: 'strategyQ_' + c.id, text: c.question }));
+    } else {
+      card.appendChild(el('p', { class: 'hint', id: 'strategyBodyView_' + c.id, text: c.body }));
+    }
+    const box = el('textarea', { id: 'strategyBody_' + c.id, rows: '3',
+                                 placeholder: c.status === 'empty' ? 'Answer the question above, in your words'
+                                                                   : 'Write a new version' });
+    box.style.cssText = 'width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff';
+    card.appendChild(box);
+    const row = el('div', { class: 'row' }, [
+      el('button', { class: 'btn', type: 'button', id: 'strategySave_' + c.id,
+                     onclick: function () { return saveChapter(c.id); } }, ['Save as a new version'])]);
+    if (c.status === 'written') {
+      row.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'strategyOk_' + c.id,
+                                     onclick: function () { return confirmChapter(c.id); } },
+                           ['This is right']));
+    }
+    card.appendChild(row);
+    s.appendChild(card);
+  });
+  const needs = S.strategyNeeds || { groups: [], count: 0 };
+  const nc = el('div', { class: 'card', id: 'strategyNeeds' });
+  nc.appendChild(el('h2', { text: 'What needs writing again' }));
+  if (!needs.count) {
+    nc.appendChild(el('p', { class: 'hint', id: 'strategyNeedsNone',
+      text: 'Nothing. Everything written so far was written from the chapters as they stand.' }));
+  } else {
+    nc.appendChild(el('p', { class: 'hint', text:
+      needs.count + ' thing' + (needs.count === 1 ? '' : 's') + ' read an older version of a chapter. ' +
+      'They are kept as they are, and nothing is rewritten by itself.' }));
+    (needs.groups || []).forEach(function (g) {
+      nc.appendChild(el('div', { class: 'aimgroup', text: g.name + ' · now version ' + g.current }));
+      nc.appendChild(el('div', { class: 'src', text:
+        g.things.map(function (t) { return t.kind + ' ' + t.id + ' (read v' + t.recorded + ')'; }).join(', ') }));
+    });
+  }
+  s.appendChild(nc);
+  return s;
+}
+
 /* ------------------------------------------------------------------ shell */
 
 const STEPS = [
-  ['today', 'Today'], ['readings', 'Readings'], ['piece', 'Piece'], ['judgment', 'Judgment'],
+  ['today', 'Today'], ['strategy', 'Strategy'], ['readings', 'Readings'], ['piece', 'Piece'], ['judgment', 'Judgment'],
   ['plan', 'Plan'], ['gate', 'Gate'], ['record', 'Record'], ['review', 'Review'], ['setup', 'Setup']
 ];
 
@@ -2546,6 +2640,9 @@ function go(screen) {
   S.screen = screen;
   if (screen === 'review' && !S.growth) {
     loadGrowth().catch(function () {});
+  }
+  if (screen === 'strategy' && !S.strategy) {
+    loadStrategy().catch(function () {});
   }
   if (screen === 'readings' && !S.reader) {
     loadReader().catch(function () {});
@@ -2590,6 +2687,7 @@ function render() {
   });
   let screen;
   if (S.coreError) screen = screenCoreDown();
+  else if (S.screen === 'strategy') screen = screenStrategy();
   else if (S.screen === 'readings') screen = screenReadings();
   else if (S.screen === 'piece') screen = screenPiece();
   else if (S.screen === 'judgment') screen = screenJudgment();

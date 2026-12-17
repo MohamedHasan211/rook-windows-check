@@ -25,6 +25,15 @@ check("pid: (S.layerPiece && S.layerPiece.pid) || ''" in APP,
 check("if (S.layers && S.layers.piece) S.layerPiece = S.layers.piece;" in APP,
       'the answer does not put the open piece back into the screen\u2019s state')
 
+# ---- the strategy document: eight chapters with their versions, an empty one's question, and what a
+# change left needing to be written again
+for need in ("screenStrategy", "id: 'strategyCard_'", "id: 'strategyQ_'", "id: 'strategyNeeds'",
+             "action: 'add-version'", "action: 'confirm'", "action: 'needs-regenerating'"):
+    check(need in APP, 'the strategy screen is missing %s' % need)
+check("['strategy', 'Strategy']" in APP, 'the strategy screen is not in the way in')
+check('What needs writing again' in APP and 'now need writing again' in APP,
+      'the screen does not say what a chapter change left behind')
+
 # ---- the aim is a picker he searches, not a sentence he has to invent, and an aim he adds is kept
 for need in ("id: 'startAimSearch'", "id: 'startAimList'", "id: 'startAimAdd'", "id: 'startAim'",
              "id: 'startAimId'", "id: 'startAimParent'"):

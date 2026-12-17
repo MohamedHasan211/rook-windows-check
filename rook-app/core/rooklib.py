@@ -146,6 +146,12 @@ def save_config(upd):
 
 
 # ------------------------------------------------------------------ السجل
+def aim_list_kit():
+    """The loaded brand kit's identity, the record every derivation is stamped with."""
+    import aims as aim_list
+    return aim_list.kit_state((load_config() or {}).get('brand_kit'))
+
+
 def log_event(**kw):
     kw['ts'] = time.strftime('%Y-%m-%d %H:%M')
     try:
@@ -4423,6 +4429,22 @@ def dispatch(path, payload):
         res = layer_prompts.prompts_for(want, piece=_piece, brand=_brand_line(), memory=_memory(),
                                         source_for=_source_for())
         res['piece'] = _piece
+        # a prompt is not stored, so one line keeps its derivation: the prompt's hash, the layer, and the
+        # chapter versions the piece was written under. The hash is what finds the prompt again.
+        if _piece:
+            import hashlib as _h
+            import strategy as strategy_doc
+            _ids = [L.get('id') for L in (layer_prompts.layers.table_for(want) or {}).get('layers') or []]
+            _derived = _piece.get('derived_from') or {}
+            for _i, _text in enumerate(res.get('prompts') or []):
+                if not isinstance(_text, str):
+                    continue
+                strategy_doc.record('prompt', '%s:%s' % (_piece.get('pid'),
+                                                         _ids[_i] if _i < len(_ids) else _i),
+                                    aim_list_kit(), _derived,
+                                    extra={'prompt_sha256': _h.sha256(_text.encode('utf-8')).hexdigest(),
+                                           'piece_type': want,
+                                           'layer': _ids[_i] if _i < len(_ids) else ''})
         # the pick, with the platform and the layer count, so a list of 45 can be grouped by
         # where the piece goes rather than read as one long alphabet
         _types = []
@@ -4551,7 +4573,32 @@ def dispatch(path, payload):
         if action == 'aims':
             # the aims are a list he picks from and searches, not a sentence he has to invent: main
             # aims with the sub-aims under them, and each one saying where it came from
-            return _json_passthrough(aim_list.state(_kit))
+            import strategy as strategy_doc
+            _st = aim_list.state(_kit)
+            _st['needs'] = strategy_doc.require(_kit, ['personas', 'messaging']).get('missing') or []
+            return _json_passthrough(_st)
+        if action == 'generate-aims':
+            # the door the model will come through. It refuses before anything else when the chapters
+            # it reads are empty: the aim path is where he meets the refusal first
+            import strategy as strategy_doc
+            _gate = strategy_doc.require(_kit, ['personas', 'messaging'])
+            if not _gate.get('ok'):
+                return _json_passthrough(_gate)
+            return _json_passthrough({'ok': True, 'count': 0, 'aims': aim_list.all_aims(_kit),
+                                      'derived_from': _gate['have'], 'used_as': _gate['used_as'],
+                                      'why': 'The door is open and the chapters are read: %s. Nothing '
+                                             'was generated because no model is named yet, and a model '
+                                             'costs his money.' % _gate['have']})
+        if action == 'generate-themes':
+            # the same door for the month's theme, which reads the ICP, the personas and the plan
+            import strategy as strategy_doc
+            _gate = strategy_doc.require(_kit, ['icp', 'personas', 'plan'])
+            if not _gate.get('ok'):
+                return _json_passthrough(_gate)
+            return _json_passthrough({'ok': True, 'count': 0, 'themes': [],
+                                      'derived_from': _gate['have'], 'used_as': _gate['used_as'],
+                                      'why': 'The door is open and the chapters are read: %s. Nothing '
+                                             'was generated because no model is named yet.' % _gate['have']})
         if action == 'add-aim':
             # an aim that is not in the list is kept for next time, under the main aim he is in, and
             # the same aim twice is one aim
@@ -4568,10 +4615,49 @@ def dispatch(path, payload):
         if _picked.get('ok'):
             _e = _picked['entry']
             payload = dict(payload, aim=_e['aim'], aim_id=_e['id'], aim_parent=_e['parent'])
-        # the piece carries the brand it was written under, like the aims it was chosen from
-        payload = dict(payload, kit=_kit.get('kit') or '', kit_sha=_kit.get('kit_sha') or '')
-        return _json_passthrough(start_flow.begin(payload, PLATFORMS, _pil, _rend,
-                                                  aim_list.state(_kit)))
+        # the piece carries the brand it was written under, like the aims it was chosen from, and the
+        # chapter versions the document stood at when it was opened
+        import strategy as strategy_doc
+        _have, _miss = strategy_doc.versions(_kit)
+        payload = dict(payload, kit=_kit.get('kit') or '', kit_sha=_kit.get('kit_sha') or '',
+                       derived_from=_have)
+        _begun = start_flow.begin(payload, PLATFORMS, _pil, _rend, aim_list.state(_kit))
+        if _begun.get('ok'):
+            # the piece is a derived thing: a chapter that moves marks it, so the screen can say what
+            # needs writing again
+            import strategy as strategy_doc
+            strategy_doc.record('piece', _begun['piece']['pid'], _kit,
+                                _begun['piece'].get('derived_from') or {},
+                                extra={'piece_type': _begun['piece'].get('piece_type'),
+                                       'aim': _begun['piece'].get('aim')})
+        return _json_passthrough(_begun)
+
+    if path == '/api/strategy':
+        # The brand strategy document inside Rook: eight chapters, each a list of versions, and what was
+        # derived from which version. A chapter that is empty says so and carries its one question.
+        import strategy as strategy_doc
+        action = str(payload.get('action') or 'state').strip()
+        _kit_rec = aim_list_kit()
+        if action == 'state':
+            return _json_passthrough(strategy_doc.state(_kit_rec))
+        if action == 'chapter':
+            return _json_passthrough(strategy_doc.chapter(_kit_rec, payload.get('chapter')))
+        if action == 'add-version':
+            got = strategy_doc.add_version(_kit_rec, payload.get('chapter'), payload.get('body'),
+                                           payload.get('source') or 'he wrote it',
+                                           payload.get('by') or 'him')
+            if got.get('ok'):
+                log_event(kind='strategy_chapter', chapter=str(payload.get('chapter') or ''),
+                          n=(got.get('chapter') or {}).get('current'))
+            return _json_passthrough(got)
+        if action == 'confirm':
+            return _json_passthrough(strategy_doc.confirm(_kit_rec, payload.get('chapter'),
+                                                          payload.get('n')))
+        if action == 'needs-regenerating':
+            # what a chapter change left behind, grouped by the chapter that moved
+            return _json_passthrough(strategy_doc.needs_regenerating(_kit_rec))
+        return _json_passthrough({'ok': False,
+                                  'why': 'The strategy document has no action called %r.' % action})
 
     if path == '/api/brand-kit':
         # One brand in one folder. Loading a kit points every reader of the brand at that folder; a
