@@ -2544,6 +2544,32 @@ async function loadStrategy() {
   render();
 }
 
+/* Bring the strategy and the brand inside Rook. Files on his desktop are thrown away; this is the
+   screen that makes them part of the tool, and the same screen supplies the kit the aim gate asks for. */
+async function importStrategy(how) {
+  let path = '';
+  try {
+    path = how === 'folder' ? await window.rook.pickFolder() : await window.rook.pickFile();
+  } catch (e) { path = ''; }
+  if (!path) { toast('Nothing was chosen.'); return; }
+  const r = await route('strategy', { action: 'import-strategy', path: path });
+  if (!r.ok) { toast(r.why || 'The strategy was not imported.'); return; }
+  S.import = r;
+  await loadStrategy();
+  toast(r.why || ('Imported ' + r.count + ' chapters.'));
+}
+
+async function loadKitFolder() {
+  let path = '';
+  try { path = await window.rook.pickFolder(); } catch (e) { path = ''; }
+  if (!path) { toast('Nothing was chosen.'); return; }
+  const r = await route('strategy', { action: 'load-kit', path: path });
+  if (!r.ok) { toast(r.why || 'That folder is not a brand kit.'); return; }
+  S.kitLoaded = r;
+  await loadStrategy();
+  toast('Brand loaded: ' + r.name + '.');
+}
+
 async function decideRule(rule, yes) {
   const r = await route('police', { action: 'accept', rule: rule, yes: yes });
   if (!r.ok) { toast(r.why || 'That decision was not kept.'); return; }
@@ -2636,10 +2662,49 @@ function screenStrategy() {
   s.appendChild(el('p', { class: 'sub', text:
     'Rook keeps it and everything is written out of it. Each chapter is a version with a date and a ' +
     'source, and a change marks what was written from the old one instead of rewriting it.' }));
+  /* The way in: the strategy folder or zip, and the brand kit folder. Both are the same hole - nothing
+     inside Rook can work until the kit and the chapters are inside Rook. */
+  const imp = el('div', { class: 'card', id: 'strategyImport' });
+  imp.appendChild(el('h2', { text: 'Bring it inside Rook' }));
+  imp.appendChild(el('p', { class: 'hint', text:
+    'Files on your desktop are thrown away. Choose the strategy folder or its zip, and the brand kit ' +
+    'folder: every chapter goes in, per track, as the current version, and the earlier versions are kept.' }));
+  imp.appendChild(el('div', { class: 'row' }, [
+    el('button', { class: 'btn', type: 'button', id: 'importZip',
+                   onclick: function () { return importStrategy('zip'); } }, ['Choose the strategy zip']),
+    el('button', { class: 'btn ghost', type: 'button', id: 'importFolder',
+                   onclick: function () { return importStrategy('folder'); } }, ['Choose the strategy folder']),
+    el('button', { class: 'btn ghost', type: 'button', id: 'importKit',
+                   onclick: function () { return loadKitFolder(); } }, ['Choose the brand kit folder'])]));
+  imp.appendChild(el('p', { class: 'src', id: 'importState', text:
+    (st.loaded ? ('Brand: ' + (S.kitLoaded && S.kitLoaded.name ? S.kitLoaded.name : 'loaded') +
+                  ' · ' + (st.chapters || []).length + ' chapters inside Rook · ' +
+                  (st.open_questions || 0) + ' questions still open')
+               : 'No brand kit is loaded yet, so nothing can be imported into a brand.') }));
+  if (S.import && S.import.ok) {
+    imp.appendChild(el('p', { class: 'hint', id: 'importResult', text:
+      S.import.why + ' Tracks: ' + (S.import.tracks || []).map(function (t) {
+        return t.track + ' (' + t.state + ') ' + t.chapters.length + ' chapters, ' + t.open_questions + ' open';
+      }).join(' · ') }));
+  }
+  s.appendChild(imp);
   if (!st.loaded) {
     s.appendChild(el('p', { class: 'hint', text: st.why || 'No brand kit is loaded, so there is no document yet.' }));
     return s;
   }
+  /* what landed, per track: the version, whether it is written, and how many questions it still asks */
+  (st.tracks || []).forEach(function (t) {
+    const tc = el('div', { class: 'card', id: 'trackCard_' + t.track });
+    tc.appendChild(el('h2', { text: 'Track ' + t.track + ' · ' + t.state }));
+    tc.appendChild(el('p', { class: 'src', id: 'trackLine_' + t.track, text:
+      t.chapters.length + ' chapters · ' + t.open_questions + ' questions still open' }));
+    t.chapters.forEach(function (c) {
+      tc.appendChild(el('div', { class: 'src', id: 'trackChapter_' + c.key.replace(/[^a-z0-9]/gi, '_'),
+        text: c.name + ' · v' + c.current + ' · ' + c.status +
+              (c.open_questions ? (' · ' + c.open_questions + ' open') : ' · no open questions') }));
+    });
+    s.appendChild(tc);
+  });
   const counts = st.counts || {};
   s.appendChild(el('p', { class: 'hint', id: 'strategyCounts', text:
     (counts.empty || 0) + ' empty, ' + (counts.written || 0) + ' written, ' +

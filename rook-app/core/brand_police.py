@@ -76,7 +76,8 @@ RULES = (
      'why': 'the positive half of this rule is a judgement; only the banned phrasings are checkable'},
     {'id': 'POS-4', 'chapter': 'positioning', 'check': None,
      'words': 'a comparison may name a category, never a company',
-     'why': 'the competitors chapter is empty, so there is no list of company names to check against'},
+     'why': 'no list of company names has been taken from the competitors chapter yet, so there is '
+            'nothing to check a comparison against'},
     {'id': 'POS-6', 'chapter': 'positioning', 'check': None,
      'words': 'no company-facing output while the fork is unresolved',
      'why': 'this decides whether a piece may be made, not whether a published one broke a rule'},
