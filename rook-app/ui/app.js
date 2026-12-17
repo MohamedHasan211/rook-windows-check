@@ -639,13 +639,17 @@ function screenPiece() {
   s.appendChild(el('p', { class: 'sub', text: 'One line per published piece. The gate reads it here, and the judgment counts it.' }));
   add(s, organLine('hand'));
 
-  const c = card('What you published', 'Pick from your own pillars and topics. Nothing here is written for you.');
+  const c = card('What you published', pillars.length
+    ? 'Pick from your own pillars and topics. Nothing here is written for you.'
+    : 'Nothing to pick from yet: no pillar is in the record, so there is no piece to log against one. The pillars come from the strategy chapters.');
   const pil = S.piece.pillar || (pillars[0] && pillars[0].id);
   S.piece.pillar = pil;
-  c.appendChild(el('h3', { text: 'Pillar' }));
-  c.appendChild(chips(pillars.map(function (p) { return { id: p.id, label: p.title }; }), pil, function (id) {
-    S.piece.pillar = id; S.piece.topic = null; render();
-  }));
+  if (pillars.length) {
+    c.appendChild(el('h3', { text: 'Pillar' }));
+    c.appendChild(chips(pillars.map(function (p) { return { id: p.id, label: p.title }; }), pil, function (id) {
+      S.piece.pillar = id; S.piece.topic = null; render();
+    }));
+  }
   const thePillar = pillars.filter(function (p) { return p.id === pil; })[0];
   const topics = (thePillar && thePillar.topics) || [];
   const top = S.piece.topic || (topics[0] && topics[0].id);
@@ -669,7 +673,9 @@ function screenPiece() {
   const lc = el('div', { class: 'card', id: 'layerCard' });
   lc.appendChild(el('h2', { text: 'The layers of this piece' }));
   lc.appendChild(el('p', { class: 'hint', text: 'One prompt per layer, from the table for this type. Take each one where you like, bring back what it produced, and the check reads what you bring. Rook writes the prompt, never the layer.' }));
-  const rawTypes = (S.layers && S.layers.types) || [{ name: 'design post', platform: '', layers: 0 }];
+  /* no table, no types: the list is the table's, and inventing one here would put a type on the card
+     that the table may not have, with a layer count of zero */
+  const rawTypes = (S.layers && S.layers.types) || [];
   const types = rawTypes.map(function (t) { return typeof t === 'string' ? { name: t } : t; });
   /* two picks, because 87 types in one list is a reading exercise: the platform first, then the
      type within it, and the layer count is on every line so he knows what he is taking on */
@@ -694,6 +700,11 @@ function screenPiece() {
   };
   const current = types.filter(function (t) { return t.name === (S.layerType || 'design post'); })[0] || types[0];
   const plat = (current && (current.platform || 'any platform').split('(')[0].trim()) || platforms[0];
+  if (!types.length) {
+    lc.appendChild(el('p', { class: 'hint', id: 'layerNoTable', text:
+      'No type table is loaded yet, so there are no types and no prompts to show. The table is the list ' +
+      'of post types with the layers each one runs through.' }));
+  }
   const psel = el('select', { id: 'layerPlatform' });
   platforms.forEach(function (k) {
     const o = el('option', { value: k, text: k + ' · ' + types.filter(function (t) {
@@ -706,7 +717,7 @@ function screenPiece() {
     S.layerType = first ? first.name : S.layerType;
     loadLayers().then(function () { render(); });
   };
-  lc.appendChild(field('The platform', psel));
+  if (types.length) lc.appendChild(field('The platform', psel));
   const sel = el('select', { id: 'layerType' });
   types.filter(function (t) { return (t.platform || 'any platform') === plat; })
     .forEach(function (t) {
@@ -723,8 +734,8 @@ function screenPiece() {
     if (S.layerPiece && S.layerPiece.piece_type !== S.layerType) S.layerPiece = null;
     await loadLayers(); render();
   };
-  lc.appendChild(field('The type', sel));
-  const note = groupNote(plat);
+  if (types.length) lc.appendChild(field('The type', sel));
+  const note = types.length ? groupNote(plat) : '';
   if (note) lc.appendChild(el('p', { class: 'hint', id: 'layerGroupNote', text: 'In this group: ' + note + '.' }));
 
   /* The piece these prompts are written for. A prompt belongs to one piece: with one open, every
@@ -749,9 +760,12 @@ function screenPiece() {
       'Answer a layer in its card and save it: the layers that read it carry it in their prompt from ' +
       'then on. A layer with no answer is named as a gap, not left out.' }));
   } else {
-    pieceRow.appendChild(el('p', { class: 'hint', id: 'layerPieceClosed', text:
-      'No piece is open, so these cards carry the layer\u2019s rule and nothing about a piece. Pick a ' +
-      'pillar and a topic, open the piece, and each prompt is written for it.' }));
+    pieceRow.appendChild(el('p', { class: 'hint', id: 'layerPieceClosed', text: piecePillars.length
+      ? ('No piece is open, so these cards carry the layer\u2019s rule and nothing about a piece. Pick a '
+         + 'pillar and a topic, open the piece, and each prompt is written for it.')
+      : 'No pillar is in the record yet, so no piece can be opened here. The pillars come from the '
+        + 'strategy chapters.' }));
+    if (piecePillars.length) {
     const pilSel = el('select', { id: 'layerPillar' }, piecePillars.map(function (p) {
       return el('option', { value: p.id, text: p.title, selected: p.id === pickPillar });
     }));
@@ -778,11 +792,12 @@ function screenPiece() {
           toast((r && r.why) || 'The piece could not be opened.');
         }
       } }, ['Open this piece']));
+    }
   }
   lc.appendChild(pieceRow);
   const body = el('div', { id: 'layerList' });
   if (!S.layers) {
-    body.appendChild(el('p', { class: 'hint', text: 'Reading the table…' }));
+    body.appendChild(el('p', { class: 'hint', id: 'layerReading', text: 'Reading the table…' }));
   } else if (S.layers.ok === false) {
     /* a refused table produces no prompts, and says what is wrong with it rather than hiding it */
     body.appendChild(el('p', { class: 'hint bad', id: 'layerRefused', text: S.layers.why || 'This table is refused.' }));
@@ -897,8 +912,11 @@ function screenPiece() {
   startCard.appendChild(el('h2', { text: 'Write a post' }));
   const steps = (S.start && S.start.steps) || [];
   const step = function (id) { return steps.filter(function (x) { return x.id === id; })[0] || {}; };
-  startCard.appendChild(el('p', { class: 'hint', id: 'startHint', text:
-    'Four questions, in order. The steps of this post come after them, and each one is written for it.' }));
+  const kitIn = !!(S.aims && S.aims.loaded);
+  startCard.appendChild(el('p', { class: 'hint', id: 'startHint', text: kitIn
+    ? 'Four questions, in order. The steps of this post come after them, and each one is written for it.'
+    : 'Closed: no brand kit is inside Rook, and the aims are generated from it, so there is nothing to ' +
+      'pick from yet. Bring the chapters in on the Strategy screen and this card opens.' }));
   const sPlat = el('select', { id: 'startPlatform' }, (step('platform').choices || []).map(function (c) {
     return el('option', { value: c.id, text: c.label, selected: c.id === S.platform }); }));
   startCard.appendChild(field(step('platform').ask || 'Where does this post go?', sPlat));
@@ -1061,7 +1079,7 @@ function screenPiece() {
         toast('No ideas yet: no topic in the record has an English wording.');
       }
     } }, ['Give me ideas']));
-  startCard.appendChild(el('button', { class: 'btn', type: 'button', id: 'startGo',
+  const startGo = el('button', { class: 'btn', type: 'button', id: 'startGo',
     onclick: async function () {
       const r = await api('start', { action: 'begin', platform: sPlat.value, type: sType.value,
                                      aim: sAim.value, aim_id: sAimId.value,
@@ -1072,7 +1090,16 @@ function screenPiece() {
       await loadLayers();
       render();
       toast('The piece is open: ' + r.layers + ' steps. The first one is ready to copy.');
-    } }, ['Start this post']));
+    } }, ['Start this post']);
+  startGo.disabled = !kitIn;
+  startCard.appendChild(startGo);
+  /* closed means closed: the four questions and the button are taken off the card rather than shown
+     empty, because a picker with nothing in it is a control that cannot work */
+  if (!kitIn) {
+    Array.prototype.slice.call(startCard.children).forEach(function (n) {
+      if (n.id !== 'startHint' && n.tagName !== 'H2') n.remove();
+    });
+  }
   /* The whole paste at once: every answer he got back, in order, and the layer that fails first.
      Nothing here spends, and nothing guesses a layer it cannot place. */
   const pasteCard = el('div', { class: 'card', id: 'pasteCard' });
@@ -2714,10 +2741,13 @@ function screenStrategy() {
     imp.appendChild(el('p', { class: 'src', id: 'importReconcile', text: S.import.reconcile.why }));
   }
   if (S.import && S.import.ok) {
-    imp.appendChild(el('p', { class: 'hint', id: 'importResult', text:
-      S.import.why + ' Tracks: ' + (S.import.tracks || []).map(function (t) {
-        return t.track + ' (' + t.state + ') ' + t.chapters.length + ' chapters, ' + t.open_questions + ' open';
-      }).join(' · ') }));
+    /* the tracks are only appended when there are any: a line that ends in "Tracks:" and nothing
+       after it reads as a list that failed to arrive */
+    const tr = (S.import.tracks || []).map(function (t) {
+      return t.track + ' (' + t.state + ') ' + t.chapters.length + ' chapters, ' + t.open_questions + ' open';
+    }).join(' · ');
+    imp.appendChild(el('p', { class: 'hint', id: 'importResult',
+      text: S.import.why + (tr ? ' Tracks: ' + tr + '.' : '') }));
   }
   s.appendChild(imp);
   if (!st.loaded) {
@@ -2798,12 +2828,16 @@ function screenStrategy() {
   const nc = el('div', { class: 'card', id: 'strategyNeeds' });
   nc.appendChild(el('h2', { text: 'What needs writing again' }));
   if (!needs.count) {
-    nc.appendChild(el('p', { class: 'hint', id: 'strategyNeedsNone',
-      text: 'Nothing. Everything written so far was written from the chapters as they stand.' }));
+    /* two different nothings: nothing has been written yet, or everything written is current. Saying
+       "nothing" to both would read as done when nothing exists */
+    nc.appendChild(el('p', { class: 'hint', id: 'strategyNeedsNone', text: !(needs.written || 0)
+      ? 'Nothing yet: nothing has been written from a chapter, so there is nothing to bring forward.'
+      : 'Nothing: all ' + needs.written + ' thing' + (needs.written === 1 ? '' : 's') +
+        ' written so far were written from the chapters as they stand.' }));
   } else {
     nc.appendChild(el('p', { class: 'hint', text:
-      needs.count + ' thing' + (needs.count === 1 ? '' : 's') + ' read an older version of a chapter. ' +
-      'They are kept as they are, and nothing is rewritten by itself.' }));
+      needs.count + ' of ' + (needs.written || needs.count) + ' things read an older version of a ' +
+      'chapter. They are kept as they are, and nothing is rewritten by itself.' }));
     (needs.groups || []).forEach(function (g) {
       nc.appendChild(el('div', { class: 'aimgroup', text: g.name + ' · now version ' + g.current }));
       nc.appendChild(el('div', { class: 'src', text:
@@ -2815,6 +2849,8 @@ function screenStrategy() {
   /* The brand police, as a dry run: what the checks would have said about the posts already read, with
      the evidence, and a yes or no per rule. Nothing alerts until he says yes to that rule. */
   const pol = S.police || { posts: [], rules: [], violations: 0, accepted: [] };
+  const checkable = (pol.rules || []).filter(function (r) { return r.status === 'checkable'; });
+  const notCheckable = (pol.rules || []).length - checkable.length;
   const pc = el('div', { class: 'card', id: 'policeCard' });
   pc.appendChild(el('h2', { text: 'What the brand police would say' }));
   pc.appendChild(el('p', { class: 'hint', text:
@@ -2840,14 +2876,20 @@ function screenStrategy() {
           v.rule + ' · ' + (v.says || '') + ' · evidence: ' + (v.evidence || '') }));
       });
       if (!(row.violations || []).length) {
-        box.appendChild(el('div', { class: 'src', text: 'Nothing broken by the rules that can be checked.' }));
+        /* "nothing broken" is only true of the rules that were actually run, so the count and the ones
+           that were not run are in the same line rather than a correction further down the card */
+        box.appendChild(el('div', { class: 'src', id: 'policeClean_' + i, text:
+          'Nothing broken by the ' + checkable.length + ' rule' + (checkable.length === 1 ? '' : 's') +
+          ' that can be checked' + (notCheckable
+            ? '. ' + notCheckable + ' more cannot be checked yet, and they are listed below.'
+            : '.') }));
       }
       pc.appendChild(box);
     });
   }
   const yes = pol.accepted || [];
   pc.appendChild(el('div', { class: 'aimgroup', text: 'The rules that can be checked' }));
-  (pol.rules || []).filter(function (r) { return r.status === 'checkable'; }).forEach(function (r) {
+  checkable.forEach(function (r) {
     const on = yes.indexOf(r.id) >= 0;
     pc.appendChild(el('div', { class: 'row', id: 'policeRule_' + r.id }, [
       el('div', { class: 'src', text: r.id + ' · ' + r.words + ' · ' + r.chapter + ' v' + r.version }),

@@ -43,6 +43,51 @@ check('pickFolder' in APP and 'pickFile' in APP, 'the import screen cannot choos
 check('earlier versions kept' in APP and "id: 'strategyOlder_'" in APP,
       'the screen does not show that an earlier version is kept when a chapter has more than one')
 
+# ---- a card's heading and its first line have to be true on their own: the card says what it counts,
+# and a limitation is never a correction of the line above it
+# the strategy import: "imported" never reads as answered, and "nothing needs writing again" says which
+# nothing it is
+LOAD = open(os.path.join(ROOT, 'core', 'strategy_load.py'), encoding='utf-8').read()
+check('Imported is not answered' in LOAD,
+      'the import line reads as done when a chapter has only been imported')
+check('could not be read; %d went in' in LOAD,
+      'the import line does not lead with the chapter that failed')
+check("Nothing yet: nothing has been written from a chapter" in APP and 'needs.written' in APP,
+      'the needs card says "nothing" whether nothing exists or everything is current')
+check("needs.count + ' of ' + (needs.written" in APP,
+      'the needs card does not say how many things were written when some are stale')
+
+# the brand police: "nothing broken" names how many rules ran, and how many could not
+check("const checkable = (pol.rules || []).filter" in APP and 'notCheckable' in APP,
+      'the police card does not count the rules it could check')
+check("'Nothing broken by the ' + checkable.length" in APP,
+      'a post with nothing broken does not say how many rules were checked')
+check('cannot be checked yet, and they are listed below' in APP,
+      'a clean post reads as fully checked while some rules cannot be checked')
+
+# the aim card: with no brand kit the first line says the card is closed, and the button says so too
+check("const kitIn = !!(S.aims && S.aims.loaded)" in APP, 'the aim card does not read the gate')
+check('Closed: no brand kit is inside Rook' in APP,
+      'the aim card promises four questions while no brand kit is loaded')
+check('startGo.disabled = !kitIn' in APP, 'the aim card lets him start a post with no aims to pick')
+check("n.tagName !== 'H2'" in APP,
+      'a closed aim card loses its heading and leaves an unnamed card behind')
+check('Nothing to pick from yet: no pillar is in the record' in APP,
+      'the piece card shows an empty pillar picker instead of saying there is nothing to pick from')
+check('No pillar is in the record yet, so no piece can be opened here' in APP
+      and 'if (piecePillars.length) {' in APP,
+      'the layer card offers two empty pickers and an open button with no pillar to open a piece with')
+check(APP.count('Four questions, in order.') == 1,
+      'the four-question line is repeated outside the branch that checks the kit is in')
+
+# the piece card: no type table, no types - a made-up type with zero layers is not shown
+check("(S.layers && S.layers.types) || [];" in APP,
+      'the piece card invents a type when no table is loaded')
+check("'design post', platform: '', layers: 0" not in APP,
+      'the piece card still falls back to a made-up type')
+check("id: 'layerNoTable'" in APP and "if (types.length) lc.appendChild(field('The platform'" in APP,
+      'the piece card shows platform and type pickers with nothing behind them')
+
 # ---- the aim is a picker he searches, not a sentence he has to invent, and an aim he adds is kept
 for need in ("id: 'startAimSearch'", "id: 'startAimList'", "id: 'startAimAdd'", "id: 'startAim'",
              "id: 'startAimId'", "id: 'startAimParent'"):

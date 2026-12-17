@@ -421,13 +421,18 @@ def derived(kit=None):
 
 
 def needs_regenerating(kit=None):
-    """What a chapter change left behind, grouped by the chapter that moved: the screen's list."""
+    """What a chapter change left behind, grouped by the chapter that moved: the screen's list.
+
+    `written` is how many things have been recorded at all, so the screen can tell "nothing has been
+    written yet" apart from "everything written is current" instead of saying "nothing" to both."""
     groups = {}
-    for line in derived(kit):
+    lines = list(derived(kit))
+    for line in lines:
         for m in line.get('moved') or []:
             g = groups.setdefault(m['chapter'], {'chapter': m['chapter'], 'name': NAMES.get(m['chapter'], m['chapter']),
                                                  'current': m['current'], 'things': []})
             g['things'].append({'kind': line.get('kind'), 'id': line.get('id'),
                                 'recorded': m['recorded'], 'at': line.get('at')})
     out = [groups[k] for k in CHAPTERS if k in groups]
-    return {'ok': True, 'count': sum(len(g['things']) for g in out), 'groups': out}
+    return {'ok': True, 'count': sum(len(g['things']) for g in out), 'written': len(lines),
+            'groups': out}

@@ -101,6 +101,12 @@ check([g['chapter'] for g in need['groups']] == ['tone'],
       'what needs regenerating is not grouped by the chapter that moved: %r' % (need['groups'],))
 check(sorted(t['id'] for t in need['groups'][0]['things']) == ['am-one', 'th-one'],
       'the list of what needs regenerating is wrong: %r' % (need['groups'][0]['things'],))
+# the screen has to tell "nothing written yet" apart from "everything written is current", so the list
+# carries how many things exist at all, not only how many moved
+check(need.get('written') == len(strategy.derived(KIT)),
+      'the needs list does not say how many things have been written at all: %r' % (need.get('written'),))
+check(need['written'] > need['count'],
+      'the needs list cannot tell a stale thing from a written one in this fixture')
 
 # ---- property 3: written again, the new version is recorded and the old line stays, marked superseded
 strategy.record('aim', 'am-one', KIT, {'tone': 2})
