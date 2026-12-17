@@ -832,7 +832,12 @@ function screenPiece() {
        reasoning and it was on his screen */
     let where;
     if (me.platform_from === 'table') {
-      where = 'This kind of post goes on ' + (me.platform_stated || 'any platform') + '.';
+      /* the table's own value can carry a note to whoever reads the table - "any (the app's piece
+         type, not a platform entry)" - and that note is not for his screen */
+      const stated = String(me.platform_stated || '').replace(/\([^)]*\)/g, '').trim();
+      where = /^any$/i.test(stated)
+        ? 'This kind of post can go on any platform.'
+        : 'This kind of post goes on ' + (stated || 'any platform') + '.';
     } else if (me.platform_from === 'name') {
       where = 'This kind of post can go on any platform. It is listed under ' + me.platform +
         ' because its name starts with that word, so that you can find it.';
