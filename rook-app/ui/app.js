@@ -963,7 +963,7 @@ function screenPiece() {
   startCard.appendChild(el('h2', { text: 'Write a post' }));
   const steps = (S.start && S.start.steps) || [];
   const step = function (id) { return steps.filter(function (x) { return x.id === id; })[0] || {}; };
-  const A = S.aimsState || aimState(null, 'draw');
+  const A = aimStateNow();
   const kitIn = A.phase === 'loaded';
   /* a draw that lands before the start answer, with nothing on its way, asks for it: the card must
      end up saying something true about the folder, not sit on "reading" because the draw came first */
@@ -3186,6 +3186,15 @@ function aimState(state, event, why, data) {
            aims: phase === 'reading' ? [] : (d.aims || []),
            earlier: phase === 'reading' ? [] : (d.earlier || []) };
 }
+/* the state the card draws from: the one kept, or one derived from the answer already in hand.
+   The four questions are read at launch, so a card drawn before any event can still say the truth
+   about the answer that is sitting in S.start. */
+function aimStateNow() {
+  if (S.aimsState) return S.aimsState;
+  if (S.start) return aimState(null, aimStartEvent(S.start), aimStartWhy(S.start), aimStartData(S.start));
+  return aimState(null, 'draw');
+}
+
 /* which event a start answer is: aims in it, an answer with none, or a read that failed */
 function aimStartEvent(start) {
   if (!start) return 'start-failed';
@@ -3224,6 +3233,10 @@ async function loadLayers() {
       S.aimsState = aimState(S.aimsState, 'start-failed', e && e.message);
     }
     render();
+  } else if (!S.aimsState) {
+    /* the answer was already in hand before this call: derive the state from it rather than leave
+       the card reading for ever */
+    S.aimsState = aimState(null, aimStartEvent(S.start), aimStartWhy(S.start), aimStartData(S.start));
   }
   try {
     S.layers = await api('layers', { piece_type: S.layerType || 'design post',

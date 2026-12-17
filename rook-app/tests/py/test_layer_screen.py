@@ -70,8 +70,8 @@ check('cannot be checked yet, and they are listed below' in APP,
 # the card reads the gate from the aim state, and the state has four values: reading, loaded, none,
 # failed. One boolean for all four is what printed "no brand inside Rook" during a slow read.
 check("const kitIn = A.phase === 'loaded'" in APP, 'the aim card does not read the gate from the aim state')
-check("const A = S.aimsState || aimState(null, 'draw');" in APP,
-      'a card drawn before any answer has no state of its own to print')
+check('const A = aimStateNow();' in APP and 'function aimStateNow()' in APP,
+      'the card does not derive its state from the answer already in hand')
 check('Closed: no brand kit is inside Rook' in APP,
       'the aim card promises four questions while no brand kit is loaded')
 check('startGo.disabled = !kitIn' in APP, 'the aim card lets him start a post with no aims to pick')
