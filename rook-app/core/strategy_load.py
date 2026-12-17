@@ -171,19 +171,31 @@ def reconcile(root, st=None):
     for row in got['chapters']:
         c = by_key.get('%s/%s' % (row.get('track') or '', row['chapter']))
         if c and (c.get('open_questions') or 0) != row['count']:
-            diff.append({'chapter': row['chapter'], 'store': c.get('open_questions') or 0,
-                         'empty_md': row['count']})
+            base = c.get('base') or ''
+            diff.append({'chapter': row['chapter'],
+                         'name': base.upper() if len(base) <= 4 else base.capitalize(),
+                         'store': c.get('open_questions') or 0, 'empty_md': row['count']})
+    # the line the screen shows, in his words rather than mine: no file names, and the arithmetic said
+    if not md:
+        why = ('The chapters ask %d questions across %d chapters.' % (total, len(chapters)))
+    elif not diff:
+        why = ('The chapters ask %d questions across %d chapters, and the count written beside them '
+               'agrees.' % (total, len(chapters)))
+    else:
+        bits = []
+        for d in diff:
+            extra = d['empty_md'] - d['store']
+            bits.append('the %s chapter asks %d and lists %d more of its own rules as unanswered'
+                        % (d['name'], d['store'], extra) if extra > 0 else
+                        'the %s chapter asks %d and is counted %d times'
+                        % (d['name'], d['store'], d['empty_md']))
+        joined = '; '.join(bits)
+        why = ('The chapters ask %d questions across %d chapters. %s; counting both is where %d comes '
+               'from.' % (total, len(chapters), joined[:1].upper() + joined[1:], got['total']))
     return {'chapters_total': total, 'per_track': tracks, 'chapter_count': len(chapters),
             'empty_md_total': got['total'], 'empty_md_present': bool(md),
             'agrees': (got['total'] == total) if md else None, 'differences': diff,
-            'why': (('The chapters say %d across %d chapters. EMPTY.md says %d%s.'
-                     % (total, len(chapters), got['total'],
-                        ('' if not diff else '; it counts %s differently: %s'
-                         % (', '.join(d['chapter'] for d in diff),
-                            ', '.join('%s %d against %d' % (d['chapter'], d['empty_md'], d['store'])
-                                      for d in diff)))))
-                    if md else ('The chapters say %d across %d chapters. There is no EMPTY.md beside '
-                                'them to compare with.' % (total, len(chapters))))}
+            'why': why}
 
 
 def load_kit(path):

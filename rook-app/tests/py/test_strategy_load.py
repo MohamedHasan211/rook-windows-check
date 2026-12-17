@@ -158,10 +158,14 @@ with open(mdfile, 'w', encoding='utf-8') as f:
 rec = strategy_load.reconcile(SRC, strategy.state(KIT))
 check(rec['empty_md_present'] is True and rec['agrees'] is False,
       'the EMPTY.md comparison did not run, or claimed agreement when the numbers differ')
-check(rec['differences'] == [{'chapter': '01-icp', 'store': 1, 'empty_md': 3}],
+d0 = (rec['differences'] or [{}])[0]
+check(d0.get('chapter') == '01-icp' and d0.get('store') == 1 and d0.get('empty_md') == 3,
       'the disagreement is not named with the right chapter and track: %r' % (rec['differences'],))
-check('01-icp' in rec['why'] and 'EMPTY.md says' in rec['why'],
-      'the reconciliation does not say what EMPTY.md says and where it differs')
+check('The ICP chapter' in rec['why'] and 'EMPTY.md' not in rec['why'] and '.md' not in rec['why'],
+      'the reconciliation names a file instead of saying what it means: %r' % (rec['why'],))
+check('The ICP chapter asks 1 and lists 2 more of its own rules as unanswered' in rec['why']
+      and 'comes from' in rec['why'],
+      'the reconciliation does not say where the extra count comes from: %r' % (rec['why'],))
 with open(mdfile, 'w', encoding='utf-8') as f:
     f.write('## b2c track (live)\n\n### 01-icp (1)\n\n### 03-personas (0)\n\n### 08-plan (1)\n\n'
             '## b2b track (future)\n\n### 01-icp (2)\n\n### 08-plan-1-goals (0)\n')
