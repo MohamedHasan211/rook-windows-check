@@ -64,7 +64,7 @@ try { console.log('[start] renderer script started'); } catch (e) {}
 const S = { version: null, state: null, screen: 'today', lang: 'eg_ar', platform: 'instagram',
             brief: null, briefs: null, pieceCount: 1, check: null, update: null, draftCheck: null,
             piece: { pillar: null, topic: null, shape: 'post',
-            colors: [], published: false }, notify: null, gate: null };
+            colors: [], published: false }, notify: null, gate: null, layerPiece: null };
 
 function el(tag, attrs, kids) {
   const n = document.createElement(tag);
@@ -714,10 +714,70 @@ function screenPiece() {
       if ((S.layerType || 'design post') === t.name) o.selected = true;
       sel.appendChild(o);
     });
-  sel.onchange = async function () { S.layerType = sel.value; await loadLayers(); render(); };
+  sel.onchange = async function () {
+    S.layerType = sel.value;
+    /* a piece belongs to one type: keeping it open under another type would write that type's
+       prompts about this one's subject */
+    if (S.layerPiece && S.layerPiece.piece_type !== S.layerType) S.layerPiece = null;
+    await loadLayers(); render();
+  };
   lc.appendChild(field('The type', sel));
   const note = groupNote(plat);
   if (note) lc.appendChild(el('p', { class: 'hint', id: 'layerGroupNote', text: 'In this group: ' + note + '.' }));
+
+  /* The piece these prompts are written for. A prompt belongs to one piece: with one open, every
+     card carries its subject and the answers the layers above settled; with none, every card carries
+     the layer's rule and says so on its own line. Nothing here spends anything. */
+  const piecePillars = ((S.state || {}).pillars || {}).pillars || [];
+  let pickPillar = (S.layerPiece && S.layerPiece.pillar) || (piecePillars[0] && piecePillars[0].id) || '';
+  const topicsOf = function (pid) {
+    const p = piecePillars.filter(function (x) { return x.id === pid; })[0];
+    return ((p && p.topics) || []);
+  };
+  let pickTopic = (S.layerPiece && S.layerPiece.topic) || ((topicsOf(pickPillar)[0] || {}).id) || '';
+  const pieceRow = el('div', { id: 'layerPiece' });
+  pieceRow.appendChild(el('h3', { text: 'The piece these prompts are written for' }));
+  if (S.layerPiece) {
+    const answers = Object.keys(S.layerPiece.answers || {}).length;
+    pieceRow.appendChild(el('p', { class: 'hint', id: 'layerPieceOpen', text:
+      'Open: ' + (S.layerPiece.piece_type || '') + ' · ' + (S.layerPiece.platform || 'no platform') +
+      (S.layerPiece.topic_name ? ' · ' + S.layerPiece.topic_name : '') + '. Answers recorded: ' +
+      answers + ' of ' + ((S.layers && S.layers.layers) || 0) + ' layers.' }));
+    pieceRow.appendChild(el('p', { class: 'hint', id: 'layerPieceHow', text:
+      'Answer a layer in its card and save it: the layers that read it carry it in their prompt from ' +
+      'then on. A layer with no answer is named as a gap, not left out.' }));
+  } else {
+    pieceRow.appendChild(el('p', { class: 'hint', id: 'layerPieceClosed', text:
+      'No piece is open, so these cards carry the layer\u2019s rule and nothing about a piece. Pick a ' +
+      'pillar and a topic, open the piece, and each prompt is written for it.' }));
+    const pilSel = el('select', { id: 'layerPillar' }, piecePillars.map(function (p) {
+      return el('option', { value: p.id, text: p.title, selected: p.id === pickPillar });
+    }));
+    pilSel.onchange = function () { pickPillar = pilSel.value; render(); };
+    pieceRow.appendChild(field('The pillar', pilSel));
+    const topSel = el('select', { id: 'layerTopic' }, topicsOf(pickPillar).map(function (t) {
+      return el('option', { value: t.id, text: t.title, selected: t.id === pickTopic });
+    }));
+    topSel.onchange = function () { pickTopic = topSel.value; };
+    pieceRow.appendChild(field('The topic', topSel));
+    pieceRow.appendChild(el('p', { class: 'hint', id: 'layerPiecePlatform', text:
+      'The platform is the one picked for the piece above: ' + (S.platform || 'none') + '.' }));
+    pieceRow.appendChild(el('button', { class: 'btn', type: 'button', id: 'layerOpenPiece',
+      onclick: async function () {
+        const r = await route('piece-state', { action: 'open', piece_type: S.layerType,
+                                               platform: S.platform, pillar: pickPillar,
+                                               topic: topSel.value });
+        if (r && r.piece) {
+          S.layerPiece = r.piece;
+          await loadLayers();
+          render();
+          toast('The piece is open. The prompts are written for it now.');
+        } else {
+          toast((r && r.why) || 'The piece could not be opened.');
+        }
+      } }, ['Open this piece']));
+  }
+  lc.appendChild(pieceRow);
   const body = el('div', { id: 'layerList' });
   if (!S.layers) {
     body.appendChild(el('p', { class: 'hint', text: 'Reading the table…' }));
@@ -793,6 +853,30 @@ function screenPiece() {
       d.appendChild(el('button', { class: 'btn ghost', type: 'button', onclick: function () {
         navigator.clipboard.writeText(text).then(function () { toast('The prompt is on the clipboard.'); });
       } }, ['Copy this prompt']));
+      /* what this layer settled, kept against the piece so the layers that read it carry it */
+      if (S.layerPiece && wh.id) {
+        const held = ((S.layerPiece.answers || {})[wh.id] || {}).text || '';
+        const box = el('textarea', { id: 'layerAnswer-' + wh.id, rows: '2',
+                                     placeholder: 'What this layer settled, in his words' });
+        box.value = held;
+        box.style.cssText = 'width:100%;min-height:52px;margin:6px 0 0;font:13px/1.5 inherit;' +
+          'direction:auto;text-align:start';
+        d.appendChild(el('div', { class: 'field' }, [
+          el('label', { text: 'The answer this layer settled' }), box]));
+        d.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'layerSave-' + wh.id,
+          onclick: async function () {
+            const r = await route('piece-state', { action: 'answer', pid: S.layerPiece.pid,
+                                                   layer: wh.id, text: box.value });
+            if (r && r.piece) {
+              S.layerPiece = r.piece;
+              await loadLayers();
+              render();
+              toast('Saved. The layers that read it carry it now.');
+            } else {
+              toast((r && r.why) || 'The answer was not saved.');
+            }
+          } }, ['Save this answer']));
+      }
       body.appendChild(d);
     });
     if (S.layers.assembly) {
@@ -2295,7 +2379,9 @@ async function loadBriefSet() {
 }
 
 async function loadLayers() {
-  S.layers = await api('layers', { piece_type: S.layerType || 'design post' });
+  S.layers = await api('layers', { piece_type: S.layerType || 'design post',
+                                   pid: (S.layerPiece && S.layerPiece.pid) || '' });
+  if (S.layers && S.layers.piece) S.layerPiece = S.layers.piece;
 }
 
 async function loadBrief() {

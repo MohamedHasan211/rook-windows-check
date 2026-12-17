@@ -1,0 +1,66 @@
+# -*- coding: utf-8 -*-
+"""The screen asks the core for the prompt written for the piece, and takes the answer back.
+
+This is a text-level check of the window's own script, not a run of the window: the JS suite drives a
+real Electron window and cannot run where there is no display. What it holds is the wiring that the
+catalogue prompt made wrong - the layer cards are loaded for the open piece, a piece is opened and an
+answer saved through the routes that already exist, the copy button copies what is on the card, and
+nothing on this screen spends his money.
+"""
+import os, re, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+APP = open(os.path.join(ROOT, 'ui', 'app.js'), encoding='utf-8').read()
+
+fails = []
+def check(ok, msg):
+    if not ok:
+        fails.append(msg)
+
+# ---- the layer cards are loaded for the open piece, and the payload carries its id
+check("api('layers', { piece_type: S.layerType || 'design post'," in APP,
+      'the layer list is not loaded with the type in a form this test can read')
+check("pid: (S.layerPiece && S.layerPiece.pid) || ''" in APP,
+      'the layer list does not ask for the prompts written for the open piece')
+check("if (S.layers && S.layers.piece) S.layerPiece = S.layers.piece;" in APP,
+      'the answer does not put the open piece back into the screen\u2019s state')
+
+# ---- a piece is opened and an answer saved, through the routes that already exist
+check("route('piece-state', { action: 'open'" in APP, 'the screen never opens a piece')
+check("route('piece-state', { action: 'answer'" in APP, 'the screen never records an answer')
+check("layer: wh.id, text: box.value" in APP,
+      'the answer is not saved against the layer whose card it was typed in')
+
+# ---- the answer box is on a layer card, and only when a piece is open
+check('if (S.layerPiece && wh.id) {' in APP,
+      'the answer box is not tied to an open piece and a layer id')
+check("id: 'layerAnswer-' + wh.id" in APP, 'no answer box per layer')
+check("id: 'layerSave-' + wh.id" in APP, 'no save button per layer')
+
+# ---- the copy button copies what the card shows, which is the prompt written for the piece
+m = re.search(r"navigator\.clipboard\.writeText\((\w+)\)", APP)
+check(bool(m) and m.group(1) == 'text',
+      'the copy button does not copy the prompt the card shows: %r' % (m.group(1) if m else None,))
+check("el('pre', { class: 'layerPrompt', text: text })" in APP,
+      'the card does not show the prompt it copies')
+
+# ---- with no piece open the screen says so instead of pretending the prompt is about something
+check("id: 'layerPieceClosed'" in APP and 'No piece is open' in APP,
+      'the screen does not say when no piece is open')
+check("id: 'layerPieceOpen'" in APP, 'the screen does not show which piece is open')
+check("Answers recorded: " in APP, 'the screen does not say how much of the piece is answered')
+
+# ---- a piece of another type is dropped rather than kept under the new type
+check("if (S.layerPiece && S.layerPiece.piece_type !== S.layerType) S.layerPiece = null;" in APP,
+      'changing the type keeps a piece that belongs to another type')
+
+# ---- nothing on this screen spends money: the behavioral run lives behind the window's own handler
+check('behavior' not in APP.lower().replace('layerbehavior', ''),
+      'the layer screen reaches the behavioral runner, which spends his money')
+
+if fails:
+    print('\n'.join(fails))
+    sys.exit(1)
+print('the layer screen loads the prompts written for the open piece, opens a piece and records an '
+      'answer through the routes that exist, copies what it shows, says when no piece is open, and '
+      'spends nothing')
