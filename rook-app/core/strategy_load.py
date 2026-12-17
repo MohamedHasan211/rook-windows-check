@@ -140,8 +140,19 @@ def load_strategy(path, kit):
             'count': len(added), 'tracks': st.get('tracks') or [],
             'open_questions': st.get('open_questions') or 0,
             'reconcile': reconcile(root, st),
-            'why': ('%d chapter%s imported, %d already in the store, %d could not be read.'
-                    % (len(added), '' if len(added) == 1 else 's', len(skipped), len(failed)))}
+            'why': _import_line(added, skipped, failed)}
+
+
+def _import_line(added, skipped, failed):
+    """The line the import card shows. When a chapter could not be read it leads, because a line that
+    opens with what landed reads as done while a chapter is still missing."""
+    if failed:
+        return ('%d chapter%s could not be read; %d went in and %d were already in the store. The '
+                'chapter that failed is listed under the card.'
+                % (len(failed), '' if len(failed) == 1 else 's', len(added), len(skipped)))
+    return ('%d chapter%s imported, %d already in the store, none failed. Imported is not answered: '
+            'the questions each chapter still asks are counted under it.'
+            % (len(added), '' if len(added) == 1 else 's', len(skipped)))
 
 
 def reconcile(root, st=None):

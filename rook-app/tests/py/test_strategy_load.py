@@ -172,6 +172,15 @@ with open(mdfile, 'w', encoding='utf-8') as f:
 rec2 = strategy_load.reconcile(SRC, strategy.state(KIT))
 check(rec2['agrees'] is True, 'an EMPTY.md that agrees is reported as disagreeing: %r' % (rec2['why'],))
 
+# ---- the line the import card shows: a chapter that could not be read leads, and "imported" never
+# reads as answered
+clean = strategy_load._import_line(['a', 'b'], [], [])
+check(clean.startswith('2 chapters imported') and 'Imported is not answered' in clean,
+      'the import line reads as done: %r' % (clean,))
+broken = strategy_load._import_line(['a'], [], [{'chapter': 'x', 'why': 'y'}])
+check(broken.startswith('1 chapter could not be read'),
+      'the import line does not lead with the chapter that failed: %r' % (broken,))
+
 if fails:
     print('\n'.join(fails[:20]))
     print('%d of the strategy load checks failed' % len(fails))
