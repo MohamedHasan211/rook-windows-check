@@ -4668,13 +4668,30 @@ def dispatch(path, payload):
             for _c in strategy_doc.state(_kit)['chapters']:
                 if _c['status'] != 'empty':
                     _chapters.setdefault(_c.get('base') or _c['id'], _c['current'])
+        _brand = _loaded.get('brand') if _loaded.get('ok') else {}
+        _lim = int(payload.get('limit') or 20)
         if action in ('state', 'dry-run'):
-            return _json_passthrough(brand_police.dry_run(_loaded.get('brand') if _loaded.get('ok') else {},
-                                                          _chapters,
-                                                          int(payload.get('limit') or 20)))
+            return _json_passthrough(brand_police.dry_run(_brand, _chapters, _lim))
         if action == 'accept':
             return _json_passthrough(brand_police.accept(payload.get('rule'),
                                                          payload.get('yes', True) is not False))
+        # the card opens on this: what Rook sees now, every line with its source
+        if action == 'seen':
+            return _json_passthrough(brand_police.seen(_brand, _chapters, limit=_lim))
+        # the run behind the card: the alerts the caps allow, and why the rest wait
+        if action == 'monitor':
+            return _json_passthrough(brand_police.monitor(_brand, _chapters, limit=_lim))
+        if action == 'deliver':
+            return _json_passthrough(brand_police.deliver(payload.get('ids')))
+        # the days he publishes on, and the days that passed with nothing published
+        if action == 'cadence':
+            return _json_passthrough(brand_police.cadence())
+        if action == 'set-cadence':
+            return _json_passthrough(brand_police.set_cadence(payload.get('days'), payload.get('at')))
+        if action == 'missed':
+            return _json_passthrough(brand_police.missed())
+        if action == 'told-missed':
+            return _json_passthrough(brand_police.told_missed(payload.get('dates')))
         return _json_passthrough({'ok': False,
                                   'why': 'The brand police has no action called %r.' % action})
 

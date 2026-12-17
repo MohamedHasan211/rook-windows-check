@@ -300,3 +300,343 @@ def alert_allowed(now=None, post_id=''):
     if len([s for s in sent if str(s.get('at') or '')[:10] == today]) >= 3:
         return {'ok': False, 'why': 'three alerts have gone today, so this one waits for tomorrow'}
     return {'ok': True, 'why': ''}
+
+
+# --------------------------------------------------------------------------------------------------
+# The run behind the card: what Rook sees now, what it would tell him, and the days that went by
+# empty.
+
+QUIET_FROM, QUIET_TO = 23, 7      # Cairo time: nothing arrives in the night
+DAY_CAP = 3                       # alerts a day, then they wait for tomorrow
+RULE_WEEK_CAP = 5                 # a rule that fires this often in a week is a rule that is wrong
+CUTOFF = '22:00'                  # a planned day is missed once this hour passes with no post
+WEEKDAYS = ('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun')
+DAY_NAMES = {'mon': 'Monday', 'tue': 'Tuesday', 'wed': 'Wednesday', 'thu': 'Thursday',
+             'fri': 'Friday', 'sat': 'Saturday', 'sun': 'Sunday'}
+
+
+def _reads():
+    """The reads themselves, newest first: where each one was read from and when."""
+    path = os.path.join(DATA_DIR, 'reads.json')
+    try:
+        with open(path, encoding='utf-8') as f:
+            d = json.load(f) or {}
+    except (OSError, ValueError):
+        return []
+    out = [r for r in (d.get('reads') or []) if isinstance(r, dict) and not r.get('gap_only')]
+    out.sort(key=lambda x: str(x.get('at') or ''), reverse=True)
+    return out
+
+
+def post_key(post):
+    """One post, named the same way every run, so it is never told twice."""
+    p = post or {}
+    url = str(p.get('url') or p.get('page') or '').strip()
+    if url:
+        return '%s|%s' % (str(p.get('platform') or '').strip().lower(), url)
+    return '%s|%s|%s' % (str(p.get('platform') or '').strip().lower(),
+                         str(p.get('at') or p.get('read_at') or '').strip(),
+                         str(p.get('text') or '')[:60])
+
+
+def _rule_index(kit=None, chapters=None):
+    return {r['id']: r for r in rules(kit, chapters)}
+
+
+def _fired(kit=None, chapters=None, limit=20):
+    """What the checks find on the posts already read: rule id -> the posts it fired on."""
+    out = {}
+    for p in _posts()[:int(limit)]:
+        for v in check_post(p, kit, chapters):
+            out.setdefault(v['rule'], []).append(post_key(p))
+    return out
+
+
+def _chapter_versions(rows):
+    """The chapters once each, with the version the checks read, in the order they were met."""
+    out = []
+    for r in rows:
+        one = '%s v%s' % (r.get('chapter') or '', r.get('version') or 0)
+        if r.get('version') and one not in out:
+            out.append(one)
+    return out
+
+
+def seen(kit=None, chapters=None, now=None, limit=20):
+    """What Rook sees about his brand right now, every line with where it came from.
+
+    This is what the card opens on. It is not a score: each line is a count with its source beside it,
+    and the rules are split into the ones this build can check and the ones it cannot, with the reason.
+    """
+    now = now or _now()
+    reads = _reads()
+    posts = _posts()
+    idx = _rule_index(kit, chapters)
+    checkable = [r for r in idx.values() if r['status'] == 'checkable']
+    cannot = [r for r in idx.values() if r['status'] != 'checkable']
+    fired = _fired(kit, chapters, limit)
+    d = _read()
+    cad = cadence(now)
+    missed_rows = missed(now)
+    waiting = [a for a in (d.get('pending') or []) if a.get('status') == 'waiting']
+
+    platforms = []
+    seen_plats = []
+    for r in reads:
+        plat = str(r.get('platform') or '')
+        if plat in seen_plats:
+            continue
+        seen_plats.append(plat)
+        platforms.append({'platform': plat, 'at': r.get('at') or '', 'url': r.get('url') or '',
+                          'posts': len(r.get('posts') or [])})
+
+    lines = []
+    if posts:
+        newest = str(posts[0].get('at') or posts[0].get('read_at') or '')
+        lines.append({'text': '%d post%s read across %d platform%s, the newest %s.'
+                              % (len(posts), '' if len(posts) == 1 else 's', len(platforms),
+                                 '' if len(platforms) == 1 else 's', newest or 'at no stated time'),
+                      'source': 'the posts lists Rook read: ' +
+                                ', '.join('%s at %s' % (p['platform'], p['at'] or 'no time')
+                                          for p in platforms)})
+    else:
+        lines.append({'text': 'No post has been read yet, so there is nothing to check.',
+                      'source': 'the reader has not read a posts list on this machine yet'})
+    lines.append({'text': '%d rule%s can be checked against the chapters, and %d cannot yet.'
+                          % (len(checkable), '' if len(checkable) == 1 else 's', len(cannot)),
+                  'source': 'the chapters as they stand now: ' +
+                            (', '.join(_chapter_versions(checkable)) or 'no chapter is loaded')})
+    if fired:
+        worst = sorted(fired.items(), key=lambda kv: -len(kv[1]))[:3]
+        lines.append({'text': 'On the posts already read, %d rule%s fired: %s.'
+                              % (len(fired), '' if len(fired) == 1 else 's',
+                                 '; '.join('%s on %d post%s' % (k, len(v), '' if len(v) == 1 else 's')
+                                           for k, v in worst)),
+                      'source': 'the same posts and the same chapters, checked again just now'})
+    else:
+        lines.append({'text': 'No rule fired on the posts already read.',
+                      'source': 'the same posts and the same chapters, checked again just now'})
+    if waiting:
+        lines.append({'text': '%d alert%s waiting to be shown to you.' % (len(waiting),
+                                                                        '' if len(waiting) == 1 else 's'),
+                      'source': 'alerts the caps allowed and the night did not hold back'})
+    else:
+        lines.append({'text': 'No alert is waiting.', 'source': 'nothing the caps allowed is unsent'})
+    lines.append({'text': cad['why'], 'source': cad['source']})
+    if missed_rows['missed']:
+        lines.append({'text': '%d publishing day%s passed with nothing published: %s.'
+                              % (len(missed_rows['missed']),
+                                 '' if len(missed_rows['missed']) == 1 else 's',
+                                 ', '.join('%s %s' % (str(m.get('day') or '')[:3], m['date'])
+                                           for m in missed_rows['missed'][:5])),
+                      'source': missed_rows['source']})
+    return {'ok': True, 'why': lines[0]['text'], 'lines': lines, 'platforms': platforms,
+            'posts': {'count': len(posts),
+                      'newest': str(posts[0].get('at') or '') if posts else ''},
+            'rules': {'checkable': len(checkable), 'cannot': len(cannot),
+                      'list': [{'id': r['id'], 'chapter': r['chapter'], 'version': r['version']}
+                               for r in checkable]},
+            'fired': [{'rule': k, 'posts': len(v)} for k, v in fired.items()],
+            'waiting': waiting, 'cadence': cad, 'missed': missed_rows,
+            'accepted': d.get('accepted') or []}
+
+
+def _quiet_rules(sent, now):
+    """Rules that fired five times in a week: they go quiet and ask whether they are written right."""
+    now = now or _now()
+    day = now[:10]
+    try:
+        y, m, dd = [int(x) for x in day.split('-')]
+    except ValueError:
+        return {}
+    week = []
+    for s in sent or []:
+        at = str(s.get('at') or '')[:10]
+        if not at:
+            continue
+        try:
+            sy, sm, sd = [int(x) for x in at.split('-')]
+        except ValueError:
+            continue
+        delta = (y - sy) * 372 + (m - sm) * 31 + (dd - sd)
+        if 0 <= delta < 7:
+            week.append(s)
+    out = {}
+    for s in week:
+        for r in s.get('rules') or []:
+            rid = r.get('rule') if isinstance(r, dict) else r
+            out[rid] = out.get(rid, 0) + 1
+    return {k: v for k, v in out.items() if v >= RULE_WEEK_CAP}
+
+
+def monitor(kit=None, chapters=None, now=None, limit=20):
+    """The run: check what the reader read, and keep the alerts the caps allow.
+
+    One message per post, never twice; at most three a day; nothing in the night; a rule that fires on
+    most of his posts goes quiet and asks whether it is written right. Everything held says why.
+    """
+    now = now or _now()
+    d = _read()
+    accepted = set(d.get('accepted') or [])
+    sent = d.get('sent') or []
+    pending = [a for a in (d.get('pending') or []) if a.get('status') == 'waiting']
+    already = {s.get('post') for s in sent} | {a.get('post') for a in pending}
+    quiet = _quiet_rules(sent, now)
+    idx = _rule_index(kit, chapters)
+    made, held = [], []
+    for p in _posts()[:int(limit)]:
+        key = post_key(p)
+        v = [x for x in check_post(p, kit, chapters) if x['rule'] in accepted]
+        if not v:
+            continue
+        if key in already:
+            held.append({'post': key, 'why': 'this post has already been told to you once'})
+            continue
+        if quiet:
+            before = len(v)
+            v = [x for x in v if x['rule'] not in quiet]
+            for rid in quiet:
+                held.append({'post': key, 'rule': rid,
+                             'why': 'this rule has fired %d times this week, so it has gone quiet: it '
+                                    'is more likely written wrong than broken %d times' % (RULE_WEEK_CAP,
+                                                                                          RULE_WEEK_CAP)})
+            if not v and before:
+                continue
+        gate = alert_allowed(now, key)
+        if not gate['ok']:
+            held.append({'post': key, 'why': gate['why']})
+            continue
+        rules_in = []
+        for x in v:
+            r = idx.get(x['rule']) or {}
+            rules_in.append({'rule': x['rule'], 'says': x['says'], 'evidence': x['evidence'],
+                             'words': r.get('words') or '', 'chapter': r.get('chapter') or '',
+                             'version': r.get('version') or 0})
+        made.append({'id': 'al-%s' % key[-24:].replace('|', '-').replace(' ', '-').lower(),
+                     'at': now, 'post': key, 'platform': str(p.get('platform') or ''),
+                     'url': str(p.get('url') or p.get('page') or ''),
+                     'image': str(p.get('image') or ''),
+                     'text': str(p.get('text') or '')[:300],
+                     'rules': rules_in, 'status': 'waiting'})
+    if made:
+        d = _read()
+        d['pending'] = [a for a in (d.get('pending') or []) if a.get('status') == 'waiting'] + made
+        d['ran_at'] = now
+        _write(d)
+    return {'ok': True, 'alerts': made, 'held': held, 'count': len(made),
+            'why': ('%d alert%s waiting, %d held back.' % (len(made), '' if len(made) == 1 else 's',
+                                                           len(held)))
+            if (made or held) else 'Nothing to tell you: no accepted rule fired on a post you have not '
+                                   'already been told about.'}
+
+
+def deliver(ids=None, now=None):
+    """The window showed these alerts, so they are no longer waiting, and they count against the caps."""
+    now = now or _now()
+    d = _read()
+    ids = [str(x) for x in (ids or [])]
+    keep, sent_now = [], []
+    for a in d.get('pending') or []:
+        if a.get('status') != 'waiting':
+            keep.append(a)
+            continue
+        if ids and a.get('id') not in ids:
+            keep.append(a)
+            continue
+        a['status'] = 'told'
+        a['told_at'] = now
+        sent_now.append({'post': a.get('post'), 'at': now,
+                         'rules': [r['rule'] for r in a.get('rules') or []]})
+    d['pending'] = keep
+    d['sent'] = (d.get('sent') or []) + sent_now
+    _write(d)
+    return {'ok': True, 'told': len(sent_now), 'sent': d['sent']}
+
+
+def cadence(now=None):
+    """The days he publishes on, and whether they are set. Until they are, the missed-day check says
+    so in one line and asks for the days - it never guesses which day was a publishing day."""
+    d = _read()
+    c = d.get('cadence') or {}
+    days = [x for x in (c.get('days') or []) if x in WEEKDAYS]
+    at = str(c.get('at') or CUTOFF)
+    if days:
+        why = ('Publishing days: %s. A day that passes with nothing published is counted after %s.'
+               % (', '.join(DAY_NAMES[x] for x in days), at))
+        source = 'the days you picked in Rook'
+    else:
+        why = ('Publishing days: none set yet. Pick the days you publish below, and Rook counts a day '
+               'that passes with nothing published after %s.' % at)
+        source = 'no publishing day has been set in Rook yet'
+    return {'ok': True, 'days': days, 'at': at, 'set': bool(days), 'why': why, 'source': source,
+            'choices': [{'id': k, 'label': DAY_NAMES[k]} for k in WEEKDAYS]}
+
+
+def set_cadence(days=None, at=None):
+    """The days he publishes on. Picking them is the one step that starts the missed-day check."""
+    clean = []
+    for x in days or []:
+        x = str(x).strip().lower()[:3]
+        if x in WEEKDAYS and x not in clean:
+            clean.append(x)
+    d = _read()
+    d['cadence'] = {'days': [k for k in WEEKDAYS if k in clean],
+                    'at': str(at or (d.get('cadence') or {}).get('at') or CUTOFF),
+                    'set_at': _now()}
+    _write(d)
+    return {'ok': True, 'cadence': cadence()}
+
+
+def _dates_back(days, now=None):
+    """The last N dates, oldest first, ending on the day `now` falls, as (date, weekday key)."""
+    now = now or _now()
+    out = []
+    y, m, d = [int(x) for x in now[:10].split('-')]
+    for i in range(int(days), -1, -1):
+        t2 = time.localtime(time.mktime((y, m, d - i, 12, 0, 0, 0, 0, -1)))
+        key = WEEKDAYS[t2.tm_wday]
+        out.append((time.strftime('%Y-%m-%d', t2), key))
+    return out
+
+
+def missed(now=None, days=14):
+    """A planned day that passed with nothing published on it, and the days already told about."""
+    now = now or _now()
+    cad = cadence(now)
+    if not cad['days']:
+        return {'ok': True, 'missed': [], 'why': cad['why'], 'source': cad['source'], 'set': False}
+    dates = {str(p.get('at') or p.get('read_at') or '')[:10] for p in _posts()}
+    today = now[:10]
+    hour = int(now[11:13] or '12')
+    cutoff_h = int(cad['at'].split(':')[0])
+    d = _read()
+    told = set(d.get('missed_told') or [])
+    rows = []
+    for date, key in _dates_back(days, now):
+        if key not in cad['days']:
+            continue
+        if date > today:
+            continue
+        if date == today and hour < cutoff_h:
+            continue
+        if date in dates or date in told:
+            continue
+        rows.append({'date': date, 'day': DAY_NAMES[key],
+                     'why': 'it is a %s, a day you publish on, and nothing was published' % DAY_NAMES[key]})
+    return {'ok': True, 'missed': rows, 'set': True, 'at': cad['at'],
+            'why': ('%d planned day%s passed with nothing published.' % (len(rows),
+                                                                        '' if len(rows) == 1 else 's')
+                    if rows else 'No planned publishing day passed empty.'),
+            'source': 'the days you picked, against the posts Rook has read'}
+
+
+def told_missed(dates=None, now=None):
+    """The missed days the window showed, so the same day is never counted twice."""
+    d = _read()
+    have = list(d.get('missed_told') or [])
+    for x in dates or []:
+        if str(x) not in have:
+            have.append(str(x))
+    d['missed_told'] = have
+    _write(d)
+    return {'ok': True, 'missed_told': have}

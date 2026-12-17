@@ -2589,6 +2589,9 @@ async function loadStrategy() {
   S.strategy = await route('strategy', { action: 'state' });
   S.strategyNeeds = await route('strategy', { action: 'needs-regenerating' });
   S.police = await route('police', { action: 'dry-run' });
+  /* what Rook sees about his brand now, and the run that turns accepted rules into alerts */
+  S.policeSeen = await route('police', { action: 'seen' });
+  S.policeRun = await route('police', { action: 'monitor' });
   render();
 }
 
@@ -2851,8 +2854,92 @@ function screenStrategy() {
   const pol = S.police || { posts: [], rules: [], violations: 0, accepted: [] };
   const checkable = (pol.rules || []).filter(function (r) { return r.status === 'checkable'; });
   const notCheckable = (pol.rules || []).length - checkable.length;
+  const seen = S.policeSeen || {};
   const pc = el('div', { class: 'card', id: 'policeCard' });
-  pc.appendChild(el('h2', { text: 'What the brand police would say' }));
+  pc.appendChild(el('h2', { text: 'What Rook sees about your brand' }));
+  /* the opening line is a count with its source, not a score: it is true on its own, and every line
+     under it says where it came from so a wrong one can be argued with */
+  pc.appendChild(el('p', { class: 'hint', id: 'policeSeenLine', text: seen.why ||
+    'Nothing has been read yet, so there is nothing to see about your brand.' }));
+  /* the opening line is the first of these lines, so the rest start at the second: a card that says
+     the same sentence twice reads as two facts and makes him check both */
+  (seen.lines || []).slice(1).forEach(function (l, i) {
+    /* one line and its source, each on its own full width: a two-column row squeezes the sentence
+       into a strip and he cannot read it */
+    pc.appendChild(el('div', { class: 'prow', id: 'policeSeen_' + i }, [
+      el('div', { class: 'src', text: l.text }),
+      el('div', { class: 'src', text: l.source })]));
+  });
+
+  /* the alerts the caps allowed: the post, the rule it broke, and the chapter version it was checked
+     against, so a wrong alert can be argued with */
+  const waiting = seen.waiting || [];
+  if (waiting.length) {
+    pc.appendChild(el('div', { class: 'aimgroup', id: 'policeWaitingHead',
+      text: 'Waiting to be shown to you' }));
+    waiting.forEach(function (a, i) {
+      const box = el('div', { class: 'prow', id: 'policeAlert_' + i });
+      box.appendChild(el('div', { class: 'src', text: (a.platform || 'a platform') + ' \u00b7 ' + (a.url || '') }));
+      if (a.image) {
+        const im = el('img', { src: a.image, alt: 'the post' });
+        im.style.cssText = 'max-width:200px;border-radius:8px;border:1px solid var(--line);margin:6px 0';
+        box.appendChild(im);
+      }
+      box.appendChild(el('div', { class: 'hint', text: a.text || '' }));
+      (a.rules || []).forEach(function (r) {
+        box.appendChild(el('div', { class: 'vrow', id: 'policeAlertRule_' + r.rule, text:
+          r.rule + ' \u00b7 ' + (r.words || '') + ' \u00b7 ' + r.chapter + ' v' + r.version +
+          ' \u00b7 ' + (r.says || '') + ' \u00b7 evidence: ' + (r.evidence || '') }));
+      });
+      pc.appendChild(box);
+    });
+    pc.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'policeDeliver',
+      onclick: async function () {
+        await route('police', { action: 'deliver', ids: waiting.map(function (a) { return a.id; }) });
+        await loadStrategy();
+        toast('Shown. They will not be shown again.');
+      } }, ['Show me these now']));
+  }
+  const run = S.policeRun || {};
+  /* only the held-back alerts are said here: what is waiting is already the line above */
+  if ((run.held || []).length) {
+    pc.appendChild(el('p', { class: 'src', id: 'policeRunLine', text: run.why }));
+  }
+
+  /* the days he publishes on: picking them is the one step that starts the missed-day check */
+  const cad = seen.cadence || { days: [], choices: [], set: false };
+  const cc = el('div', { class: 'prow', id: 'policeCadence' });
+  cc.appendChild(el('div', { class: 'src', text: 'Publishing days' }));
+  if (!cad.set) {
+    cc.appendChild(el('div', { class: 'hint', id: 'policeCadenceLine', text: cad.why || '' }));
+    const picked = S.cadencePick || [];
+    cc.appendChild(chips((cad.choices || []).map(function (c) { return { id: c.id, label: c.label }; }),
+      picked, function (id) {
+        const at = picked.indexOf(id);
+        S.cadencePick = at >= 0 ? picked.filter(function (x) { return x !== id; }) : picked.concat([id]);
+        render();
+      }));
+    cc.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'policeCadenceSave',
+      onclick: async function () {
+        const r = await route('police', { action: 'set-cadence', days: S.cadencePick || [] });
+        if (!r.ok) { toast(r.why || 'Those days were not kept.'); return; }
+        await loadStrategy();
+        toast('Kept. Rook counts a planned day that passes with nothing published.');
+      } }, ['These are the days I publish']));
+  } else {
+    /* the days themselves, each with its date: two Thursdays in one month must not read as one */
+    ((seen.missed && seen.missed.missed) || []).forEach(function (m, i) {
+      cc.appendChild(el('div', { class: 'hint bad', id: 'policeMissed_' + i,
+        text: 'Nothing was published on ' + m.day + ', ' + m.date + '.' }));
+    });
+    if (!((seen.missed && seen.missed.missed) || []).length) {
+      cc.appendChild(el('div', { class: 'src', id: 'policeMissed',
+        text: (seen.missed && seen.missed.why) || 'No planned publishing day passed empty.' }));
+    }
+  }
+  pc.appendChild(cc);
+
+  pc.appendChild(el('div', { class: 'aimgroup', text: 'The posts already read, checked' }));
   pc.appendChild(el('p', { class: 'hint', text:
     'Nothing is sent yet. This is what the checks would have said about the posts Rook has read, so you ' +
     'can accept or reject each rule before any alert exists.' }));

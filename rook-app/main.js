@@ -1003,11 +1003,76 @@ async function monitorTick() {
       },
       windowOpen: function () { return !!(readerWin && !readerWin.isDestroyed()); },
       read: readerRead,
+      police: function (action, payload) {
+        return bridge.call('police', Object.assign({ action: action }, payload || {}), 60000);
+      },
+      notify: tellAlerts,
+      notifyMissed: tellMissedDays,
       log: log
     });
   } catch (e) {
     log('monitor tick failed: ' + ((e && e.message) || e));
   }
+}
+
+/* One alert per post, as the core composed it: the picture the reader kept, the rule by its id, the
+   chapter and the version it was checked against. It resolves true only when the system says it was
+   shown, so an alert the machine dropped stays waiting instead of counting as told. */
+function tellAlerts(alerts) {
+  return new Promise(function (resolve) {
+    if (!Notification.isSupported()) { resolve(false); return; }
+    let shown = 0;
+    let settled = false;
+    const done = function () {
+      if (settled) return;
+      settled = true;
+      resolve(shown > 0);
+    };
+    (alerts || []).forEach(function (a) {
+      const rules = (a.rules || []).map(function (r) {
+        return r.rule + ' · ' + (r.words || '') + ' · ' + r.chapter + ' v' + r.version;
+      }).join('\n');
+      try {
+        const n = new Notification({
+          title: 'Rook: a post breaks ' + ((a.rules || []).length === 1 ? 'a rule' : 'rules') +
+                 ' of the brand',
+          body: (a.platform || 'a post') + (a.url ? ' · ' + a.url : '') + '\n' + rules,
+          silent: false
+        });
+        n.on('show', function () { shown += 1; done(); });
+        n.on('failed', function () { done(); });
+        n.show();
+      } catch (e) {
+        log('an alert could not be shown: ' + ((e && e.message) || e));
+      }
+    });
+    setTimeout(done, 5000);
+  });
+}
+
+/* A planned publishing day that passed with nothing published: one line, the day and its date. */
+function tellMissedDays(days) {
+  return new Promise(function (resolve) {
+    if (!Notification.isSupported() || !(days || []).length) { resolve(false); return; }
+    let shown = 0;
+    let settled = false;
+    const done = function () { if (!settled) { settled = true; resolve(shown > 0); } };
+    (days || []).forEach(function (d) {
+      try {
+        const n = new Notification({
+          title: 'Rook: nothing was published',
+          body: d.day + ', ' + d.date + ': it is a day you publish on, and nothing went out.',
+          silent: false
+        });
+        n.on('show', function () { shown += 1; done(); });
+        n.on('failed', function () { done(); });
+        n.show();
+      } catch (e) {
+        log('a missed day could not be shown: ' + ((e && e.message) || e));
+      }
+    });
+    setTimeout(done, 5000);
+  });
 }
 
 function startMonitor() {

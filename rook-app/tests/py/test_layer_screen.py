@@ -57,6 +57,18 @@ check("Nothing yet: nothing has been written from a chapter" in APP and 'needs.w
 check("needs.count + ' of ' + (needs.written" in APP,
       'the needs card does not say how many things were written when some are stale')
 
+# the monitoring card: it opens on what Rook sees, an alert names the rule and the chapter version, and
+# the publishing days are a step he can take rather than a limitation
+for need in ("id: 'policeSeenLine'", "id: 'policeSeen_'", "id: 'policeCadence'",
+             "id: 'policeCadenceSave'", "id: 'policeMissed'", "id: 'policeAlert_'",
+             "id: 'policeAlertRule_'", "id: 'policeDeliver'", "What Rook sees about your brand",
+             "action: 'seen'", "action: 'monitor'", "action: 'set-cadence'", "action: 'deliver'"):
+    check(need in APP, 'the monitoring card is missing %s' % need)
+check("r.chapter + ' v' + r.version" in APP,
+      'an alert on the card does not name the chapter and version it was checked against')
+check('These are the days I publish' in APP,
+      'the card does not let him pick the publishing days the missed-day check needs')
+
 # the brand police: "nothing broken" names how many rules ran, and how many could not
 check("const checkable = (pol.rules || []).filter" in APP and 'notCheckable' in APP,
       'the police card does not count the rules it could check')
