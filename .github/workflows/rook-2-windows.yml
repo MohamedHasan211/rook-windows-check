@@ -79,9 +79,10 @@ jobs:
         shell: pwsh
         run: |
           # tests/harness.js runs node_modules/electron/dist/electron, so the dev dependency has to be
-          # there first. A failing test has to stop the pass here, before anything is packaged.
-          npm ci --no-audit --no-fund
-          if ($LASTEXITCODE -ne 0) { throw "npm ci failed with $LASTEXITCODE" }
+          # there first. الريبو مالوش package-lock.json، فـnpm ci مش ممكن يمشي هنا — npm install.
+          # A failing test has to stop the pass here, before anything is packaged.
+          npm install --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw "npm install failed with $LASTEXITCODE" }
           node tests/run.js 2>&1 | Tee-Object -FilePath js-tests.log
           if ($LASTEXITCODE -ne 0) { throw "the JS tests failed with $LASTEXITCODE - the lines above are what they printed" }
 
