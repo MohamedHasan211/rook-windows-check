@@ -4397,6 +4397,29 @@ def dispatch(path, payload):
         res['definitions'] = layer_prompts.layers.field_definitions()
         return _json_passthrough(res)
 
+    if path == '/api/layer-behavior':
+        # the behavioral half: the prompt as generated, put to a model, and the reply read. The key
+        # comes from the Windows vault through the window's own channel, lives in this call only, and
+        # is never written to a log, a record or an answer.
+        import layer_behavior
+        action = str(payload.get('action') or 'state').strip()
+        if action == 'state':
+            return _json_passthrough({'ok': True, 'results': layer_behavior.recent(int(payload.get('limit') or 20)),
+                                      'last_full': layer_behavior.last_full(),
+                                      'prompt_code_sha': layer_behavior.prompt_code_sha(),
+                                      'model': (load_config() or {}).get('model_name') or '',
+                                      'prices_read': layer_behavior.PRICES_READ})
+        model = str(payload.get('model') or (load_config() or {}).get('model_name') or '').strip()
+        if model:
+            save_config({'model_name': model})
+        return _json_passthrough(layer_behavior.run(
+            piece_type=(payload.get('piece_type') or '').strip() or None,
+            model=model, key=str(payload.get('key') or ''),
+            max_calls=int(payload.get('max_calls') or 24),
+            spend=bool(payload.get('spend')), all_types=bool(payload.get('all')),
+            only=payload.get('layers') or None,
+            judge_model=(str(payload.get('judge') or '').strip() or None)))
+
     if path == '/api/growth':
         # the brain grows, the code does not: proposals from its own evidence, each with the check
         # that would prove it, and nothing adopted without that check

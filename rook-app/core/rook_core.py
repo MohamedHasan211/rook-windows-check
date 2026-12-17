@@ -101,6 +101,13 @@ def _layers(payload):
     return R.dispatch('/api/layers', payload)
 
 
+@cmd('layer-behavior')
+def _layer_behavior(payload):
+    """What a model does with a layer prompt: the prompt as generated goes out, the reply is judged,
+    and nothing is sent without a key, a named model, a cap and a yes."""
+    return R.dispatch('/api/layer-behavior', payload)
+
+
 @cmd('growth')
 def _growth(payload):
     """What Rook has learned: proposals from its own evidence, and nothing adopted unproved."""
