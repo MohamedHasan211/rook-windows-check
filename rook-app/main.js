@@ -171,7 +171,10 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      spellcheck: false
+      spellcheck: false,
+      /* the suite's window is never looked at, and Chromium throttles page timers in a window like
+         that - a fifteen second deadline then never fires. Off for the suite, on for him. */
+      backgroundThrottling: process.env.ROOK_TEST_WINDOW === '1' ? false : true
     }
   });
   Menu.setApplicationMenu(null);

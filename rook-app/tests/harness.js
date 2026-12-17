@@ -163,11 +163,21 @@ async function boot(opts) {
   }
   home = home || makeHome(opts.fixture);
   const port = nextPort++;
-  const args = (appDir ? [appDir] : []).concat(['--no-sandbox', '--remote-debugging-port=' + port],
-    opts.args || []);
+  /* A window nobody is looking at has its page timers throttled by Chromium - a deadline that should
+     fire at fifteen seconds can simply not fire, and a screen that waits on a timer then looks stuck
+     for ever. These three switches turn that off for the suite, the same way the gate's visible
+     window had it off by default. */
+  const args = (appDir ? [appDir] : []).concat([
+    '--no-sandbox',
+    '--remote-debugging-port=' + port,
+    '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding',
+    '--disable-backgrounding-occluded-windows'
+  ], opts.args || []);
   /* every place this platform's Electron and python look for a home points at the test's folder, so
      a test never reads or writes the real profile of whoever is running the suite */
   const env = Object.assign({}, process.env, {
+    ROOK_TEST_WINDOW: '1',
     HOME: home.home,
     USERPROFILE: home.home,
     APPDATA: path.join(home.home, 'AppData', 'Roaming'),
