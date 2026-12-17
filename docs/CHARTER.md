@@ -282,6 +282,12 @@ Rook made a piece and forgot it: the record held the piece's stamp and the numbe
 
 **What it may not say.** A handful of posts on one account, with no control and no split, is association. Every line carries the count it rests on, the prompt says "association and not cause" in those words, and the module's own test refuses any sentence that claims cause. A piece with a reach and no engagement is left out of the comparison rather than scored zero, and with no numbers at all the prompt says there is nothing to compare. `built and run, 17 Dec`
 
+### 3.9 The material, and the cause guard's edge
+
+**The material.** `core/sources.py` is the store the charter's provenance rule needs: a page or a file goes in with the hash of what was read, the date it was read, and who wrote it; a passage with no page, no author and no title is refused, which is the rule itself. `passage_for(rule)` returns the passage that answers a layer's rule, or nothing when the store has no answer, and the prompt prints it with its source beside it and one line saying it is quoted, not written there. Fetching is the only part that reaches the network: it reads the site's `robots.txt` first and refuses when it says no, and every passage carries the page it came from and the date. `main → builder, 17 Dec 15:18`
+
+**The cause guard's edge.** The pusher found that `safe()` refused "because" and accepted "It performed better, so the audience liked the music". The guard now also refuses *therefore*, *resulted in*, *thanks to*, *proves*, *means that*, and a bare *so* that is not *so far* or *so that* - each checked on a real sentence. And the guard is the module's, never his: it holds the note and the comparison lines the tool writes, while his own sentences are quoted in the prompt exactly as he wrote them, cause words and all. A guard on his sentences would either refuse the way he talks or make the memory lie about what he said. `main → builder, 17 Dec 15:20`
+
 ---
 
 ## §4 Provenance: where a rule comes from

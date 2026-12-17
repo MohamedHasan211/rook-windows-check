@@ -862,6 +862,10 @@ test('layers: every prompt says it is this layer, names one action, and its ques
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_layer_role.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
 });
+test('sources: nothing enters without a source, the passage answers a rule, and robots.txt comes first', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_sources.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
 test('memory: a piece keeps what it was and the numbers that came back, and the prompt uses both', function () {
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_piece_memory.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
