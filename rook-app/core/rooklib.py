@@ -4567,6 +4567,19 @@ def dispatch(path, payload):
         return _json_passthrough({'ok': bool(kit.get('ok')), 'folder': _folder,
                                   'summary': brand_kit.summary(kit)})
 
+    if path == '/api/paste-check':
+        # the whole paste at once: which layer each part belongs to, what each part breaks, and the
+        # layer that fails first with the line in his paste that broke it. Nothing here spends, and
+        # nothing here guesses a layer it cannot place.
+        import paste_check, piece_state
+        _pid = (payload.get('pid') or '').strip()
+        _piece = piece_state.load(_pid) if _pid else None
+        _type = (payload.get('piece_type') or (_piece or {}).get('piece_type') or '').strip()
+        return _json_passthrough(paste_check.check(payload.get('text'), _type,
+                                                   (payload.get('platform') or
+                                                    (_piece or {}).get('platform') or '').strip(),
+                                                   brand()))
+
     if path == '/api/sources':
         # the material: a page or a file in, with its hash, its date and who wrote it; the passage that
         # answers a rule out; and a fetch that reads robots.txt before it reads the page
