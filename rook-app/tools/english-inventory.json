@@ -70,6 +70,11 @@
    "arabic_chars": 2,
    "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
   },
+  "tests/harness.js": {
+   "label": "content",
+   "arabic_chars": 71,
+   "why": "Arabic code comments in the test harness, not chrome: they explain why the electron binary is found differently on Windows."
+  },
   "tests/py/test_accent.py": {
    "label": "content",
    "arabic_chars": 58,
