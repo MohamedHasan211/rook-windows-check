@@ -74,6 +74,33 @@ jobs:
           Write-Host "--- build.json ---"
           if (Test-Path (Join-Path $app 'build\out\build.json')) { Get-Content (Join-Path $app 'build\out\build.json') }
           "ROOK_STAGE=$stage" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: 1a the JS tests, all of them, before anything is packaged
+        working-directory: rook-app
+        shell: pwsh
+        run: |
+          # tests/harness.js runs node_modules/electron/dist/electron, so the dev dependency has to be
+          # there first. A failing test has to stop the pass here, before anything is packaged.
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw "npm ci failed with $LASTEXITCODE" }
+          node tests/run.js 2>&1 | Tee-Object -FilePath js-tests.log
+          if ($LASTEXITCODE -ne 0) { throw "the JS tests failed with $LASTEXITCODE - the lines above are what they printed" }
+
+      - name: 1b the python tests, all 26 files
+        shell: bash
+        run: |
+          # كل ملف في tests/py بيتشغّل لوحده وبيقول نتيجته؛ أي ملف بيفشل بيفشّل الخطوة بالاسم.
+          cd rook-app
+          n=0
+          fail=0
+          for f in tests/py/test_*.py; do
+            n=$((n+1))
+            echo "== $f"
+            if ! python "$f"; then echo "FAILED: $f"; fail=$((fail+1)); fi
+          done
+          echo "python test files: $n, failed: $fail"
+          if [ "$n" -ne 26 ]; then echo "expected 26 python test files, found $n"; exit 1; fi
+          if [ "$fail" -ne 0 ]; then exit 1; fi
+
       - name: every local require in the packaged app resolves
         shell: pwsh
         run: |
