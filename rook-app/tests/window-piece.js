@@ -177,29 +177,47 @@ function say(line) { console.log(line); }
       say('FAIL: the closed card does not say where the brand is brought in. hint: ' + closed.hint);
       process.exit(1);
     }
-    if (!closed.hasWayIn) {
-      say('FAIL: the closed card offers no way to load a brand');
-      process.exit(1);
-    }
     const shot0 = await shootCard(out.replace(/piece/, 'start-closed'), 'the closed Write a post card');
     if (!shot0) {
       say('FAIL: the closed Write a post card could not be captured');
       process.exit(1);
     }
 
-    /* the way in, through the app's own controls: the button the closed card offers, then the folder
-       typed into the kit card. The brand comes from the seed folder that ships inside the package. */
+    /* the way in. The closed card is words only: it names the screen the brand comes in on, and the
+       door there is a native folder picker a script cannot press. So the screen it names is checked
+       for its door, and the folder is handed in on the Record screen's kit card, which takes a typed
+       folder. The brand itself is the seed folder that ships inside the package. */
     const seed = path.join(path.dirname(exe), 'resources', 'app', 'seed');
     if (!fs.existsSync(path.join(seed, 'brand.json'))) {
       say('FAIL: the packaged app has no seed brand to load at ' + seed);
       process.exit(1);
     }
-    const toRecord = await app.js(
-      "(() => { const b = document.querySelector('#startAimLoadKit'); if (!b) return 'no button';" +
-      "b.click(); return 'clicked'; })()");
-    say('way in: ' + toRecord);
+    const navTo = function (label) {
+      const q = JSON.stringify(label);
+      return "(() => { const b = [].slice.call(document.querySelectorAll('button.step'))" +
+        ".filter(function (x) { return x.textContent.trim() === " + q + "; })[0];" +
+        "if (!b) return 'no nav button for ' + " + q + ";" +
+        "b.click(); return 'clicked'; })()";
+    };
+    const toStrategy = await app.js(navTo('Strategy'));
+    say('to the Strategy screen: ' + toStrategy);
+    if (toStrategy !== 'clicked') {
+      say('FAIL: ' + toStrategy);
+      process.exit(1);
+    }
+    const door = await app.waitFor(
+      "(function () { const c = document.querySelector('#strategyImport');" +
+      "return c && document.querySelector('#importKit') ? 'there' : ''; })()", 30000);
+    if (!door) {
+      say('FAIL: the screen the closed card names has no card to bring a brand in');
+      say(String(await app.js('(document.body && document.body.innerText || "").slice(-1200)')));
+      process.exit(1);
+    }
+    say('the Strategy screen has the door the closed card names');
+    const toRecord = await app.js(navTo('Record'));
+    say('to the Record screen: ' + toRecord);
     if (toRecord !== 'clicked') {
-      say('FAIL: the way in the closed card offers could not be pressed');
+      say('FAIL: ' + toRecord);
       process.exit(1);
     }
     const field = await app.waitFor("!!document.querySelector('#brandKitPath')", 30000);
@@ -226,10 +244,7 @@ function say(line) { console.log(line); }
 
     /* back to the Piece screen: with a brand inside Rook the card is open, the four questions and the
        buttons, which is what the closed card said would happen */
-    const backToPiece = await app.js(
-      "(() => { const b = [].slice.call(document.querySelectorAll('button.step'))" +
-      ".filter(function (x) { return x.textContent.trim() === 'Piece'; })[0];" +
-      "if (!b) return 'no Piece button'; b.click(); return 'clicked'; })()");
+    const backToPiece = await app.js(navTo('Piece'));
     say('back to Piece: ' + backToPiece);
     if (backToPiece !== 'clicked') {
       say('FAIL: the nav has no Piece button after the brand was loaded');
