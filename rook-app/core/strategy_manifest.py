@@ -19,8 +19,16 @@ import os
 import strategy_load
 
 # The roles this build knows what to do with. Anything else is unmapped and reported.
-KNOWN = ('claim', 'claim_detail', 'evidence', 'method', 'falsifier', 'changes', 'empty', 'rules',
-         'chapter_specific')
+KNOWN = ('claim', 'claim_detail', 'evidence', 'method', 'method_detail', 'falsifier', 'changes',
+         'empty', 'rules', 'chapter_specific', 'spine_index')
+
+# A role that is a part of another role rather than a thing of its own: the method's own detail
+# sections are read with the method, not beside it.
+SUB_OF = {'method_detail': 'method'}
+
+# The roles this build knows and does not use as content: the map of the six steps is an index, and a
+# chapter's own sections are the chapter's, so neither is ever handed to a prompt as the chapter's body.
+NOT_CONTENT = ('spine_index',)
 
 # How a manifest may spell the same role. Only spellings, never a guess at meaning.
 ALIASES = {
@@ -67,6 +75,7 @@ def _section(one, n):
         title = str(one.get('title') or one.get('name') or one.get('heading') or '').strip()
         line = one.get('line', one.get('start', one.get('at')))
         num = one.get('n', n)
+        note = str(one.get('note') or '').strip()
     elif isinstance(one, (list, tuple)) and one:
         # [line, role, title] or [role, line, title]: the role is the one word that is a role
         role, title, line, num = '', '', None, n
@@ -79,7 +88,7 @@ def _section(one, n):
             elif isinstance(x, str) and not title:
                 title = x
     else:
-        role, title, line, num = '', '', None, n
+        role, title, line, num, note = '', '', None, n, ''
     try:
         num = int(num)
     except (TypeError, ValueError):
@@ -90,7 +99,8 @@ def _section(one, n):
         line = None
     # the word the manifest used is kept beside the role this build understands, so an unknown role is
     # reported in the manifest's own spelling instead of a normalised one he cannot search for
-    return {'n': num, 'role': role, 'word': word or role, 'title': title, 'line': line}
+    return {'n': num, 'role': role, 'word': word or role, 'title': title, 'line': line,
+            'note': note, 'sub_of': SUB_OF.get(role, '')}
 
 
 def _chapter_key(key):
@@ -133,11 +143,19 @@ def load(root):
         return {'ok': False, 'present': True, 'chapters': {}, 'unmapped': [], 'shapes': {},
                 'why': 'The manifest has no chapters in it.'}
 
-    chapters, unmapped, shapes = {}, [], {}
+    chapters, unmapped, shapes, aliases = {}, [], {}, {}
     for key, one in items:
         if not isinstance(one, dict):
             continue
         k = _chapter_key(key)
+        if one.get('track') and one.get('path_md'):
+            stem = os.path.splitext(os.path.basename(str(one.get('path_md'))))[0]
+            store_key = '%s/%s' % (one.get('track'), stem)
+            if store_key != k:
+                aliases[k] = store_key
+            k = store_key
+        if one.get('id') and str(one.get('id')) != k:
+            aliases[str(one.get('id'))] = k
         sections = [_section(s, i + 1) for i, s in enumerate(one.get('sections') or [])]
         roles = {}
         for s in sections:
@@ -162,7 +180,8 @@ def load(root):
         return {'ok': False, 'present': True, 'chapters': {}, 'unmapped': [], 'shapes': {},
                 'why': 'The manifest names no chapter.'}
     return {'ok': True, 'present': True, 'chapters': chapters, 'unmapped': unmapped,
-            'shapes': shapes, 'why': summary_text(chapters, unmapped, shapes)}
+            'shapes': shapes, 'aliases': aliases,
+            'why': summary_text(chapters, unmapped, shapes)}
 
 
 def summary_text(chapters, unmapped, shapes):
@@ -176,17 +195,51 @@ def summary_text(chapters, unmapped, shapes):
         text += (' %d section%s not mapped, and they are named below rather than guessed into a role.'
                  % (len(unmapped), '' if len(unmapped) == 1 else 's'))
     else:
-        text += ' Every section has a role this build uses.'
+        subs = sum(1 for c in chapters.values() for s in c['sections'] if s.get('sub_of'))
+        text += ' Every section has a role this build uses'
+        text += (' (%d of them are a detail of another role, read with it rather than beside it).' % subs
+                 if subs else '.')
     return text
+
+
+def _chapter(manifest, chapter):
+    m = (manifest or {}).get('chapters') or {}
+    key = _chapter_key(chapter)
+    one = m.get(key)
+    if one:
+        return one
+    alias = ((manifest or {}).get('aliases') or {}).get(key)
+    return m.get(alias) if alias else None
 
 
 def section_for(manifest, chapter, role):
     """The section that plays this role in this chapter, or None. Never a position."""
-    m = (manifest or {}).get('chapters') or {}
-    one = m.get(_chapter_key(chapter))
+    one = _chapter(manifest, chapter)
     if not one:
         return None
     return (one.get('roles') or {}).get(_role(role))
+
+
+def sections_for(manifest, chapter, role):
+    """The section that plays this role and the sections that are a detail of it, in order."""
+    one = _chapter(manifest, chapter)
+    if not one:
+        return []
+    role = _role(role)
+    out = []
+    head = (one.get('roles') or {}).get(role)
+    if head:
+        out.append(head)
+    for s in one.get('sections') or []:
+        if s.get('sub_of') == role:
+            out.append(s)
+    return sorted(out, key=lambda x: x['n'])
+
+
+def is_content(manifest, chapter, role):
+    """Whether this role is content a prompt may carry. An index or a chapter's own section is not."""
+    s = section_for(manifest, chapter, role)
+    return bool(s) and _role(role) not in NOT_CONTENT
 
 
 def summary(manifest):

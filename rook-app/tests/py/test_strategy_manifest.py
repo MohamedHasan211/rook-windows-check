@@ -112,14 +112,60 @@ check(res2['manifest']['present'] is False and 'no manifest' in res2['manifest']
 check(strategy_manifest.section_for(none, 'b2c/01-icp', 'falsifier') is None,
       'a role was resolved with no manifest at all')
 
-# ---- 5. his own zip, which carries no manifest yet: the loader says so rather than counting sections
+# ---- 5. the generator's own manifest, the one that ships with his strategy
+REAL = '/downloads/rakza-strategy-8be5ac84.zip'
+if os.path.isfile(REAL):
+    real = strategy_manifest.load(strategy_load._unpack(REAL)[0])
+    check(real['present'] is True and real['ok'] is True,
+          'the generator\u2019s manifest was not read: %r' % (real.get('why'),))
+    check(len(real['chapters']) == 18, 'the manifest did not map his eighteen chapters: %r'
+          % (len(real['chapters']),))
+    check(real['shapes'] == {'six-step': 13, 'chapter-specific': 5},
+          'the two shapes are not counted as they are in the manifest: %r' % (real['shapes'],))
+    check(real['unmapped'] == [],
+          'the generator\u2019s own spellings still land as unmapped: %r'
+          % ([u['word'] for u in real['unmapped']],))
+    # the five chapters that are not on the spine put their falsifier last, which a fixed order breaks
+    odd = [k for k, c in real['chapters'].items() if c['shape'] == 'chapter-specific']
+    check(len(odd) == 5, 'the chapters off the spine are not identified: %r' % (odd,))
+    for k in odd:
+        c = real['chapters'][k]
+        f = (c['roles'] or {}).get('falsifier')
+        check(f and f['n'] == len(c['sections']),
+              '%s puts its falsifier at section %r of %d, not last' % (k, f and f['n'],
+                                                                     len(c['sections'])))
+    # "method detail" is a part of the method, read with it, not a role beside it
+    detail = [k for k, c in real['chapters'].items()
+              if any(s.get('sub_of') == 'method' for s in c['sections'])]
+    check(len(detail) == 9, 'the method detail sections are not read as part of the method: %r'
+          % (detail,))
+    both = strategy_manifest.sections_for(real, detail[0], 'method')
+    check([x['role'] for x in both] == ['method', 'method_detail'],
+          'the method and its detail do not come back together, in order: %r'
+          % ([x['role'] for x in both],))
+    check(strategy_manifest.section_for(real, detail[0], 'method_detail') is not None,
+          'the method detail section cannot be found on its own')
+    # the map of the six steps is a role this build knows and never uses as content
+    check(strategy_manifest.section_for(real, 'b2c/01-icp', 'spine_index') is not None,
+          'the spine index is not mapped, so it is reported as unmapped')
+    check(strategy_manifest.is_content(real, 'b2c/01-icp', 'spine_index') is False,
+          'the map of the steps is offered as content')
+    check(strategy_manifest.is_content(real, 'b2c/01-icp', 'method') is True,
+          'a real section is not offered as content')
+    # the manifest names a chapter by its own id; the store names it by track and stem
+    check(strategy_manifest.section_for(real, 'b2c-01-icp', 'falsifier') is not None,
+          'a chapter named by the manifest\u2019s own id does not resolve')
+    check(strategy_manifest.section_for(real, 'b2c/01-icp', 'falsifier') is not None,
+          'a chapter named the way the store names it does not resolve')
+else:
+    check(False, 'the generator\u2019s manifest is not there to read: ' + REAL)
+
+# ---- 6. an older zip with no manifest still says so in one line
 ZIP = '/downloads/rakza-strategy-c53b4fcd.zip'
 if os.path.isfile(ZIP):
-    real = strategy_manifest.load(strategy_load._unpack(ZIP)[0])
-    check(real['present'] is False,
-          'his zip was read as carrying a manifest it does not have')
-else:
-    check(True, '')
+    old = strategy_manifest.load(strategy_load._unpack(ZIP)[0])
+    check(old['present'] is False,
+          'a zip with no manifest was read as carrying one')
 
 if fails:
     print('\n'.join(fails[:20]))
