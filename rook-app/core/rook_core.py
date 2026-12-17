@@ -101,6 +101,20 @@ def _layers(payload):
     return R.dispatch('/api/layers', payload)
 
 
+@cmd('model-run')
+def _model_run(payload):
+    """The model path: costs his money, so it runs only with a key from the vault, a model he named
+    and an explicit yes. No screen reaches it."""
+    return R.dispatch('/api/model-run', payload)
+
+
+@cmd('sources')
+def _sources(payload):
+    """What Rook read and where it read it: a page goes in with its address, and nothing enters
+    without a source. A page his browser read comes in through the same store."""
+    return R.dispatch('/api/sources', payload)
+
+
 @cmd('growth')
 def _growth(payload):
     """What Rook has learned: proposals from its own evidence, and nothing adopted unproved."""

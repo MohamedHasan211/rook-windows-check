@@ -57,6 +57,11 @@ check("if (S.layerPiece && S.layerPiece.piece_type !== S.layerType) S.layerPiece
 # ---- nothing on this screen spends money: the behavioral run lives behind the window's own handler
 check('behavior' not in APP.lower().replace('layerbehavior', ''),
       'the layer screen reaches the behavioral runner, which spends his money')
+check('model.run' not in APP and 'model:run' not in APP,
+      'the layer screen reaches the model path, which spends his money')
+check("window.rook.sources.readPage" in APP and "id: 'lookRead'" in APP,
+      'the screen has no way to read a page into the store')
+check("api('sources', {})" in APP, 'the screen never reads what is in the source store')
 
 
 # ---- the way in is on the same screen: four plain questions, an ideas button, and a start that opens
