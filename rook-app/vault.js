@@ -156,11 +156,9 @@ try {
   # parser error can quote its input and its input may be a password.
   $safe = @('selftest', 'status', 'list')
   $out = @{ ok = $false; why = 'the vault could not be reached'; step = $step;
-            error = [string]$_.Exception.GetType().Name }
-  if ($safe -contains $op) {
-    $out.message = [string]$_.Exception.Message
-    $out.line = [int]$_.InvocationInfo.ScriptLineNumber
-  }
+            error = [string]$_.Exception.GetType().Name;
+            line = [int]$_.InvocationInfo.ScriptLineNumber }
+  if ($safe -contains $op) { $out.message = [string]$_.Exception.Message }
   Say $out
 }
 `;
@@ -264,6 +262,16 @@ function clean(platform) {
   return /^[a-z][a-z0-9._-]{0,30}$/.test(p) ? p : '';
 }
 
+/* what the script said when it failed: the call, the exception's type and its line. Never the
+   message for an operation with a secret in scope, because a parser error can quote its input. */
+function saidNothing(r) {
+  const parts = [];
+  if (r && r.step) parts.push('step: ' + r.step);
+  if (r && r.error) parts.push('error: ' + r.error);
+  if (r && r.line) parts.push('line: ' + r.line);
+  return parts.length ? ' · ' + parts.join(' · ') : '';
+}
+
 module.exports = {
   /* the script compiles and its types resolve, with no secret and no vault access. A machine with
      no Credential Manager can still prove this much, and the Windows runner proves it every run. */
@@ -294,7 +302,8 @@ module.exports = {
     if (!p) return { ok: false, why: 'A password needs a platform Rook can read.' };
     if (!secret) return { ok: false, why: 'There is no password to store.' };
     const r = await run('put', { target: target(p), username: String(username || ''), secret: String(secret) });
-    return r && r.ok ? { ok: true, platform: p } : { ok: false, why: (r && r.why) || 'the vault refused it' };
+    return r && r.ok ? { ok: true, platform: p }
+      : { ok: false, why: ((r && r.why) || 'the vault refused it') + saidNothing(r) };
   },
 
   /* the secret, for the sign-in driver only. Never sent to a screen, never logged. */
@@ -302,14 +311,14 @@ module.exports = {
     const p = clean(platform);
     if (!p) return { ok: false, why: 'A password needs a platform Rook can read.' };
     const r = await run('get', { target: target(p) });
-    if (!r || !r.ok) return { ok: false, why: (r && r.why) || 'nothing stored for this platform' };
+    if (!r || !r.ok) return { ok: false, why: ((r && r.why) || 'nothing stored for this platform') + saidNothing(r) };
     return { ok: true, platform: p, username: String(r.username || ''), password: String(r.password || '') };
   },
 
   /* what Rook holds, by platform and account name, and never by value */
   list: async function () {
     const r = await run('list', {});
-    if (!r || !r.ok) return { ok: false, why: (r && r.why) || 'the vault could not be read', items: [] };
+    if (!r || !r.ok) return { ok: false, why: ((r && r.why) || 'the vault could not be read') + saidNothing(r), items: [] };
     const items = (r.items || []).map(function (it) {
       return { platform: platformOf(it && it.target), username: String((it && it.username) || '') };
     }).filter(function (it) { return !!it.platform; });
@@ -320,7 +329,8 @@ module.exports = {
     const p = clean(platform);
     if (!p) return { ok: false, why: 'A password needs a platform Rook can read.' };
     const r = await run('remove', { target: target(p) });
-    return r && r.ok ? { ok: true, platform: p } : { ok: false, why: (r && r.why) || 'the vault refused' };
+    return r && r.ok ? { ok: true, platform: p }
+      : { ok: false, why: ((r && r.why) || 'the vault refused') + saidNothing(r) };
   },
 
   /* the target name, for a test that checks nothing else leaks */
