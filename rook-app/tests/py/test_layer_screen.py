@@ -57,6 +57,11 @@ check("Nothing yet: nothing has been written from a chapter" in APP and 'needs.w
 check("needs.count + ' of ' + (needs.written" in APP,
       'the needs card does not say how many things were written when some are stale')
 
+# the manifest: the screen says what shape each chapter has, and names what the manifest does not map
+for need in ("id: 'manifestLine'", "id: 'manifestUnmapped_'", "st.manifest.line",
+             "shape: ' + shapes[c.id].shape", 'section(s) not mapped'):
+    check(need in APP, 'the strategy screen does not show the manifest: missing %s' % need)
+
 # the monitoring card: it opens on what Rook sees, an alert names the rule and the chapter version, and
 # the publishing days are a step he can take rather than a limitation
 for need in ("id: 'policeSeenLine'", "id: 'policeSeen_'", "id: 'policeCadence'",

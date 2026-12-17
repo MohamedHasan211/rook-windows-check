@@ -2740,6 +2740,14 @@ function screenStrategy() {
                   ' · ' + (st.chapters || []).length + ' chapters inside Rook · ' +
                   (st.open_questions || 0) + ' questions still open, counted from the chapters')
                : 'No brand kit is loaded yet, so nothing can be imported into a brand.') }));
+  /* what the manifest says about the chapters, in one line: a strategy that carries none says so
+     here, and a section the manifest does not map is named rather than guessed into a role */
+  if (st.manifest && st.manifest.line) {
+    imp.appendChild(el('p', { class: 'src', id: 'manifestLine', text: st.manifest.line }));
+    (st.manifest.unmapped || []).forEach(function (u, i) {
+      imp.appendChild(el('p', { class: 'hint', id: 'manifestUnmapped_' + i, text: u.text }));
+    });
+  }
   if (S.import && S.import.reconcile) {
     imp.appendChild(el('p', { class: 'src', id: 'importReconcile', text: S.import.reconcile.why }));
   }
@@ -2778,6 +2786,10 @@ function screenStrategy() {
     ' · chapters written: ' + (counts.written || 0) +
     ' · chapters you have confirmed: ' + (counts.confirmed || 0) +
     ' · questions still open: ' + (st.open_questions || 0) + '.' }));
+  /* the shape the manifest gives each chapter, so a chapter that does not follow the spine reads as
+     what it is instead of as a chapter with a section missing */
+  const shapes = {};
+  ((st.manifest && st.manifest.chapters) || []).forEach(function (m) { shapes[m.key] = m; });
   (st.chapters || []).forEach(function (c) {
     const card = el('div', { class: 'card', id: 'strategyCard_' + c.id });
     card.appendChild(el('h2', { text: c.name }));
@@ -2788,7 +2800,10 @@ function screenStrategy() {
              ? ' of ' + c.versions.length + ' · earlier versions kept' : '') +
            ' · ' + c.at + ' · ' + c.source +
            ' · ' + String((c.body || '').length) + ' characters' +
-           (c.status === 'confirmed' ? ' · confirmed by you' : ' · not confirmed yet')) }));
+           (c.status === 'confirmed' ? ' · confirmed by you' : ' · not confirmed yet')) +
+      (shapes[c.id] && shapes[c.id].shape ? ' · shape: ' + shapes[c.id].shape : '') +
+      (shapes[c.id] && shapes[c.id].unmapped
+        ? ' · ' + shapes[c.id].unmapped + ' section(s) not mapped' : '') }));
     if ((c.versions || []).length > 1) {
       // what the chapter used to say stays in the record, and the card says so: a version is history,
       // not an edit
