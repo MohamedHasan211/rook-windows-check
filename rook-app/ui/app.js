@@ -914,7 +914,9 @@ function screenPiece() {
   startCard.appendChild(field(step('topic').ask || 'What is it about?', sTopic));
   startCard.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'startIdeas',
     onclick: async function () {
-      const r = await api('start', { action: 'ideas' });
+      /* the four questions live on the core's own route, not as a command: api('start') has no
+         handler, which is why the picks came up empty in the window run */
+      const r = await route('start', { action: 'ideas' });
       (r.ideas || []).forEach(function (idea) {
         sTopic.appendChild(el('option', { value: idea.topic, text: idea.text }));
       });
@@ -927,7 +929,7 @@ function screenPiece() {
     } }, ['Give me ideas']));
   startCard.appendChild(el('button', { class: 'btn', type: 'button', id: 'startGo',
     onclick: async function () {
-      const r = await api('start', { action: 'begin', platform: sPlat.value, type: sType.value,
+      const r = await route('start', { action: 'begin', platform: sPlat.value, type: sType.value,
                                      aim: sAim.value, topic: sTopic.value });
       if (!r.ok) { toast(r.why || 'One answer is missing.'); return; }
       S.layerPiece = r.piece;
@@ -949,7 +951,8 @@ function screenPiece() {
   pasteCard.appendChild(pasteBox);
   pasteCard.appendChild(el('button', { class: 'btn', type: 'button', id: 'pasteCheck',
     onclick: async function () {
-      S.paste = await api('paste-check', { piece_type: S.layerType, platform: S.platform,
+      /* the check is a route on the core, like the piece state: api('paste-check') has no handler */
+      S.paste = await route('paste-check', { piece_type: (S.layerType || sel.value), platform: S.platform,
                                            pid: (S.layerPiece && S.layerPiece.pid) || '',
                                            text: pasteBox.value });
       render();
@@ -2499,7 +2502,7 @@ async function loadLayers() {
                                    pid: (S.layerPiece && S.layerPiece.pid) || '' });
   if (S.layers && S.layers.piece) S.layerPiece = S.layers.piece;
   /* the four questions and their picks, in English, asked once and kept */
-  if (!S.start) S.start = await api('start', { action: 'steps' });
+  if (!S.start) S.start = await route('start', { action: 'steps' });
 }
 
 async function loadBrief() {
