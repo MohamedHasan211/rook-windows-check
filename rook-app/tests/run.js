@@ -1423,7 +1423,7 @@ test('Layers: a type walks from the pick to a stamped verdict, and a broken tabl
     if (!paid) throw new Error('a paid type shows no budget layer on the piece screen');
     /* a type the table gives no platform for says the grouping is only its name */
     const byname = await app.js('(function(){var n=document.getElementById("layerPlatformNote");return n?n.textContent:"";})()');
-    if (byname.indexOf('The table states no platform. It sits under Snapchat') < 0) {
+    if (byname.indexOf('can go on any platform. It is listed under Snapchat') < 0) {
       throw new Error('a name-grouped type does not say so: ' + JSON.stringify(byname));
     }
     const pd = JSON.parse(paid);
