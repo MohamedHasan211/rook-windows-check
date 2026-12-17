@@ -9,7 +9,10 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
-const ELECTRON = path.join(ROOT, 'node_modules', 'electron', 'dist', 'electron');
+/* على ويندوز الملف اسمه electron.exe، وspawn بمسار من غير الامتداد بيرمي ENOENT.
+   عشان كده المسار بيتحدد حسب النظام. */
+const ELECTRON = path.join(ROOT, 'node_modules', 'electron', 'dist',
+  process.platform === 'win32' ? 'electron.exe' : 'electron');
 let nextPort = 9500 + (process.pid % 200);
 
 /* ---------- a small websocket client, enough for the debug protocol ---------- */
