@@ -1214,6 +1214,9 @@ test('updater.js: the kept build is the one just replaced, named by its version,
     throw new Error('the replaced build was not kept under its version: ' + JSON.stringify(fs.readdirSync(resources)) +
       ' ' + JSON.stringify(first));
   }
+  /* one swap at a time: the helper clears its pending mark on every way out, so the second update
+     starts from a machine that has finished the first one */
+  fs.rmSync(u.pendingFile(resources), { force: true });
   fs.rmSync(appDir, { recursive: true, force: true });
   fs.mkdirSync(appDir);
   put('2.0.1');
@@ -1372,10 +1375,11 @@ test('Layers: a type walks from the pick to a stamped verdict, and a broken tabl
     const note = await app.js('(function(){var n=document.getElementById("layerPlatformNote");return n?n.textContent:"";})()');
     /* the note says what it means for him: the old wording ("the table states its platform") was our
        own reasoning on his screen and he does not know what a table is */
-    if (note.indexOf('goes on') < 0) {
-      throw new Error('the reel does not print the platform its table states: ' + JSON.stringify(note));
+    /* the reel table states "any short vertical video row", and a row of a table is not a place he
+       posts: the line says what it means for him, and the table's research note stays off his screen */
+    if (note !== 'This kind of post can go on any platform.') {
+      throw new Error('the reel prints its table\u2019s own phrase as where the post goes: ' + JSON.stringify(note));
     }
-    if (note.indexOf('It is used on') < 0) throw new Error('the reel does not say which platforms it runs on: ' + JSON.stringify(note));
     if (a.first.indexOf('reel01') < 0) throw new Error('the first layer is not reel01: ' + JSON.stringify(a.first));
     /* who chooses and who judges are printed on the card, above the rule, in the index's words */
     if (a.first.indexOf('his to decide') < 0) throw new Error('the card does not say who decides: ' + JSON.stringify(a.first));
@@ -1746,9 +1750,11 @@ test('Record: a brand kit folder is loaded from the window and the aim list foll
     }
     await app.js('(function(){document.getElementById("brandKitPath").value=' + JSON.stringify(kit) + ';' +
       'document.getElementById("brandKitLoad").click();return 1;})()');
-    const loaded = await app.waitFor('(function(){var n=document.getElementById("brandKitNow");return n?n.textContent:"";})()', 30000);
-    if (loaded.indexOf('Loaded from') < 0) {
-      throw new Error('loading the folder did not say it was loaded: ' + JSON.stringify(loaded));
+    const loaded = await app.waitFor('(function(){var n=document.getElementById("brandKitNow");' +
+      'return (n&&/Loaded from/.test(n.textContent))?n.textContent:"";})()', 30000);
+    if (!loaded) {
+      const now = await app.js('(function(){var n=document.getElementById("brandKitNow");return n?n.textContent:"missing";})()');
+      throw new Error('loading the folder did not say it was loaded: ' + JSON.stringify(now));
     }
     /* and the aims follow the brand: the screen that had none has the list */
     await app.js('(function(){var b=Array.from(document.querySelectorAll(".step")).find(function(x){return /Piece/.test(x.textContent);});b.click();return 1;})()');
