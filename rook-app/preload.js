@@ -34,9 +34,6 @@ contextBridge.exposeInMainWorld('rook', {
     put: (payload) => ipcRenderer.invoke('vault:put', payload || {}),
     remove: (platform) => ipcRenderer.invoke('vault:remove', { platform: platform })
   },
-  behavior: {
-    run: (payload) => ipcRenderer.invoke('behavior:run', payload || {})
-  },
   reminder: {
     get: () => ipcRenderer.invoke('reminder:get'),
     set: (payload) => ipcRenderer.invoke('reminder:set', payload || {}),
