@@ -147,7 +147,11 @@ function exe() {
    .js بيتشغّل بـprocess.execPath، وده الفرق الوحيد. */
 function command() {
   const e = exe();
-  if (/\.js$/i.test(e)) return { file: process.execPath, before: [e] };
+  if (/\.js$/i.test(e)) {
+    /* process.execPath جوه التطبيق هو electron مش node، فبنستخدم node من الـPATH
+       (أو ROOK_NODE_EXE لو حد حب يحدده). */
+    return { file: process.env.ROOK_NODE_EXE || 'node', before: [e] };
+  }
   return { file: e, before: [] };
 }
 
