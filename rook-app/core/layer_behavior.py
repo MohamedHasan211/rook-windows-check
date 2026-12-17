@@ -298,7 +298,7 @@ def last_full():
     return None
 
 
-def _select(piece_type, all_types, only=None):
+def _select(piece_type, all_types, only=None, piece=None):
     """The layers this run puts to a model: one type's layers, or every layer of every type."""
     types = ([m['piece_type'] for m in
               json.load(open(os.path.join(os.path.dirname(PROMPT_CODE), '..', 'seed', 'layers',
@@ -306,7 +306,7 @@ def _select(piece_type, all_types, only=None):
              if all_types else [piece_type])
     picked = []
     for t in types:
-        r = layer_prompts.prompts_for(t)
+        r = layer_prompts.prompts_for(t, piece=piece)
         if not r.get('ok'):
             return None, r
         table = layers.table_for(t)
@@ -318,13 +318,13 @@ def _select(piece_type, all_types, only=None):
 
 
 def run(piece_type=None, model=None, key=None, max_calls=24, spend=False, all_types=False,
-        only=None, judge_model=None, timeout=90):
+        only=None, judge_model=None, timeout=90, piece=None):
     """Put the prompts to a model and judge every reply.
 
     Nothing is sent without a key, a named model, a cap and an explicit yes: the estimate comes back
     first, and a caller that has not said `spend` gets the estimate and no call.
     """
-    picked, refused = _select(piece_type, all_types, only)
+    picked, refused = _select(piece_type, all_types, only, piece)
     if picked is None:
         return {'ok': False, 'spent': False, 'why': 'no prompts: %s' % (refused.get('why'),),
                 'refused': refused}
@@ -366,6 +366,7 @@ def run(piece_type=None, model=None, key=None, max_calls=24, spend=False, all_ty
                'piece_type': x['piece_type'], 'layer': L.get('id'), 'name': L.get('name'),
                'decider': L.get(layers.DECIDES), 'model_requested': model,
                'prompt_sha256': hashlib.sha256(x['prompt'].encode('utf-8')).hexdigest(),
+               'piece': (piece or {}).get('pid') or '',
                'prompt_code_sha': sha}
         try:
             got = ask(x['prompt'], model, key, timeout)
@@ -454,6 +455,8 @@ def main(argv):
     ap.add_argument('--max-calls', type=int, default=24)
     ap.add_argument('--spend', action='store_true', help='yes: this run may bill')
     ap.add_argument('--key-stdin', action='store_true', help='read the key from stdin, not argv')
+    ap.add_argument('--piece-file', default=None,
+                    help='the piece the prompts are written for, as piece_state saved it')
     ap.add_argument('--reply-file', default=None,
                     help='judge a reply that is already recorded, and reach no model')
     ap.add_argument('--prompt-file', default=None,
@@ -508,8 +511,9 @@ def main(argv):
     if a.key_stdin:
         key = sys.stdin.readline().strip()
     key = key or os.environ.get('ROOK_MODEL_KEY') or ''
+    piece = json.load(open(a.piece_file, encoding='utf-8')) if a.piece_file else None
     res = run(piece_type=a.piece_type, model=a.model, key=key, max_calls=a.max_calls,
-              spend=a.spend, all_types=a.all, only=a.layer, judge_model=a.judge)
+              spend=a.spend, all_types=a.all, only=a.layer, judge_model=a.judge, piece=piece)
     if a.json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:
