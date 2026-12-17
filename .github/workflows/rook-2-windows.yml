@@ -100,7 +100,7 @@ jobs:
           node tests/run.js 2>&1 | Tee-Object -FilePath js-tests.log
           if ($LASTEXITCODE -ne 0) { throw "the JS tests failed with $LASTEXITCODE - the lines above are what they printed" }
 
-      - name: 1b the python tests, all 26 files
+      - name: 1b the python tests, all 27 files
         shell: bash
         run: |
           # كل ملف في tests/py بيتشغّل لوحده وبيقول نتيجته؛ أي ملف بيفشل بيفشّل الخطوة بالاسم.
@@ -113,7 +113,7 @@ jobs:
             if ! python "$f"; then echo "FAILED: $f"; fail=$((fail+1)); fi
           done
           echo "python test files: $n, failed: $fail"
-          if [ "$n" -ne 26 ]; then echo "expected 26 python test files, found $n"; exit 1; fi
+          if [ "$n" -ne 27 ]; then echo "expected 27 python test files, found $n"; exit 1; fi
           if [ "$fail" -ne 0 ]; then exit 1; fi
 
       - name: every local require in the packaged app resolves
