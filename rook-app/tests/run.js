@@ -1900,6 +1900,32 @@ test('the aim card is a table: every state and event has a next state and a sent
   } finally { app.close(); }
 });
 
+/* a read that never answers must end as a failure with its reason, well inside the bridge's own
+   timeout, and a second caller must join the read already in flight instead of starting another */
+test('a start read that never answers fails with its reason, and one read is in flight at a time', async function () {
+  const app = await boot({ fixture: FIXTURE });
+  try {
+    const ready = await app.waitFor('!!window.rookAimRead', 30000);
+    if (!ready) throw new Error('the screen has no aim read to test');
+    const why = await app.js('window.rookAimRead.withTimeout(new Promise(function(){}), 60, "The aims read")' +
+      '.then(function(){return "resolved";}, function(e){return String(e && e.message);})');
+    if (String(why).indexOf('did not answer') < 0) {
+      throw new Error('a read that never answers did not end as a failure with its reason: ' + JSON.stringify(why));
+    }
+    const ms = await app.js('String(window.rookAimRead.timeoutMs)');
+    if (!(Number(ms) > 0 && Number(ms) < 60000)) {
+      throw new Error('the read has no deadline of its own inside the bridge timeout: ' + JSON.stringify(ms));
+    }
+    /* the state after that failure is "failed" with the reason, never "reading" */
+    const after = JSON.parse(await app.js('(function(){var t=window.rookAimTable;' +
+      'var s=t.run(t.run(null,"draw"),"start-failed","The aims read did not answer in 15 seconds.");' +
+      'return JSON.stringify({phase:s.phase,hint:s.hint});})()'));
+    if (after.phase !== 'failed' || String(after.hint).indexOf('did not answer') < 0) {
+      throw new Error('a failed read does not land in failed with its reason: ' + JSON.stringify(after));
+    }
+  } finally { app.close(); }
+});
+
 /* ---------- runner ---------- */
 (async function () {
   let bad = 0;

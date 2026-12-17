@@ -967,8 +967,11 @@ function screenPiece() {
   const kitIn = A.phase === 'loaded';
   /* a draw that lands before the start answer, with nothing on its way, asks for it: the card must
      end up saying something true about the folder, not sit on "reading" because the draw came first */
-  if ((A.phase === 'reading' || A.phase === 'failed') && !S.start && !S.aimsAsking) {
+  if ((A.phase === 'reading' || A.phase === 'failed') && !S.start && !S.aimsAsking &&
+      Number(S.aimsTries || 0) < 2) {
+    /* bounded: a read that keeps failing must not spin, it must sit in "failed" and say why */
     S.aimsAsking = true;
+    S.aimsTries = Number(S.aimsTries || 0) + 1;
     loadLayers().then(function () { S.aimsAsking = false; render(); },
                       function () { S.aimsAsking = false; render(); });
   }
@@ -3168,6 +3171,27 @@ const AIM_TABLE = {
   failed:  { 'draw': 'failed', 'start-answered-with-aims': 'loaded', 'start-answered-empty': 'none',
              'start-failed': 'failed', 'load-succeeded': 'reading', 'load-failed': 'failed' }
 };
+/* A read that never answers must end as a failure with its reason, well inside the bridge's own
+   timeout, so the card says something true and can be asked again. */
+const AIM_READ_TIMEOUT_MS = 15000;
+function withTimeout(promise, ms, what) {
+  return new Promise(function (resolve, reject) {
+    let done = false;
+    const t = setTimeout(function () {
+      if (done) return;
+      done = true;
+      reject(new Error(what + ' did not answer in ' + Math.round(ms / 1000) + ' seconds.'));
+    }, ms);
+    Promise.resolve(promise).then(function (v) {
+      if (done) return;
+      done = true; clearTimeout(t); resolve(v);
+    }, function (e) {
+      if (done) return;
+      done = true; clearTimeout(t); reject(e);
+    });
+  });
+}
+
 function aimNext(state, event) {
   const row = AIM_TABLE[state] || AIM_TABLE.reading;
   return row[event] || state;
@@ -3216,35 +3240,48 @@ function aimStartData(start) {
 /* the suite drives the table itself, so every cell is proved without a window */
 window.rookAimTable = { states: AIM_STATES, events: AIM_EVENTS, next: aimNext, sentence: aimSentence,
                         run: aimState, eventOf: aimStartEvent };
-async function loadLayers() {
-  /* The four questions and the layer table are two different reads, and the card must not wait for
-     the table: a table that never answers left the card saying "reading" for ever, and before that
-     it said there was no brand. The aims are asked for first, and the card settles on their answer
-     before the table is asked for at all. */
-  if (!S.start) {
-    S.aimsState = aimState(S.aimsState, 'draw');
+/* the read's own deadline, so the suite can prove a read that never answers ends in a failure */
+window.rookAimRead = { withTimeout: withTimeout, timeoutMs: AIM_READ_TIMEOUT_MS,
+                       inFlight: function () { return !!layersInFlight; } };
+/* One read at a time. The screen and the card's own guard both want the answers, and starting two
+   reads let whichever answer landed last decide the card - a slow or empty second answer overwrote a
+   good first one. A second caller joins the read already in flight. */
+let layersInFlight = null;
+function loadLayers() {
+  if (layersInFlight) return layersInFlight;
+  layersInFlight = (async function () {
     try {
-      S.start = await route('start', { action: 'steps' });
-      S.aimsState = aimState(S.aimsState, aimStartEvent(S.start), aimStartWhy(S.start), aimStartData(S.start));
-      /* the picker is rebuilt from the answer that just arrived, never from the empty start a
-         mid-load draw saw */
-      S.aims = null;
-    } catch (e) {
-      S.aimsState = aimState(S.aimsState, 'start-failed', e && e.message);
+      if (!S.start) {
+        S.aimsState = aimState(S.aimsState, 'draw');
+        try {
+          S.start = await withTimeout(route('start', { action: 'steps' }), AIM_READ_TIMEOUT_MS,
+                                      'The aims read');
+          S.aimsState = aimState(S.aimsState, aimStartEvent(S.start), aimStartWhy(S.start), aimStartData(S.start));
+          /* the picker is rebuilt from the answer that just arrived, never from the empty start a
+             mid-load draw saw */
+          S.aims = null;
+        } catch (e) {
+          /* a read that does not answer is a failure with its reason, not an endless "reading" */
+          S.aimsState = aimState(S.aimsState, 'start-failed', (e && e.message) || 'it did not answer.');
+        }
+        render();
+      } else if (!S.aimsState) {
+        /* the answer was already in hand before this call: derive the state from it rather than
+           leave the card reading for ever */
+        S.aimsState = aimState(null, aimStartEvent(S.start), aimStartWhy(S.start), aimStartData(S.start));
+      }
+      try {
+        S.layers = await api('layers', { piece_type: S.layerType || 'design post',
+                                         pid: (S.layerPiece && S.layerPiece.pid) || '' });
+        if (S.layers && S.layers.piece) S.layerPiece = S.layers.piece;
+      } catch (e) { /* the table is not the brand: the card keeps what it knows */ }
+      try { S.sources = await api('sources', {}); } catch (e) { /* the sources card says its own gap */ }
+      render();
+    } finally {
+      layersInFlight = null;
     }
-    render();
-  } else if (!S.aimsState) {
-    /* the answer was already in hand before this call: derive the state from it rather than leave
-       the card reading for ever */
-    S.aimsState = aimState(null, aimStartEvent(S.start), aimStartWhy(S.start), aimStartData(S.start));
-  }
-  try {
-    S.layers = await api('layers', { piece_type: S.layerType || 'design post',
-                                     pid: (S.layerPiece && S.layerPiece.pid) || '' });
-    if (S.layers && S.layers.piece) S.layerPiece = S.layers.piece;
-  } catch (e) { /* the table is not the brand: the card keeps what it knows */ }
-  try { S.sources = await api('sources', {}); } catch (e) { /* the sources card says its own gap */ }
-  render();
+  })();
+  return layersInFlight;
 }
 
 /* what the swap helper left behind, in his words. The helper writes one word and, when it put a

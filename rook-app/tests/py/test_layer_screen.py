@@ -221,3 +221,7 @@ check('const AIM_TABLE = {' in _app, 'there is no table of state and event, so a
 check('function aimNext(state, event)' in _app, 'nothing reads the table')
 check("return state === 'failed' ? base + (why" in _app, 'a failed card does not carry its reason')
 check('S.aims = null;' in _app, 'the picker is never rebuilt from the answer that arrives, so a mid-load draw settles it')
+check('let layersInFlight = null;' in _app and 'if (layersInFlight) return layersInFlight;' in _app,
+      'two reads can be started at once, and the last answer to land decides the card')
+check('withTimeout(route(\'start\'' in _app, 'the aims read has no deadline of its own')
+check('Number(S.aimsTries || 0) < 2' in _app, 'a read that keeps failing can spin instead of sitting in failed')
