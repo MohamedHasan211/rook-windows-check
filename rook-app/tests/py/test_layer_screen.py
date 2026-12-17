@@ -34,6 +34,12 @@ check("aimStep.aim_groups" in APP, 'the aim picker does not paint the groups the
 check("g.children" in APP, 'the aim picker does not show the sub-aims under their main aim')
 check("entry.stale" in APP and "from_older_brand" in APP,
       'the aim picker does not say when an aim belongs to an earlier brand')
+check("aimStep.aim_loaded" in APP and "aimStep.aim_gate" in APP,
+      'the aim picker does not carry the gate the core sends with the question')
+check("id: 'startAimGate'" in APP,
+      'the screen does not say why there are no aims when no brand kit is loaded')
+check("id: 'startAimEarlier'" in APP and "aim_earlier" in APP,
+      'the screen does not show the aims kept apart from another brand')
 check("aim: sAim.value" in APP and "aim_id: sAimId.value" in APP and
       "aim_parent: sAimParent.value" in APP,
       'the aim he picked is not what the piece is opened with, with its place in the list')
