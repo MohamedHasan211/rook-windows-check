@@ -234,10 +234,18 @@ function say(line) { console.log(line); }
       say('FAIL: the kit card has no field and button to load a folder');
       process.exit(1);
     }
-    const summary = await app.waitFor("(document.querySelector('#brandKitSummary') || {}).innerText || ''", 40000);
-    say('kit summary: ' + String(summary || '').replace(/\s+/g, ' ').trim());
-    if (!summary) {
-      say('FAIL: the kit card wrote no summary, so the brand was not read');
+    /* the kit card already carries a summary before anything is loaded ("No brand folder is loaded
+       yet"), so waiting for "a summary" waits for nothing. What is waited for here is a summary that
+       says a brand came in, or the card's own line that says which folder it was loaded from. */
+    const loadedNow = await app.waitFor(
+      "(function () { const s = (document.querySelector('#brandKitSummary') || {}).innerText || '';" +
+      "const n = (document.querySelector('#brandKitNow') || {}).innerText || '';" +
+      "const ok = /Brand:/.test(s) || /Loaded from/.test(n);" +
+      "return ok ? (s + ' | ' + n) : ''; })()", 40000);
+    const summary = String(loadedNow || '').replace(/\s+/g, ' ').trim();
+    say('kit card after Load: ' + (summary || 'still says nothing is loaded'));
+    if (!loadedNow) {
+      say('FAIL: the kit card never said a brand came in, so the seed folder was not read');
       say(String(await app.js('(document.body && document.body.innerText || "").slice(-1200)')));
       process.exit(1);
     }
