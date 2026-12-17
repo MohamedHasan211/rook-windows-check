@@ -70,8 +70,8 @@ check('cannot be checked yet, and they are listed below' in APP,
 # the card reads the gate from the aim state, and the state has four values: reading, loaded, none,
 # failed. One boolean for all four is what printed "no brand inside Rook" during a slow read.
 check("const kitIn = A.phase === 'loaded'" in APP, 'the aim card does not read the gate from the aim state')
-check("const A = S.aimsState || aimsStateFrom(S.start);" in APP,
-      'the card does not fall back to the state built from the start answer')
+check("const A = S.aimsState || aimState(null, 'draw');" in APP,
+      'a card drawn before any answer has no state of its own to print')
 check('Closed: no brand kit is inside Rook' in APP,
       'the aim card promises four questions while no brand kit is loaded')
 check('startGo.disabled = !kitIn' in APP, 'the aim card lets him start a post with no aims to pick')
@@ -213,10 +213,11 @@ print('the layer screen loads the prompts written for the open piece, opens a pi
       'answer through the routes that exist, copies what it shows, says when no piece is open, carries '
       'the four plain questions that open a post, and spends nothing')
 
-# ---- the four states of the aim list: reading, loaded, none, failed
+# ---- the aim card is a table: four states, six events, a sentence for each
 _app = open(os.path.join(ROOT, 'ui', 'app.js'), encoding='utf-8').read()
-check("phase: 'reading'" in _app, 'the aim state has no reading phase, so a mid-load draw can only claim closed')
-check('Reading the aims from the brand now' in _app, 'the card has no sentence for the state where the aims are being read')
-check("A.phase === 'failed'" in _app and 'The aims could not be read' in _app,
-      'a read that failed has no sentence of its own, so it would read as "no brand"')
+check("const AIM_STATES = ['reading', 'loaded', 'none', 'failed'];" in _app,
+      'the aim card has no four states')
+check('const AIM_TABLE = {' in _app, 'there is no table of state and event, so an ordering assumption decides the card')
+check('function aimNext(state, event)' in _app, 'nothing reads the table')
+check("return state === 'failed' ? base + (why" in _app, 'a failed card does not carry its reason')
 check('S.aims = null;' in _app, 'the picker is never rebuilt from the answer that arrives, so a mid-load draw settles it')

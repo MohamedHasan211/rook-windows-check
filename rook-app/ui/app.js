@@ -963,7 +963,7 @@ function screenPiece() {
   startCard.appendChild(el('h2', { text: 'Write a post' }));
   const steps = (S.start && S.start.steps) || [];
   const step = function (id) { return steps.filter(function (x) { return x.id === id; })[0] || {}; };
-  const A = S.aimsState || aimsStateFrom(S.start);
+  const A = S.aimsState || aimState(null, 'draw');
   const kitIn = A.phase === 'loaded';
   /* a draw that lands before the start answer, with nothing on its way, asks for it: the card must
      end up saying something true about the folder, not sit on "reading" because the draw came first */
@@ -3140,47 +3140,88 @@ async function loadBriefSet() {
    loaded yet, or the read failed with its reason. A draw that lands in the middle of the read shows
    "reading", never a closed card claiming there is no brand - he would be told something false
    about his own folder. */
-function aimsHint(phase, why) {
-  if (phase === 'reading') return 'Reading the aims from the brand now. The four questions open as soon as they arrive.';
-  if (phase === 'failed') return 'The aims could not be read: ' + (why || 'the reason was not written down.');
-  if (phase === 'loaded') return 'Four questions, in order. The steps of this post come after them, and each one is written for it.';
-  return 'Closed: no brand kit is inside Rook yet, so there are no aims to pick from. Bring the chapters ' +
-         'in on the Strategy screen and this card opens.' + (why ? ' ' + why : '');
-}
-function aimsStateFrom(start) {
-  /* no answer yet is "reading"; an answer that came back with nothing in it is a failure with its
-     reason, because waiting for ever is not a state the card can say */
-  if (!start) return { phase: 'reading', why: '', hint: aimsHint('reading', ''),
-                       tree: [], aims: [], earlier: [] };
-  const steps = start.steps || [];
-  if (!steps.length) return aimsStateFailed(start.why || 'The four questions came back empty.');
-  const aimStep = steps.filter(function (x) { return x.id === 'aim'; })[0] || {};
-  const phase = aimStep.aim_loaded ? 'loaded' : 'none';
-  return { phase: phase, why: aimStep.aim_gate || '', hint: aimsHint(phase, aimStep.aim_gate || ''),
-           tree: aimStep.aim_groups || [], aims: aimStep.aims || [], earlier: aimStep.aim_earlier || [] };
-}
-function aimsStateFailed(why) {
-  const w = String(why || 'The aims could not be read.');
-  return { phase: 'failed', why: w, hint: aimsHint('failed', w), tree: [], aims: [], earlier: [] };
-}
-/* the suite drives the state machine itself, so the four sentences are proved without a window */
-window.rookAimsState = aimsStateFrom;
+/* The aim card's state, written as a table instead of grown by accretion.
 
+   Four states, six events, one sentence each. The card prints the sentence of whatever state it is
+   in, so a draw can never print nothing, and only "none" prints the closed sentence. The two reads -
+   the start answer and the layer table - are independent events: every event has a defined next
+   state from every state, so no ordering of them can leave the card stuck. */
+const AIM_STATES = ['reading', 'loaded', 'none', 'failed'];
+const AIM_EVENTS = ['draw', 'start-answered-with-aims', 'start-answered-empty', 'start-failed',
+                    'load-succeeded', 'load-failed'];
+const AIM_SENTENCE = {
+  reading: 'Reading the aims from the brand now. The four questions open as soon as they arrive.',
+  loaded: 'Four questions, in order. The steps of this post come after them, and each one is written for it.',
+  none: 'Closed: no brand kit is inside Rook yet, so there are no aims to pick from. Bring the chapters ' +
+        'in on the Strategy screen and this card opens.',
+  failed: 'The aims could not be read: '
+};
+/* state + event -> the next state. Every state answers every event, which is the point: nothing is
+   left to an ordering assumption between the two reads. */
+const AIM_TABLE = {
+  reading: { 'draw': 'reading', 'start-answered-with-aims': 'loaded', 'start-answered-empty': 'none',
+             'start-failed': 'failed', 'load-succeeded': 'reading', 'load-failed': 'failed' },
+  loaded:  { 'draw': 'loaded', 'start-answered-with-aims': 'loaded', 'start-answered-empty': 'none',
+             'start-failed': 'failed', 'load-succeeded': 'reading', 'load-failed': 'failed' },
+  none:    { 'draw': 'none', 'start-answered-with-aims': 'loaded', 'start-answered-empty': 'none',
+             'start-failed': 'failed', 'load-succeeded': 'reading', 'load-failed': 'failed' },
+  failed:  { 'draw': 'failed', 'start-answered-with-aims': 'loaded', 'start-answered-empty': 'none',
+             'start-failed': 'failed', 'load-succeeded': 'reading', 'load-failed': 'failed' }
+};
+function aimNext(state, event) {
+  const row = AIM_TABLE[state] || AIM_TABLE.reading;
+  return row[event] || state;
+}
+function aimSentence(state, why) {
+  const base = AIM_SENTENCE[state] || AIM_SENTENCE.none;
+  return state === 'failed' ? base + (why || 'the reason was not written down.') : base;
+}
+/* one event in, the next state and its sentence out */
+function aimState(state, event, why, data) {
+  const phase = aimNext(state && state.phase, event);
+  const d = data || {};
+  const w = String(why || '');
+  return { phase: phase, why: w, hint: aimSentence(phase, w),
+           tree: phase === 'reading' ? [] : (d.tree || []),
+           aims: phase === 'reading' ? [] : (d.aims || []),
+           earlier: phase === 'reading' ? [] : (d.earlier || []) };
+}
+/* which event a start answer is: aims in it, an answer with none, or a read that failed */
+function aimStartEvent(start) {
+  if (!start) return 'start-failed';
+  const steps = start.steps || [];
+  const aimStep = steps.filter(function (x) { return x.id === 'aim'; })[0] || null;
+  if (!aimStep) return 'start-failed';
+  return aimStep.aim_loaded ? 'start-answered-with-aims' : 'start-answered-empty';
+}
+function aimStartWhy(start) {
+  const steps = (start && start.steps) || [];
+  const aimStep = steps.filter(function (x) { return x.id === 'aim'; })[0] || {};
+  return aimStep.aim_gate || (start && start.why) || '';
+}
+function aimStartData(start) {
+  const steps = (start && start.steps) || [];
+  const aimStep = steps.filter(function (x) { return x.id === 'aim'; })[0] || {};
+  return { tree: aimStep.aim_groups || [], aims: aimStep.aims || [], earlier: aimStep.aim_earlier || [] };
+}
+/* the suite drives the table itself, so every cell is proved without a window */
+window.rookAimTable = { states: AIM_STATES, events: AIM_EVENTS, next: aimNext, sentence: aimSentence,
+                        run: aimState, eventOf: aimStartEvent };
 async function loadLayers() {
   /* The four questions and the layer table are two different reads, and the card must not wait for
      the table: a table that never answers left the card saying "reading" for ever, and before that
      it said there was no brand. The aims are asked for first, and the card settles on their answer
      before the table is asked for at all. */
   if (!S.start) {
-    S.aimsState = { phase: 'reading', why: '', hint: aimsHint('reading', ''), tree: [], aims: [], earlier: [] };
+    S.aimsState = aimState(S.aimsState, 'draw');
     try {
       S.start = await route('start', { action: 'steps' });
-      S.aimsState = aimsStateFrom(S.start);
+      S.aimsState = aimState(S.aimsState, aimStartEvent(S.start), aimStartWhy(S.start), aimStartData(S.start));
       /* the picker is rebuilt from the answer that just arrived, never from the empty start a
          mid-load draw saw */
       S.aims = null;
     } catch (e) {
-      S.aimsState = aimsStateFailed(e && e.message);
+      S.aimsState = aimState(S.aimsState, 'start-failed', e && e.message);
     }
     render();
   }
@@ -3248,7 +3289,7 @@ async function loadKitFolder(folder) {
   S.kitLoaded = r;
   S.start = null;
   S.aims = null;
-  S.aimsState = { phase: 'reading', why: '', hint: aimsHint('reading', ''), tree: [], aims: [], earlier: [] };
+  S.aimsState = aimState(S.aimsState, 'load-succeeded');
   S.layers = null;
   toast('The brand is loaded from that folder. The aims are read from it now.');
   if (S.screen === 'piece') await loadLayers();

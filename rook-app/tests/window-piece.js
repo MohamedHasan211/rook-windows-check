@@ -268,10 +268,15 @@ function say(line) { console.log(line); }
        a false statement about his own folder. */
     const early = String(await app.js("(document.querySelector('#startHint') || {}).innerText || ''")).replace(/\s+/g, ' ').trim();
     say('card the moment the screen came back: ' + early);
-    if (/no brand kit is inside Rook/.test(early)) {
-      say('FAIL: the card claims there is no brand inside Rook while the aims are still being read');
+    if (!early) {
+      say('FAIL: the card printed nothing the moment the screen came back');
       process.exit(1);
     }
+    if (/no brand kit is inside Rook/.test(early) || /could not be read/.test(early)) {
+      say('FAIL: the card says there is no brand, or that the read failed, while the aims are being read: ' + early);
+      process.exit(1);
+    }
+    if (!/Reading the aims/.test(early)) say('(the answer landed before the first draw, so the reading sentence was not seen)');
     const opened2 = await app.waitFor(
       "(function () { const ids = ['startPlatform', 'startType', 'startAim', 'startTopic'];" +
       "return ids.every(function (i) { return !!document.getElementById(i); }) &&" +

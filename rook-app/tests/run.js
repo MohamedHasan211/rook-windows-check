@@ -1859,28 +1859,41 @@ test('the launch after an update says what it did, in one line he can dismiss', 
   } finally { app.close(); }
 });
 
-/* the aim list has four states and the closed sentence belongs to one of them. A card that is still
-   reading the aims, or whose read failed, must not tell him there is no brand inside Rook - the brand
-   is in his folder, and that sentence is a false statement about his own data. */
-test('the aims have four states, and "no brand inside Rook" is said by one of them', async function () {
+/* the aim card is a table: four states, six events, one sentence each. Every cell is walked here, so
+   no ordering of the two reads can leave the card silent, and only "none" prints the closed sentence */
+test('the aim card is a table: every state and event has a next state and a sentence', async function () {
   const app = await boot({ fixture: FIXTURE });
   try {
-    const ready = await app.waitFor('!!window.rookAimsState', 30000);
-    if (!ready) throw new Error('the screen has no aim state to read');
-    const got = JSON.parse(await app.js('(function(){var f=window.rookAimsState;return JSON.stringify({' +
-      'reading: f(null).hint,' +
-      'none: f({steps:[{id:"aim",aim_loaded:false,aim_gate:"No brand kit is loaded on this machine"}]}).hint,' +
-      'loaded: f({steps:[{id:"aim",aim_loaded:true,aim_groups:[{aim:"a"}],aims:[{aim:"a"}]}]}).hint' +
+    const ready = await app.waitFor('!!window.rookAimTable', 30000);
+    if (!ready) throw new Error('the screen has no aim table to read');
+    const t = JSON.parse(await app.js('(function(){var t=window.rookAimTable;return JSON.stringify({' +
+      'states:t.states,events:t.events,' +
+      'cells:t.states.map(function(s){return t.events.map(function(e){return [s,e,t.next(s,e),t.sentence(t.next(s,e),"a reason")];});})' +
       '});})()'));
-    if (/no brand kit is inside Rook/i.test(String(got.reading))) {
-      throw new Error('a card that is still reading the aims says there is no brand: ' + JSON.stringify(got.reading));
+    const states = t.states;
+    if (states.join(',') !== 'reading,loaded,none,failed') throw new Error('the states are not the four: ' + JSON.stringify(states));
+    let cells = 0;
+    for (const row of t.cells) {
+      for (const [from, event, next, sentence] of row) {
+        cells++;
+        if (states.indexOf(next) < 0) throw new Error('a cell has no state: ' + from + ' + ' + event + ' -> ' + next);
+        if (!sentence || !String(sentence).trim()) throw new Error('a cell prints nothing: ' + from + ' + ' + event);
+        const closed = /no brand kit is inside Rook/i.test(String(sentence));
+        if (closed && next !== 'none') throw new Error('a state other than none prints the closed sentence: ' + from + ' + ' + event + ' -> ' + next);
+        if (!closed && next === 'none') throw new Error('none does not print the closed sentence: ' + from + ' + ' + event);
+        if (next === 'failed' && String(sentence).indexOf('a reason') < 0) throw new Error('a failed card does not carry its reason: ' + from + ' + ' + event);
+      }
     }
-    if (!/no brand kit is inside Rook/i.test(String(got.none))) {
-      throw new Error('a card with no brand loaded does not say so: ' + JSON.stringify(got.none));
-    }
-    if (!/four questions/i.test(String(got.loaded))) {
-      throw new Error('a loaded card does not ask the four questions: ' + JSON.stringify(got.loaded));
-    }
+    if (cells !== 24) throw new Error('the table was not walked whole: ' + cells + ' cells');
+    /* and the two answers a start call can give land where they should */
+    const land = JSON.parse(await app.js('(function(){var t=window.rookAimTable;return JSON.stringify({' +
+      'aims:t.eventOf({steps:[{id:"aim",aim_loaded:true}]}),' +
+      'none:t.eventOf({steps:[{id:"aim",aim_loaded:false}]}),' +
+      'broken:t.eventOf({})' +
+      '});})()'));
+    if (land.aims !== 'start-answered-with-aims') throw new Error('an answer with aims is not read as aims: ' + JSON.stringify(land));
+    if (land.none !== 'start-answered-empty') throw new Error('an answer with no aims is not read as none: ' + JSON.stringify(land));
+    if (land.broken !== 'start-failed') throw new Error('an answer with no questions in it is not read as a failure: ' + JSON.stringify(land));
   } finally { app.close(); }
 });
 
