@@ -135,8 +135,14 @@ def load_strategy(path, kit):
                       'open_questions': gaps['count'], 'gap_field': gaps['field'],
                       'nested_empties': gaps['nested_count'], 'gaps_say': gaps['says'],
                       'md': md_name})
+    # the manifest says what each section of a chapter is, by role, because five of the eighteen do not
+    # follow the six-step spine. Absent is a state, said in one line, never a fallback to a fixed order.
+    import strategy_manifest
+    man = strategy_manifest.load(root)
+    strategy.set_manifest(kit, man)
     st = strategy.state(kit)
     return {'ok': True, 'added': added, 'skipped': skipped, 'failed': failed,
+            'manifest': strategy_manifest.summary(man),
             'count': len(added), 'tracks': st.get('tracks') or [],
             'open_questions': st.get('open_questions') or 0,
             'reconcile': reconcile(root, st),

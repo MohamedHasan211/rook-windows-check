@@ -61,7 +61,7 @@ check("needs.count + ' of ' + (needs.written" in APP,
 check('function loadingLine(' in APP, 'there is no shared line for a card that is still loading')
 for need, label in (("!S.bank", 'the material bank'), ("!S.phrases", 'the words bank'),
                     ("!S.strategy", 'the strategy document'),
-                    ("if (!pol) {", 'the brand police'), ("!S.state", 'the record')):
+                    ("!pol || !seen", 'the brand police'), ("!S.state", 'the record')):
     check(need in APP, '%s can be drawn before its answer arrives' % label)
 check("? 'Reading the document" in APP,
       'the import line does not say it is still reading while the document loads')

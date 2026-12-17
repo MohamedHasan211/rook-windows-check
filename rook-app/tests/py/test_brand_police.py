@@ -104,6 +104,100 @@ check(bp.alert_allowed('2026-12-17 15:00', 'dd')['ok'] is False,
       'a fourth alert was allowed on the same day')
 check(bp.alert_allowed('2026-12-18 09:00', 'dd')['ok'] is True, 'the next day was still capped')
 
+# ---- the card opens on what Rook sees now: counts with their source, never a score
+view = bp.seen(KIT, CHAPTERS, now='2026-12-17 15:00')
+check(view['ok'] and view['posts']['count'] == 2,
+      'what Rook sees does not count the posts the reader read: %r' % (view.get('posts'),))
+check(all((l.get('source') or '').strip() for l in view['lines']),
+      'a line on the card carries no source: %r' % ([l for l in view['lines'] if not l.get('source')],))
+check(view['why'] == view['lines'][0]['text'], 'the opening line is not the first line of the card')
+check('2 posts read' in view['why'], 'the opening line does not say what it counts: %r' % (view['why'],))
+check(view['rules']['checkable'] == 8 and view['rules']['cannot'] == 12,
+      'the split between checkable and not is not reported: %r' % (view['rules'],))
+check(any('Publishing days' in l['text'] for l in view['lines']),
+      'the card does not say whether the publishing days are set')
+check(all(l['source'].count('kit v') <= 1 for l in view['lines']),
+      'a source line repeats the same chapter instead of naming each once')
+bp.set_cadence(['mon', 'thu'])
+seen2 = bp.seen(KIT, CHAPTERS, now='2026-12-17 15:00')
+missed_line = [l for l in seen2['lines'] if 'passed with nothing published' in l['text']]
+check(missed_line and '-' in missed_line[0]['text'],
+      'a missed day is named without its date, so two Thursdays read as one: %r' % (missed_line,))
+d = bp._read(); d['cadence'] = {}; bp._write(d)
+
+# ---- the run behind the card: an accepted rule makes an alert, and the alert names the chapter version
+bp.accept('POS-7', True)
+d = bp._read(); d['pending'] = []; d['sent'] = []; bp._write(d)
+run = bp.monitor(KIT, CHAPTERS, now='2026-12-17 15:00')
+check(run['count'] == 1, 'the run did not make one alert for the post that sells the diagnosis: %r'
+      % (run.get('count'),))
+one = (run['alerts'] or [{}])[0]
+check(one.get('post') and one.get('platform') == 'instagram' and one.get('image'),
+      'the alert does not carry the post, its platform and its picture: %r' % (one,))
+rules_in = {r['rule']: r for r in one.get('rules') or []}
+check('POS-7' in rules_in, 'the alert does not name the rule that fired: %r' % (list(rules_in),))
+check(rules_in['POS-7']['chapter'] == 'positioning' and rules_in['POS-7']['version'] == 2,
+      'the alert does not name the chapter and the version it checked against: %r' % (rules_in['POS-7'],))
+check(rules_in['POS-7']['evidence'], 'the alert carries no evidence')
+check(len(one['rules']) >= 1, 'a post that breaks several rules should be one alert carrying them all')
+
+# ---- the caps: one alert per post ever, three a day, nothing in the night, and everything held says why
+again = bp.monitor(KIT, CHAPTERS, now='2026-12-17 15:05')
+check(again['count'] == 0 and any('already been told' in h['why'] for h in again['held']),
+      'the same post was told twice, or the second run did not say why it held it: %r' % (again,))
+d = bp._read(); d['pending'] = []; bp._write(d)
+night = bp.monitor(KIT, CHAPTERS, now='2026-12-17 23:30')
+check(night['count'] == 0 and any('23:00 and 07:00' in h['why'] for h in night['held']),
+      'an alert was made at 23:30: %r' % (night,))
+d = bp._read()
+d['sent'] = [{'post': 'x%d' % i, 'at': '2026-12-17 09:0%d' % i, 'rules': ['POS-7']} for i in range(3)]
+d['pending'] = []
+bp._write(d)
+capped = bp.monitor(KIT, CHAPTERS, now='2026-12-17 15:00')
+check(capped['count'] == 0 and any('three alerts' in h['why'] for h in capped['held']),
+      'a fourth alert went out on the same day: %r' % (capped,))
+
+# ---- a rule that fires on most of his posts goes quiet and asks whether it is written right
+d = bp._read()
+d['sent'] = [{'post': 'y%d' % i, 'at': '2026-12-1%d 09:00' % (i + 1), 'rules': ['POS-7']}
+             for i in range(5)]
+d['pending'] = []
+bp._write(d)
+quiet = bp.monitor(KIT, CHAPTERS, now='2026-12-17 15:00')
+check(quiet['count'] == 0 and any(h.get('rule') == 'POS-7' and 'gone quiet' in h['why']
+                                  for h in quiet['held']),
+      'a rule that fired five times in a week kept firing: %r' % (quiet,))
+
+# ---- shown once, then never again, and it counts against the day
+d = bp._read(); d['sent'] = []; d['pending'] = []; bp._write(d)
+bp.monitor(KIT, CHAPTERS, now='2026-12-17 15:00')
+told = bp.deliver()
+check(told['told'] == 1 and len(bp._read().get('sent') or []) == 1,
+      'delivering an alert did not record it as told: %r' % (told,))
+check(bp.monitor(KIT, CHAPTERS, now='2026-12-17 15:10')['count'] == 0,
+      'an alert that was shown came back')
+
+# ---- the publishing days: until he picks them the check says so, and once picked it counts the empty days
+d = bp._read(); d['cadence'] = {}; bp._write(d)
+cad = bp.cadence()
+check(cad['set'] is False and 'none set yet' in cad['why'] and cad['choices'],
+      'with no publishing days the card does not ask for them: %r' % (cad,))
+check(bp.missed(now='2026-12-21 23:00')['set'] is False,
+      'the missed-day check ran with no publishing days set')
+bp.set_cadence(['mon'])
+check(bp.cadence()['days'] == ['mon'], 'the days he picked were not kept')
+miss = bp.missed(now='2026-12-21 23:00')
+check(miss['set'] is True and [m['date'] for m in miss['missed']] ==
+      ['2026-12-07', '2026-12-14', '2026-12-21'],
+      'the missed days are not the planned days with nothing published: %r'
+      % ([m['date'] for m in miss['missed']],))
+bp.told_missed(['2026-12-21'])
+check([m['date'] for m in bp.missed(now='2026-12-21 23:00')['missed']] == ['2026-12-07', '2026-12-14'],
+      'a missed day was counted twice')
+check(bp.missed(now='2026-12-21 09:00')['missed'] and
+      all(m['date'] != '2026-12-21' for m in bp.missed(now='2026-12-21 09:00')['missed']),
+      'today was counted as missed before the cutoff hour')
+
 # ---- nothing writes to a platform: the only typing in the tree is the sign-in form
 CORE = os.path.join(ROOT, 'core')
 WRITE = re.compile(r'\b(createPost|publishPost|deletePost|editPost|replyTo|sendMessage|'

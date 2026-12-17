@@ -25,7 +25,6 @@ async function tick(deps) {
 
   const seen = await ask('seen', {});
   const platforms = (seen && seen.platforms) || [];
-  if (!platforms.length) return out;            /* nothing signed in yet: nothing to do */
 
   for (const platform of platforms) {
     const d = await ask('due', { platform: platform });
@@ -48,6 +47,27 @@ async function tick(deps) {
       out.held.push(platform);
     }
     log('monitor: ' + platform + ' was due and was not read: ' + ((r && r.why) || 'no reason'));
+  }
+  /* after the reads, the brand police over what was just read. The caps, the quiet hours, the
+     one-alert-per-post rule and the chapter versions live in the core; this tick only asks and hands
+     over what it was given, and an alert counts as told only when the system says it was shown. */
+  const police = deps.police;
+  if (police) {
+    const run = await police('monitor', {});
+    const alerts = (run && run.alerts) || [];
+    out.alerts = alerts;
+    if (alerts.length && deps.notify) {
+      const shown = await deps.notify(alerts);
+      if (shown) await police('deliver', { ids: alerts.map(function (a) { return a.id; }) });
+    }
+    /* the days that passed with nothing published: told once each, never twice */
+    const miss = await police('missed', {});
+    const days = (miss && miss.missed) || [];
+    out.missed = days;
+    if (days.length && deps.notifyMissed) {
+      const shownDays = await deps.notifyMissed(days);
+      if (shownDays) await police('told-missed', { dates: days.map(function (d) { return d.date; }) });
+    }
   }
   return out;
 }

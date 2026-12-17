@@ -207,7 +207,35 @@ def state(kit=None):
             'counts': {'empty': len(empty), 'written': sum(
                 1 for c in chapters if c['status'] == WRITTEN),
                 'confirmed': sum(1 for c in chapters if c['status'] == CONFIRMED)},
+            'manifest': _manifest_view(doc),
             'why': ('No brand kit is loaded, so there is no strategy document yet.' if not sha else '')}
+
+
+def _manifest_view(doc):
+    """The strategy's manifest, as the screen needs it: what shape each chapter has, and what the
+    manifest does not map. A strategy with no manifest says so in one line and assigns no role."""
+    import strategy_manifest
+    return strategy_manifest.summary((doc or {}).get('manifest') or {'present': False})
+
+
+def set_manifest(kit, manifest):
+    """Keep the manifest beside the chapters it describes, in the same document."""
+    sha = _sha(kit)
+    if not sha:
+        return {'ok': False, 'why': 'No brand kit is loaded, so there is no document to keep it with.'}
+    docs = _docs()
+    doc = docs.get(sha) or _blank(sha)
+    doc['manifest'] = manifest or {'present': False}
+    docs[sha] = doc
+    _write(STORE, docs)
+    return {'ok': True, 'manifest': _manifest_view(doc)}
+
+
+def manifest(kit):
+    """What the manifest says, or the one line that says there is none."""
+    sha = _sha(kit)
+    doc = _doc(sha) if sha else None
+    return {'ok': True, 'manifest': _manifest_view(doc)}
 
 
 def chapter(kit, cid):

@@ -1878,12 +1878,14 @@ function swapRun(opts) {
   let run;
   try {
     run = spawnSync('cmd.exe', ['/c', bat, res, stub, '9.9.9', String(appPid)],
-      { cwd: helperDir, encoding: 'utf8', timeout: 120000,
+      { cwd: helperDir, encoding: 'utf8', timeout: 45000, windowsHide: true,
         env: Object.assign({}, process.env, opts.env || {}) });
   } finally {
     try { copy.kill(); } catch (e) {}
   }
-  const out = { run: run, ms: Date.now() - started, res: res, base: base };
+  const out = { run: run, ms: Date.now() - started, res: res, base: base, helperDir: helperDir };
+  /* the helper's own log, so a run that stops says where it stopped instead of just timing out */
+  try { out.log = fs.readFileSync(path.join(helperDir, 'update.log'), 'utf8'); } catch (e) { out.log = ''; }
   const statusFile = path.join(base, 'rook-update-status.txt');
   out.status = fs.existsSync(statusFile) ? fs.readFileSync(statusFile, 'utf8').trim() : '';
   out.pendingLeft = fs.existsSync(u.pendingFile(res));
@@ -1895,15 +1897,29 @@ function swapRun(opts) {
 }
 
 function checkSwap(out, what) {
+  /* the runner ends with process.exit, and a message written through console.log on a pipe can be
+     lost when that happens: this one is written straight to the stream so a red run says why */
+  function shout(why) {
+    const detail = [why,
+      'helper exit: status=' + out.run.status + ' signal=' + out.run.signal + ' error=' +
+        ((out.run.error && out.run.error.message) || 'none') + ' after ' + out.ms + 'ms',
+      'status file: ' + JSON.stringify(out.status),
+      'pending left: ' + out.pendingLeft,
+      'resources/app version: ' + JSON.stringify(out.version),
+      'copies still running: ' + JSON.stringify(String(out.copies).slice(0, 200)),
+      'helper log: ' + JSON.stringify(String(out.log || '').slice(0, 1200))].join('\n  ');
+    try { fs.writeSync(1, 'SWAP TEST: ' + detail + '\n'); } catch (e) {}
+    return new Error(detail);
+  }
   if (out.run.status !== 0) {
-    throw new Error(what + ': the helper ended with ' + out.run.status + ' instead of putting the build in. ' +
+    throw shout(what + ': the helper ended with ' + out.run.status + ' instead of putting the build in. ' +
       'It said: ' + JSON.stringify((out.run.stdout || '') + (out.run.stderr || '')).slice(0, 400));
   }
-  if (out.version !== '9.9.9') throw new Error(what + ': the new build is not in place, resources/app says ' + JSON.stringify(out.version));
-  if (out.status !== 'closed 9.9.9') throw new Error(what + ': the word left for the next launch is ' + JSON.stringify(out.status) + ', not "closed 9.9.9"');
-  if (out.pendingLeft) throw new Error(what + ': the pending mark was left behind, so the next Install is refused');
-  if (/Rook\.exe/.test(out.copies)) throw new Error(what + ': a copy of Rook is still running after the swap');
-  if (out.ms > 60000) throw new Error(what + ': the helper took ' + out.ms + 'ms, which means it waited for a copy that lives for two minutes');
+  if (out.version !== '9.9.9') throw shout(what + ': the new build is not in place, resources/app says ' + JSON.stringify(out.version));
+  if (out.status !== 'closed 9.9.9') throw shout(what + ': the word left for the next launch is ' + JSON.stringify(out.status) + ', not "closed 9.9.9"');
+  if (out.pendingLeft) throw shout(what + ': the pending mark was left behind, so the next Install is refused');
+  if (/Rook\.exe/.test(out.copies)) throw shout(what + ': a copy of Rook is still running after the swap');
+  if (out.ms > 60000) throw shout(what + ': the helper took ' + out.ms + 'ms, which means it waited for a copy that lives for two minutes');
 }
 
 test('updater.js: a second copy started while the helper waits is stopped, not waited for', function () {
