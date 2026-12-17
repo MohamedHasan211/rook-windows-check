@@ -58,9 +58,19 @@ check("if (S.layerPiece && S.layerPiece.piece_type !== S.layerType) S.layerPiece
 check('behavior' not in APP.lower().replace('layerbehavior', ''),
       'the layer screen reaches the behavioral runner, which spends his money')
 
+
+# ---- the way in is on the same screen: four plain questions, an ideas button, and a start that opens
+# the piece. Nothing on it spends.
+for need in ("api('start', { action: 'steps' })", "api('start', { action: 'begin'",
+             "api('start', { action: 'ideas' })", "id: 'startPlatform'", "id: 'startType'",
+             "id: 'startAim'", "id: 'startTopic'", "id: 'startIdeas'", "id: 'startGo'"):
+    check(need in APP, 'the way in is missing from the screen: %r' % (need,))
+check("S.layerPiece = r.piece;" in APP and "S.layerType = r.type;" in APP,
+      'starting a post does not open its piece on the screen')
+
 if fails:
     print('\n'.join(fails))
     sys.exit(1)
 print('the layer screen loads the prompts written for the open piece, opens a piece and records an '
-      'answer through the routes that exist, copies what it shows, says when no piece is open, and '
-      'spends nothing')
+      'answer through the routes that exist, copies what it shows, says when no piece is open, carries '
+      'the four plain questions that open a post, and spends nothing')

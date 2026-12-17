@@ -97,15 +97,22 @@ def answered(piece, layer_id):
     return str(got.get('text') or '').strip()
 
 
+def latin(x):
+    """An id in Latin digits: his ids are Arabic numerals, and every screen and prompt prints them
+    Latin so a person reads a number and not a script."""
+    return str(x).translate({ord(a): str(i) for i, a in enumerate('\u0660\u0661\u0662\u0663\u0664'
+                                                                  '\u0665\u0666\u0667\u0668\u0669')})
+
+
 def subject_line(piece):
     """What the piece is about, in the words the record already has. Empty when it has none: a
     subject this file made up would be worse than saying there is not one yet."""
     bits = []
     if piece.get('pillar_name') or piece.get('pillar'):
-        bits.append('pillar %s%s' % (piece.get('pillar') or '',
+        bits.append('subject %s%s' % (latin(piece.get('pillar') or ''),
                                      (' · %s' % piece['pillar_name']) if piece.get('pillar_name') else ''))
     if piece.get('topic_name') or piece.get('topic'):
-        bits.append('topic %s%s' % (piece.get('topic') or '',
+        bits.append('topic %s%s' % (latin(piece.get('topic') or ''),
                                     (' · %s' % piece['topic_name']) if piece.get('topic_name') else ''))
     if piece.get('subject'):
         bits.append('his words for the subject: %s' % piece['subject'])
