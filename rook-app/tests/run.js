@@ -862,6 +862,10 @@ test('layers: every prompt says it is this layer, names one action, and its ques
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_layer_role.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
 });
+test('paste: the whole paste is placed by layer, and the layer that fails first is named', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_paste_check.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
 test('brand: the kit is decisions, checked on a layer\u2019s answer and on the finished piece', function () {
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_brand_exec.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));

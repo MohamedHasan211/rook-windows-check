@@ -294,6 +294,12 @@ His words at 15:19: «روك هتبقى أداة براند. أي حد معاه 
 
 **What is checked, and what is only printed.** The words, the promise's condition, and the colours the renderer measured. The kit's twelve layout decisions and its no-gradient rule are printed in the prompt and **not** checked: a picture cannot be measured for a gradient or a stock photo by this build, so they are named as unchecked rather than passed. `built and run, 17 Dec`
 
+### 3.11 The whole paste at once: which prompt produced the error
+
+His idea at 15:27: «يقولي البرومبت رقم ٥ هو الضعيف/الخطأ». `core/paste_check.py` takes every answer he got back in one paste, places each part on its layer - by the layer's id if he wrote one, otherwise by order when the parts and the layers line up one for one - and checks each part against that layer's rule and the kit's decisions. It names the layer that fails first, the rule it broke and the line in his paste that broke it. A part it cannot place is reported unplaced, not assigned to the nearest layer; a layer with no part is named missing; a part that came back empty is named empty; and a paste it cannot place at all says so. `main → builder, 17 Dec 15:27`
+
+**The architecture he restated, and what the code does.** «البرومبت ميكونش مكتوب جاهز، اللي يكون جاهز هم المراحل لكل نوع، أما داخلها فلها قواعد». The fixed thing is the stages and their rules: one file per type in `seed/layers/`, each layer carrying its question, its rule with its source, what it may read, its output shape and how it is judged. The prompt is composed at the time it is asked for, from the stage's row plus the piece's state (`core/piece_state.py`), the kit's decisions, the material's passage and the memory of what he published. Nothing stores a prompt. `built and run, 17 Dec`
+
 ---
 
 ## §4 Provenance: where a rule comes from
