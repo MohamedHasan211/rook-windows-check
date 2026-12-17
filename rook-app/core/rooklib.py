@@ -2610,6 +2610,13 @@ def brief_set(count=1, platform=None, lang=None, shape=None):
             'short_note': note, 'why': '', 'mix_is_default': mix_is_default}
 
 
+def _rendered(v):
+    """A rendering in the record is sometimes the words and sometimes a small record holding them."""
+    if isinstance(v, dict):
+        return str(v.get('text') or v.get('title') or v.get('rendering') or '').strip()
+    return str(v or '').strip()
+
+
 def piece_brief(pillar=None, topic_id=None, platform=None, format_id=None, lang=None):
     """البريَيف اللي بياخده معاه. إنجليزي، والكوبي عربي، وكل رقم متشيك أو غايب."""
     b = brand()
@@ -4396,6 +4403,68 @@ def dispatch(path, payload):
             if res.get('ok') else []
         res['definitions'] = layer_prompts.layers.field_definitions()
         return _json_passthrough(res)
+
+    if path == '/api/piece-state':
+        # One piece in progress. A layer prompt is written from this, so what a layer settles here is
+        # what the next layer reads; an answer taken back is a gap again, not a blank.
+        import piece_state
+        action = str(payload.get('action') or 'state').strip()
+        if action == 'open':
+            pillar = (payload.get('pillar') or '').strip()
+            topic = (payload.get('topic') or '').strip()
+            pl = next((x for x in (pillars_data().get('pillars') or []) if x['id'] == pillar), None)
+            tp = next((x for x in ((pl or {}).get('topics') or []) if x['id'] == topic), None)
+            rend = read_json(RENDERINGS_PATH, {}) or {}
+            piece = piece_state.new((payload.get('piece_type') or '').strip(),
+                                    (payload.get('platform') or '').strip(), pillar, topic,
+                                    (payload.get('identity') or 'personal').strip(),
+                                    (payload.get('format') or '').strip(),
+                                    pid=(payload.get('pid') or '').strip() or None,
+                                    subject=(payload.get('subject') or '').strip(),
+                                    pillar_name=_rendered((rend.get('pillars') or {}).get(pillar))
+                                    or (pl or {}).get('title') or '',
+                                    topic_name=_rendered((rend.get('topics') or {}).get(topic))
+                                    or (tp or {}).get('title') or '')
+            piece_state.save(piece)
+            log_event(kind='piece_state', pid=piece['pid'], what='opened',
+                      piece_type=piece['piece_type'], pillar=piece['pillar'], topic=piece['topic'])
+            return _json_passthrough({'ok': True, 'piece': piece})
+        pid = (payload.get('pid') or '').strip()
+        piece = piece_state.load(pid)
+        if not piece:
+            return _json_passthrough({'ok': False, 'why': 'No piece %r is open.' % pid})
+        if action == 'answer':
+            piece_state.answer(piece, (payload.get('layer') or '').strip(),
+                               payload.get('text') or '', payload.get('by') or 'him')
+            piece = piece_state.load(pid)
+            log_event(kind='piece_state', pid=pid, what='answered',
+                      layer=(payload.get('layer') or '').strip())
+        return _json_passthrough({'ok': True, 'piece': piece})
+
+    if path == '/api/layer-prompt':
+        # The prompt for one layer of one piece, written at run time from the layer's rule and the
+        # piece's state. The rule and the question come from the table unchanged; everything else
+        # comes from the piece, and a layer above this one with no answer is named as a gap.
+        import layer_prompts, piece_state
+        pid = (payload.get('pid') or '').strip()
+        piece = piece_state.load(pid) if pid else None
+        if pid and not piece:
+            return _json_passthrough({'ok': False, 'why': 'No piece %r is open.' % pid})
+        want_type = (payload.get('piece_type') or (piece or {}).get('piece_type') or '').strip()
+        r = layer_prompts.prompts_for(want_type, piece=piece)
+        if not r.get('ok'):
+            return _json_passthrough(r)
+        ids = [L['id'] for L in (layer_prompts.layers.table_for(want_type) or {}).get('layers') or []]
+        want = (payload.get('layer') or '').strip()
+        if not want:
+            return _json_passthrough(dict(r, piece=piece, ids=ids))
+        if want not in ids:
+            return _json_passthrough({'ok': False, 'why': '%r is not a layer of %s.' % (want, want_type)})
+        i = ids.index(want)
+        gaps = [x for x in ids[:i] if not (piece_state.answered(piece, x) if piece else '')]
+        return _json_passthrough({'ok': True, 'piece': piece, 'layer': want, 'position': i + 1,
+                                  'of': len(ids), 'prompt': r['prompts'][i],
+                                  'unanswered_above': gaps})
 
     if path == '/api/layer-behavior':
         # the behavioral half: the prompt as generated, put to a model, and the reply read. The key

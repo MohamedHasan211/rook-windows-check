@@ -197,7 +197,15 @@ He accepted this by using it: the next instruction was to take another type and 
 
 ### 3.2 The six parts of a layer prompt
 
-Every layer's prompt has one short opening block and then six parts, and nothing else. The six parts are `main → him, 16 Dec 20:43, verbatim`; the block is `main → builder, 17 Dec 14:21`.
+Every layer's prompt has one short opening block, then what this piece is, then six parts, and nothing else. The six parts are `main → him, 16 Dec 20:43, verbatim`; the block is `main → builder, 17 Dec 14:21`; the piece section is `main → builder, 17 Dec 14:47`.
+
+**The rule and the wording are two different things, and he was the one who said so.** He rejected the fixed prompt at 14:47: «يبقى من الأول التقصير منها في أداء دورها، لأنها يجب أن تكتب لي البرومبت الصحيح. البوستات متغيرة وقد تزداد يوميًا وبالتالي برومبت ثابت لا ينفع أبدًا». `his words, 17 Dec 14:47`
+
+So the prompt is written when it is asked for, from two things that are kept apart. The **rule** is the table's: the layer's question and what makes an answer acceptable, printed unchanged, and the prompt says in one line that they are not the model's to rewrite - that is what keeps a standard to judge by. The **wording** is the piece's: its type, the platform and format it goes out on, the subject he picked from his own pillars and topics, and the answers the layers above it already settled. `main → builder, 17 Dec 14:47`
+
+**Testable consequences, and these are tests, not claims.** `tests/py/test_layer_compose.py`: the table's rule and the layer's question appear in every one of the 1,762 prompts byte for byte, once, under their own parts; two pieces of the same type never share a piece section; the same piece in the same state gives the same prompt, whatever the clock says; an answer recorded on an earlier layer is in the prompt of the layer that reads it and changes it; and an earlier layer with no answer is named as a gap rather than left out. `built and run, 17 Dec`
+
+**What this does not have yet, said plainly.** At layer 1 there is nothing above the piece to read: its state is its type, platform, pillar and topic, and the prompt says that rather than inventing a subject. From layer 2 the prompt is only as good as the answers recorded against the piece, and the screen that records an answer and opens the next layer is **NOT BUILT**: `core/piece_state.py` and `/api/piece-state` and `/api/layer-prompt` hold and compose it, and the layer cards on the Piece screen still show the catalogue prompt - the one with no piece open, which says so on its own line. `main → builder, 17 Dec 14:47`
 
 1. **Role** — what it produces, in what form, and nothing else.
 2. **Input** — what it may read: only the layers already decided, and it may not read the ones after it.

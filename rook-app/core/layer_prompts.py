@@ -152,6 +152,80 @@ def role_block(table, layer, n, total):
     return L
 
 
+def _read_ids(layer, table, declared=None):
+    """The layer ids this layer may read, resolved the same way the prompt resolves them."""
+    out = []
+    for ref in (layer.get('prompt') or {}).get('may_read') or []:
+        got, _how, _why = layers._resolve(ref, table['layers'], declared)
+        if got and got not in out:
+            out.append(got)
+    return out
+
+
+STANDARD = ('The rule in part 3 and the question in part 1 are the standard: they are not yours to '
+            'rewrite, and an answer that only restates them is not an answer.')
+
+
+def piece_block(table, layer, piece, declared=None):
+    """What this piece is, and what the layers above it already settled.
+
+    This is the part that makes a prompt belong to one piece. The table's rule and question are the
+    standard and are printed unchanged; everything here comes from the piece: its type, the platform
+    it goes out on, the subject he picked, and the answers the earlier layers recorded. With no piece
+    open the section says so, because a prompt with an invented subject is worse than one that names
+    the gap.
+    """
+    if not piece:
+        return ['THIS PIECE',
+                '   No piece is open, so this prompt is the layer\u2019s rule and nothing about a piece. '
+                'Open a piece - its type, platform, pillar and topic - and this section carries them, '
+                'with the answers the earlier layers settled.',
+                '   ' + STANDARD]
+    L = ['THIS PIECE, AS IT STANDS']
+    bits = ['type %s' % (piece.get('piece_type') or table.get('piece_type') or '')]
+    if piece.get('platform'):
+        bits.append('platform %s' % piece['platform'])
+    if piece.get('format'):
+        bits.append('format %s' % piece['format'])
+    if piece.get('identity'):
+        bits.append('identity %s' % piece['identity'])
+    L.append('   %s.' % '; '.join(bits))
+    subj = ''
+    try:
+        import piece_state
+        subj = piece_state.subject_line(piece)
+    except Exception:  # noqa: BLE001
+        subj = ''
+    if subj:
+        L.append('   Subject: %s.' % subj)
+    ids = _read_ids(layer, table, declared)
+    if ids:
+        L.append('   The layers above this one, and what they settled:')
+        gaps = []
+        for lid in ids:
+            other = next((x for x in table['layers'] if x['id'] == lid), None)
+            name = (other or {}).get('name') or lid
+            got = ''
+            try:
+                import piece_state
+                got = piece_state.answered(piece, lid)
+            except Exception:  # noqa: BLE001
+                got = ''
+            if got:
+                L.append('     %s %s: %s' % (lid, name, got.replace('\n', ' ')))
+            else:
+                L.append('     %s %s: not answered yet' % (lid, name))
+                gaps.append('%s %s' % (lid, name))
+        if gaps:
+            L.append('   Not answered yet: %s. That is a gap in this piece, not a blank: this layer '
+                     'reads those answers and cannot invent them.' % ', '.join(gaps))
+    else:
+        L.append('   Nothing is settled above it: this is the first layer, so the subject above is '
+                 'all this piece has decided.')
+    L.append('   ' + STANDARD)
+    return L
+
+
 def _def(field, value):
     """The index's own definition of a field's value, printed as the table wrote it."""
     text = str((layers.field_definitions().get(field) or ''))
@@ -159,7 +233,7 @@ def _def(field, value):
     return m.group(1).strip() if m else text
 
 
-def layer_prompt(table, layer, declared=None, thin=None):
+def layer_prompt(table, layer, declared=None, thin=None, piece=None):
     p = layer.get('prompt') or {}
     reads = _reads(layer, table, declared)
     n = [L['id'] for L in table['layers']].index(layer['id']) + 1
@@ -173,12 +247,27 @@ def layer_prompt(table, layer, declared=None, thin=None):
     L.append('')
     L.extend(role_block(table, layer, n, len(table['layers'])))
     L.append('')
+    L.extend(piece_block(table, layer, piece, declared))
+    L.append('')
     L.append('1. WHAT IT PRODUCES')
     L.append('   The question it answers: %s' % p.get('role'))
     L.append('')
     L.append('2. WHAT IT MAY READ')
     L.append('   %s' % (', '.join(reads) if reads else 'Nothing. This is the first layer.'))
     L.append('   It may not read: %s.' % (p.get('must_not_read') or 'the layers after it'))
+    ids = _read_ids(layer, table, declared)
+    if piece and ids:
+        L.append('   What the layers above settled, in his words:')
+        for lid in ids:
+            other = next((x for x in table['layers'] if x['id'] == lid), None)
+            got = ''
+            try:
+                import piece_state
+                got = piece_state.answered(piece, lid)
+            except Exception:  # noqa: BLE001
+                got = ''
+            L.append('     %s %s: %s' % (lid, (other or {}).get('name') or lid,
+                                         got.replace('\n', ' ') if got else 'not answered yet'))
     recs = p.get('reads_records') or layer.get('reads_records') or []
     if recs:
         L.append('   It also reads his record, and not a layer: %s.' % ', '.join(str(x) for x in recs))
@@ -276,7 +365,7 @@ def assembly_prompt(table):
     return '\n'.join(L)
 
 
-def prompts_for(piece_type, directory=None):
+def prompts_for(piece_type, directory=None, piece=None):
     """Every layer prompt for a type, then the assembly prompt. A refused table gives none."""
     table = layers.table_for(piece_type, directory)
     if table is None:
@@ -294,7 +383,7 @@ def prompts_for(piece_type, directory=None):
             states.append({'id': L['id'], 'name': L.get('name'), 'state': st['state'],
                            'blocks': st['blocks'], 'why': st['why']})
     return {'ok': True, 'piece_type': table.get('piece_type'),
-            'prompts': [layer_prompt(table, L, declared, thin) for L in table['layers']],
+            'prompts': [layer_prompt(table, L, declared, thin, piece) for L in table['layers']],
             'thin': thin,
             'assembly': assembly_prompt(table), 'layers': len(table['layers']),
             'states': states,
