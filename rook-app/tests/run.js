@@ -1370,10 +1370,12 @@ test('Layers: a type walks from the pick to a stamped verdict, and a broken tabl
     if (!/layers/.test(pk.firstLine)) throw new Error('a type line does not carry its layer count: ' + JSON.stringify(pk.firstLine));
     /* the group is a way to find a type, and the screen says which kind of group it is */
     const note = await app.js('(function(){var n=document.getElementById("layerPlatformNote");return n?n.textContent:"";})()');
-    if (note.indexOf('The table states its platform') < 0) {
+    /* the note says what it means for him: the old wording ("the table states its platform") was our
+       own reasoning on his screen and he does not know what a table is */
+    if (note.indexOf('goes on') < 0) {
       throw new Error('the reel does not print the platform its table states: ' + JSON.stringify(note));
     }
-    if (note.indexOf('It runs on') < 0) throw new Error('the reel does not say which platforms it runs on: ' + JSON.stringify(note));
+    if (note.indexOf('It is used on') < 0) throw new Error('the reel does not say which platforms it runs on: ' + JSON.stringify(note));
     if (a.first.indexOf('reel01') < 0) throw new Error('the first layer is not reel01: ' + JSON.stringify(a.first));
     /* who chooses and who judges are printed on the card, above the rule, in the index's words */
     if (a.first.indexOf('his to decide') < 0) throw new Error('the card does not say who decides: ' + JSON.stringify(a.first));
