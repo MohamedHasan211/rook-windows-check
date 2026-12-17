@@ -1872,7 +1872,9 @@ function swapRun(opts) {
   fs.writeFileSync(u.pendingFile(res), String(Date.now()) + ' 9.9.9', 'utf8');
   const fake = path.join(base, 'Rook.exe');
   fs.copyFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe'), fake);
-  const copy = spawn(fake, ['/c', 'ping -n 120 127.0.0.1'], { stdio: 'ignore' });
+  /* a bare cmd that waits for input: one process named Rook.exe and no child, so nothing of its
+     own outlives the kill and holds the helper's pipe open */
+  const copy = spawn(fake, ['/k'], { stdio: 'ignore', windowsHide: true });
   const appPid = opts.pidOfCopy ? copy.pid : 999999;
   const started = Date.now();
   let run;
@@ -2044,5 +2046,7 @@ test('a start read that never answers fails with its reason, and one read is in 
     }
   }
   console.log(bad ? ('\n' + bad + ' of ' + list.length + ' failed') : ('\nall ' + list.length + ' passed'));
-  process.exit(bad ? 1 : 0);
+  /* process.exit truncates what is still queued on a pipe, which is how a red run lost the line
+     that said why: the code is set and the process ends when its output has been written */
+  process.exitCode = bad ? 1 : 0;
 })();
