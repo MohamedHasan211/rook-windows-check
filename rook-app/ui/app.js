@@ -3243,6 +3243,12 @@ window.rookAimTable = { states: AIM_STATES, events: AIM_EVENTS, next: aimNext, s
 /* the read's own deadline, so the suite can prove a read that never answers ends in a failure */
 window.rookAimRead = { withTimeout: withTimeout, timeoutMs: AIM_READ_TIMEOUT_MS,
                        inFlight: function () { return !!layersInFlight; } };
+/* what the card's state actually is, for a run that has to say why it is stuck */
+window.rookAimDebug = function () {
+  return JSON.stringify({ phase: (S.aimsState && S.aimsState.phase) || null, start: !!S.start,
+                          asking: !!S.aimsAsking, tries: S.aimsTries || 0, inFlight: !!layersInFlight,
+                          screen: S.screen, layers: !!S.layers, hint: (S.aimsState && S.aimsState.hint) || null });
+};
 /* One read at a time. The screen and the card's own guard both want the answers, and starting two
    reads let whichever answer landed last decide the card - a slow or empty second answer overwrote a
    good first one. A second caller joins the read already in flight. */

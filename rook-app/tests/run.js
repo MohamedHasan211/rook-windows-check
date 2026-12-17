@@ -1751,8 +1751,9 @@ test('Record: a brand kit folder is loaded from the window and the aim list foll
     if (!closed || closed === ' ') {
       const seen = await app.js('(function(){var c=document.getElementById("startCard");' +
         'var h=document.getElementById("startHint");' +
-        'return JSON.stringify({card: c?c.innerText.slice(0,240):"missing",' +
-        'hint: h?h.textContent:"missing",body:(document.body.innerText||"").slice(0,240)});})()');
+        'var d=window.rookAimDebug?window.rookAimDebug():"no debug hook";' +
+        'return JSON.stringify({state:d,card: c?c.innerText.slice(0,120):"missing",' +
+        'hint: h?h.textContent:"missing"});})()');
       throw new Error('a fresh install does not say the post card is closed, or does not say why: ' + seen);
     }
     /* the way to load a kit is on the record screen, and the folder is pointed at there */
