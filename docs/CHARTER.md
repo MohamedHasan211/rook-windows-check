@@ -27,6 +27,73 @@ The agreements about this tool, in one file, so nobody has to rebuild them from 
 
 ---
 
+## §0 The tool's responsibilities
+
+This is the wording main gave him at 00:22 on 17 December, and it is the section every later decision is checked against. `main → him, 17 Dec 00:22, verbatim`
+
+### What it is responsible for
+
+1. Deciding the shape of a piece before it is written — the type, the platform, the language, the hook — and stating every decision with its reason.
+2. Judging the piece once it is finished: measuring it, and naming what does not hold with its number and the rule behind it.
+3. Keeping his record: every piece, its date, its numbers, and the source of every number.
+4. Reading his accounts and turning them into indicators and decisions, with the number each decision rests on and how many posts that number covers printed beside it.
+5. Reminding him of the work.
+6. Guarding the kit: the colours, the fonts, the licences.
+7. Saying "I do not know" and recording the gap instead of guessing.
+8. Refusing to let a piece go out that breaks one of its own rules.
+9. Writing the prompts — on what we agreed: the templates, the rules and the layers — and every prompt it produces carries its source.
+10. Developing itself: the tools attached to it collect data and information, and it uses them to improve Rook — its rules, its layers and its prompts.
+
+Items 9 and 10 are his words at 00:28, in the same register as the eight above. `his words, 17 Dec 00:28`
+
+**Open on item 10, asked and not yet answered.** His words are "it should develop itself by itself". The rule already in this file is that growth happens only through proposals he approves (item 21). Those are not the same rule, and main put the choice to him at 00:29: keep the approval step, or let it apply improvements without asking. Until he answers, the state is the one in item 21 — proposals, approved by him — and nothing in the tool changes a rule on its own. `his words, 17 Dec 00:28; main → him, 17 Dec 00:29; item 21`
+
+### What it is not responsible for
+
+1. Whether the piece succeeds. Nobody can promise that.
+2. Writing his words for him.
+3. Signing in as him, sending, or publishing on his behalf.
+4. Inventing a number or a source.
+5. Taking any decision he keeps for himself: the price, what is said to a client, and what gets published.
+
+**And it answers to him, not to itself** — which is why every decision it takes is shown with what it was built on.
+
+### The part that does item 4: the reader
+
+Its job is one recorded reading per platform — the account, the pages, the posts and their numbers, the analysis and the analytics — with the page it read and the date. `main → him, 17 Dec 00:15, verbatim`
+
+Its eight responsibilities:
+
+1. It goes to the analytics page or the profile and reads the numbers it can see.
+2. It records every number with its source: the page name, the date and the time.
+3. If the page changed or it cannot understand it, it says "I do not know this screen" and records it as a gap — it does not guess.
+4. If a verification, a captcha or a warning appears, it stops at once, writes what it saw, and does not try again.
+5. One reading per platform per hour, at human speed.
+6. It may not write, publish, send, change a setting, or press any button other than navigation.
+7. It does not sign in with a password of its own — he signs in, and it only reads.
+8. It states no expectation and no estimate. What was not read does not exist.
+
+The four that turn it from a reader into the thing that feeds decisions, added the same night:
+
+9. It reads every post that went up — not the account total — and that post's own numbers: reach, engagement, saves, shares, comments, and the time it went out.
+10. It computes the indicator from those numbers by a written rule with a source, and says what the rate is a rate of.
+11. That reading is what feeds the tool's decisions: which type works, which opening gets engagement, which time is better — and every decision keeps the number it rested on written beside it.
+12. If a post has no numbers, it says "there are no numbers for this post" and records it as a gap — it does not use another post's number in its place.
+
+`main → him, 17 Dec 00:20, verbatim`
+
+### Why it may read his accounts and never write to them
+
+He ordered the reading and forbade the writing, and the order came in two steps that must be kept together, because a later reader who finds only the first would build the wrong thing:
+
+1. **First he refused the browser entirely:** the tool would not open a browser or touch any of his accounts, not now and not in a later version, unless he asked for it in his own words. `main → him, 17 Dec 00:09, and repeated as final at 00:09`
+2. **Then he asked for it in his own words, and main took it:** the tool opens a browser window inside itself, he signs in himself, and the tool reads the numbers from the analytics page — reading only, and it is forbidden to post, change a setting, send a message, or press any button except navigation. `main → him, 17 Dec 00:11, verbatim`
+3. **The risk was named before it was built:** the platforms treat any automated reading as a violation and can stop the account, so the limit is one reading an hour at most, at human speed, and on any check or warning it stops immediately and tells him rather than trying to get past it. `main → him, 17 Dec 00:11`
+
+The reason in one line: **the risk is in writing, not in reading.** Nothing in the tool writes on his behalf, so nothing in it can publish for him, message a client for him, or change an account for him. `main → him, 16 Dec 02:04`
+
+---
+
 ## §1 The tick list
 
 One line per item. Tick by changing the state, then fill the evidence in §11.
@@ -39,28 +106,29 @@ One line per item. Tick by changing the state, then fill the evidence in §11.
 5. `WORKS` — The chain from year to today, and the month steering the day's topic.
 6. `WORKS` — The stamp: date, rulebook version, and who decided what.
 7. `WORKS` — The ask/rhetorical question decided by two buttons, recorded with who answered.
-8. `UNPROVEN` — 2.0.2 (the tree the reviewer cleared) is built but not published.
+8. `UNPROVEN` — The head of the line, 2.6.4, is published and nobody has said it opened on his machine. 2.6.3 is the install he was pointed at (see §16).
 9. `UNPROVEN` — Tray quit, and every other Windows-only behaviour.
 10. `UNPROVEN` — The platforms' real numbers read against their live pages.
-11. `NOT BUILT` — English-only chrome and an English prompt.
-12. `NOT BUILT` — Three pick lists: content type, platform, content language.
-13. `NOT BUILT` — The tool decides the hook and states it in the prompt, for every type.
-14. `NOT BUILT` — The layer engine: one prompt per layer, per type.
-15. `NOT BUILT` — Seventy type files, one per type, no copy-paste.
-16. `NOT BUILT` — The judge names the layer that failed, and the assembly gate.
-17. `NOT BUILT` — The intake: how a finished piece comes back in (text, image, video bundle).
-18. `NOT BUILT` — The sources library inside the app: a source and a read date per rule.
-19. `NOT BUILT` — The monitor that runs with the window closed.
-20. `NOT BUILT` — Account and page discovery without asking him.
+11. `WORKS` — English chrome: every screen label and status line is English, and Arabic appears only inside the content.
+11b. `WORKS` — English enforced as a rule: the guard was closed in 2.5.1 (§16).
+12. `WORKS` — Three pick lists: content type (87 in 2.1.0), platform, content language.
+13. `UNPROVEN` — The tool decides the hook and states it in the prompt, for every type. Ownership is on every layer; the hook's own line is proven on one type.
+14. `WORKS` in part — One prompt per layer, per type, plus the assembly prompt, on screen in 2.1.0. `NOT BUILT`: a layer checked before the next opens.
+15. `WORKS` — One file per type, no copy-paste: 87 files, 1,762 layers, zero identical prompts or preparations (see 35 and 41). The 70 in this item's old wording is superseded.
+16. `UNPROVEN` — The judge names the layer that failed. Built in 2.2.0 and held back tonight: on video it measures one pixel, and it wipes the pasted words.
+17. `UNPROVEN` — The intake: image or video in, words pasted. Built in 2.2.0, not shippable tonight.
+18. `WORKS` — The sources library: rule, source and the measured date on every row, since 2.5.1 (§16).
+19. `UNPROVEN` — The monitor: in the tray, running 24 hours with a self-varying read time (2.5.1 and 2.6.3, §16). Not seen on his machine.
+20. `UNPROVEN` — Following his accounts: the reader, a browser window inside Rook he signs into himself (2.5.1, §16). Six platforms in the picker, ten recognised.
 21. `NOT BUILT` — Growth: rule proposals from his own readings, approved before they take effect.
-22. `NOT BUILT` — The market words bank inside the tool.
-23. `NOT BUILT` — "It remembers" beyond what he typed himself.
+22. `WORKS` — The market words bank inside the tool: 168 phrases with sources, carried in 2.5.1 (§16).
+23. `WORKS` — "It remembers" what he typed himself (1.4.2). Reading his platforms to remember what happened is item 19.
 
 **The brand kit**
 24. `WORKS` — The mark is in the tree in the kit's inks (sallam, three colours, mono on its own inks).
 25. `UNPROVEN` — The screens read the kit's colours; today they show the hexes and do not use them.
 26. `NOT BUILT` — Font files ship with the kit.
-27. `WORKS` — The type decision: a work family at 400 and 700, plus one calligraphic accent, once per piece.
+27. `WORKS` — The type decision: a work family at 400 and 700, plus one calligraphic accent once per piece — Amiri, carried in 2.5.1 and checked at startup since 2.6.3 (§16).
 28. `NOT BUILT` — The accent's one-use-per-piece limit enforced by the type layer.
 
 **The rules of the work**
@@ -69,6 +137,16 @@ One line per item. Tick by changing the state, then fill the evidence in §11.
 31. `WORKS` — Judgement never passes by silence (§5).
 32. `WORKS` — The scope order: Rook only (§9).
 33. `WORKS` — This file exists and is read before Rook work starts.
+
+**Added 16 Dec, 21:00 to 23:55. These supersede nothing above; where they change an earlier line, the change is named.**
+34. `WORKS` — 2.0.2 published as a normal release, and the update reads his releases by itself, with no folder to pick. `main → him, 16 Dec 21:09`
+35. `WORKS` — 2.1.0 published: 87 content types, 1,762 layers, 16 to 37 layers per type, and every layer names who decides it. 1,389 decisions are his, 373 the tool's. `main → him, 16 Dec 22:09 and 22:22` **This supersedes item 15's seventy: the list is 87. §14 carries the discrepancy.**
+36. `WORKS` — 2.1.1 published: the blank window fixed, and 2.1.0 left as a prerelease. `main → him, 16 Dec 23:40`
+37. `UNPROVEN` — Piece one: the piece judged by measuring, four states, the refusals on screen. Carried in 2.5.1 (§16); the two defects that held it back at 2.2.0 were fixed before that release. Not seen on his machine.
+38. `UNPROVEN` — Piece two: the reminder. Carried in 2.5.1 (§16). Not seen on his machine.
+39. `UNPROVEN` — Piece three: the material bank, and since 2.6.3 its rule is enforced at the gate: a file without licence, date and origin is refused with the missing fields named (§16). Not seen on his machine.
+40. `UNPROVEN` — Piece four: following his accounts, read only: a browser window inside Rook, he signs in himself, it reads (2.5.1, §16). The reader has not been run on a real signed-in page.
+41. `WORKS` — The layer tables passed their own check: 87 types, zero identical prompts, zero identical preparations between any two types. `main → him, 16 Dec 22:22`
 
 ---
 
@@ -264,7 +342,8 @@ The files stay seventy regardless. Grouping is presentation; isolation is the bu
 
 - The design post table exists: 14 layers first, then 21 after the three conditions were applied. `main → him, 16 Dec 20:21; builder report, 16 Dec 20:57`
 - The reel table exists: 36–37 layers — 9 strategy, 11 script, 5 pre-production, 5 production, 6 publish; 8 judgement, 16 mixed, 12 pure check, 1 conditional. `main → him, 16 Dec 20:53; builder report, 16 Dec 20:57`
-- The other 68: `NOT BUILT`. Wave one is Facebook, Instagram and LinkedIn, because those are the platforms he actually posts on, and the first three tables go to him before the rest open. `main → him, 16 Dec 20:58`
+- By 22:22 the count had moved again: **87 types, 1,762 layers, all passing their own check** — zero identical prompts and zero identical preparations between any two types. The first pass found nine identical pairs between Facebook and Instagram, and each was rewritten on its own. `main → him, 16 Dec 22:22`
+- The record does not explain the step from 70 to 87. Until it does, treat 87 as the count in the product and 70 as the count the source list supports. §14 carries this.
 - The engine that runs them inside the app: `NOT BUILT`. Nothing in the app today reads a layer table.
 
 ---
@@ -300,7 +379,7 @@ The history matters because the first answer was wrong and he caught it:
 ### 8.3 The honest gaps
 
 - **No font files in the kit.** The kit names Cairo; no font file ships with it. Any face he picks is a brand.json change plus a font file inside the app. `main → him, 16 Dec 20:36`
-- **No palette keys the screens read.** brand.json holds the colour rules under the keys `colors` and `color_rules`, and the screens do not read them. The hexes on the brand card are the ones the file names; nothing on screen is painted from them. `builder's on-screen disclosure, r15b, 16 Dec 20:00`
+- **No palette keys the screens read — and the app says so itself.** brand.json holds the colour rules under the keys `colors` and `color_rules`, and the screens do not read them. The hexes on the brand card are the ones the file names; nothing on screen is painted from them. The brand card carries the sentence on screen, so the gap is named in the product rather than hidden: "The colour rules in brand.json sit under the keys "colors" and "color_rules", which these screens do not read yet. The hexes above are the ones the file names." `builder's on-screen disclosure, r15b, 16 Dec 20:00`
 - **No logo file next to brand.json** — that was true until the sallam mark went in at r19; the file now exists in the tree. `builder report, 16 Dec 20:00; r19, 16 Dec 20:40`
 - **Nothing was built to check a piece against the kit's colours.** The gate checks words, caps and numbers, not colour. `reviewer reports, 16 Dec 19:20 to 20:53`
 
@@ -345,7 +424,9 @@ Two more, from the same hours, that belong here because they shape what gets bui
 
 ## §11 Status, item by item, with its evidence
 
-### WORKS
+The state written in each item's title is the state. The grouping below is the order the items were first written in, not a verdict.
+
+### Built and proven
 
 **1. The app installs and runs on Windows from a published release.**
 Release `v2.0.1`, tag → commit `e4e7967ee2d50c7cef62b3db57e8d652aead02a5`. Workflow run 49847785921, `pass: success`, `publish: success`. Assets: `Rook-App-2.0.1.zip` 11,396,056 bytes, sha256 `3b3d2a92…8b937`; `Rook-Setup-2.0.1.zip` 169,760,729 bytes, sha256 `80ba3466…8c2283`. Installed-build smoke: exit 0, self-check 7 of 7, interpreter python.exe 3.12.8, engine 1.1.1 with 13 tests run, 1 skipped, 0 failed, 86 files matching the manifest, no leftover process. Login item proven on and off via the Run key. `main → him, 16 Dec 18:49`
@@ -374,12 +455,13 @@ The mark is in the tree in the kit's inks (verified off the pixels, §8.1). The 
 **29–33. The rules of the work.**
 The layer contract, the provenance rule, the judgement rule, the scope order and this file: written, and cited throughout.
 
-### UNPROVEN
+### Built, not proven
 
-**8. 2.0.2 is built and cleared, and not published.**
-The tree r21 was verified by the reviewer: sha256 `2fbb95fb…`, 340,146 bytes, 104 entries, builds as 2.0.2 in `VERSION` and `package.json`, all proofs hold, "this one clears". `reviewer report, 16 Dec 20:53`
-The package exists: `Rook-App-2.0.2-550542cd.zip`, 11.5 MB, handed to the pusher at 20:54. It was not published: the build agent has no GitHub write access, so it cannot create the tag, push, run the Windows workflow, publish, or download the asset back. `builder report, 16 Dec 20:54`
-**What would make it proven:** a published `v2.0.2` release with assets, digests and a green Windows run — the same evidence v2.0.1 has.
+**8. 2.0.2 shipped; 2.1.1 has not yet been seen open on his machine.**
+2.0.2: the tree r21 was verified by the reviewer (sha256 `2fbb95fb…`, 340,146 bytes, 104 entries, builds as 2.0.2, "this one clears"), published as a normal release, and installed by him by hand because 2.0.1 has no updater. He then updated from it, which is the proof it ran. `reviewer, 16 Dec 20:53; main → him, 16 Dec 21:09, 21:17, 23:53`
+2.1.0: published, and on his machine it opened to a blank window (§15.2). Left as a prerelease. `main → him, 16 Dec 23:08`
+2.1.1: published at 23:40 with the fix. **Nothing in the record yet shows it open on his machine.** That is the one unproven thing on the current line, and it is the same class of failure as 2.1.0 — a screen that reports itself and draws nothing. `main → him, 16 Dec 23:40`
+**What would make it proven:** his own screenshot of 2.1.1's screen with elements on it, or his word that it opened.
 
 **9. Tray quit and every other Windows-only behaviour.**
 The runner has no real desktop session: "quitting from the tray could NOT be shown — the process (pid 4216) is still running after the attempt." Also unproven on this machine: the Windows swap helper, login item behaviour in a real session, Windows notifications, the embedded python.exe (a python3 stand-in behind the same path), Program Files writes. `main → him, 16 Dec 18:49; reviewer reports, 16 Dec 18:34 to 20:53`
@@ -389,53 +471,71 @@ Nothing here has read a real platform page. The figures used in examples are his
 
 **25. The screens reading the kit's colours.** See §8.3. `builder's own disclosure, r15b`
 
-### NOT BUILT, and what each one needs
+### Not built, and what each one needs
 
-**11. English-only chrome and an English prompt.**
-Today's installed build has an Arabic interface. He asked for English on 16 Dec 19:30, and the release in his hands predates it. Steps: extract every user-visible string from `ui/app.js` and the core's screen text; replace with English keys; keep the content language as a pick; make the prompt template English while the copy stays in the picked language; prove it by a test that fails if a non-English string reaches a screen. `his words, 16 Dec 19:30`
+**11. English chrome.** `WORKS` in the sense that can be seen: the screens carry English labels — Today, Readings, Piece, Judgment, Plan, Gate, Record, Review, Setup — and English status strings, for example "Filed under: instagram.", "Check the draft", "Record the reading", "First: the two numbers". `reviewer reports, 16 Dec 18:34 to 20:53`
 
-**12. Three pick lists: content type, platform, content language.**
-Platform and language are picked today in the first-run path and stored in settings. The content type is not a list of seventy — the app carries six. Steps: load the 70-type list as data; make the pick two-step (platform, then recipe); store the pick on the piece; make the gate read the picked type for its cap. `main → him, 16 Dec 19:54; §7`
+**11b. English enforced as a rule.** A test now holds it: the seven chrome files must hold no Arabic, and one that gains any fails with its file and line. `reviewer report, 16 Dec 21:24, item 5` **Superseded by §16:** the release line settled this one after this block was written; the state in §1 is the current one.
+**The hole, in one line:** the inventory is per file, and `core/rooklib.py` is labelled "content" while it produces on-screen text — 6,348 Arabic characters that no guard covers. A chrome string added there passes. The fix is per-string classification of that one file, not a new rule.
 
-**13. The tool decides the hook and states it in the prompt, for every type.**
-The hook type rotates by pillar and the spec states the hook and its reason; the rotation is proven for the six built-in types. It is not yet a decision per type across seventy. Steps: the hook layer's output feeds the prompt's hook slot; the reason cites the record ("the last two pieces opened with…"); where no piece has recorded a hook, say so and rotate. `main → him, 16 Dec 19:14; his words, 16 Dec 19:30`
+**12. Three pick lists.** `WORKS`. The content type is a pick over all 87 in 2.1.0; the platform and the content language are picked and stored, and the first-run path already walks "the platform and the language". `reviewer report, 16 Dec 21:24, item 1; main → him, 16 Dec 19:14`
 
-**14. The layer engine: one prompt per layer, per type.**
-No code path exists. Steps, in order: (a) the type file format, fixed and validated; (b) the layer runner — each layer reads only its declared inputs, writes its output and its reason, and is checked before the next opens; (c) the assembly prompt; (d) the assembly gate; (e) the prompt export he copies. Why this order: each step is the next one's input, and (a) is what makes seventy files checkable rather than seventy documents.
+**13. The tool decides the hook and states it in the prompt, for every type.** `UNPROVEN`.
+What is proven: on the design post the hook layer says in its own words "The tool decides and states it with its reason. He can overrule", and ownership (`who_decides`) is now on every layer of all 87 files — 1,389 his, 176 the tool's, 197 both. `reviewer report, 16 Dec 21:24, item 2; builder report, 16 Dec 21:27`
+What is not: at r24 the hook's own line was stated on one type out of 23, and the validator did not require it. Ownership was added; whether every type's hook layer now says the hook and its reason in the prompt has not been read back. That is the one check that settles it.
 
-**15. Seventy type files, one per type, no copy-paste.**
-Two exist as tables (design post, reel). Steps: the file contract from §3; wave one — Facebook, Instagram, LinkedIn; his read of the first three before the rest open; then the remaining types in platform order. Why wave one first: those are the platforms he posts on, and a wrong contract repeated seventy times is the failure he named. `main → him, 16 Dec 20:58; his instruction, 16 Dec 21:02`
+**14. The layer engine.** `WORKS` for the prompts. On the Piece screen in 2.1.0: a type pick over all types, one collapsible card per layer in the table's order with the prompt and a copy button, and the assembly prompt last. The walk is proven in the app — design post 21 layers, reel 37, copy, paste, check, log, and the Gate shows the stamp with date, rulebook version and who decided. `reviewer report, 16 Dec 21:24, item 1`
+`NOT BUILT`: a layer checked before the next opens. The tool judges the finished piece (item 37), not each layer's output as it is produced, so §3.2's fifth part — how the output is judged before it is accepted — is not in the runner yet.
 
-**16. The judge names the layer that failed, and the assembly gate.**
-The gate today judges the copy against brand rules; it does not walk layers. Steps: each layer's check returns pass/fail/cannot with the layer id; the assembly gate runs after the last layer and reports by layer; the stamp records the layer verdicts. Why it is not optional: a verdict that does not name the layer makes him redo everything (§2). `main → him, 16 Dec 20:31`
+**15. One file per type, no copy-paste.** `WORKS` for the tables: 87 types, 1,762 layers, 16 to 37 per type, and the check found zero identical prompts and zero identical preparations between any two of them. The first pass found nine identical pairs between Facebook and Instagram and each was rewritten separately. `main → him, 16 Dec 22:22`
+Still open: the 70-to-87 reconciliation (§14, item 8), and whether the isolation he asked for holds as code — each file its own ids — or only as content.
 
-**17. The intake: how a finished piece comes back in.**
-Agreed shape: the piece arrives as a bundle, not one file. Text layers: paste the text. Design layers: drop the image; the tool reads the text on it, its size and its colours. Video and reels: it does not watch the video — that is its limit, stated plainly — it takes the script, the first frame as an image, the caption and the length, judges those, and says the edit cannot be judged. Combinations (design + reel, text + video) are judged part by part, then by the assembly gate. `main → him, 16 Dec 20:35`
-Steps: file drop + paste; text extraction from images; per-part judging by the part's layers; the "cannot judge" rows for the edit.
+**16. The judge names the layer that failed, and the assembly gate.** `UNPROVEN`, built and held back.
+The verdict walks the type's own layers and gives four states per layer — measured and holds, measured and fails, his to settle, could not judge — with the value, the rule and the source, and it refuses to stamp a piece with any unjudged layer. `builder report, 16 Dec 23:54; reviewer report, 17 Dec 00:04, item A`
+Two defects stop it tonight, both proved on r29:
+- **On any video it measures one pixel.** `measureFrame` sizes its canvas from `video.width`, which is 0 on an unattached video element, so the canvas clamps to 1×1. A frame with the top 5% pure white fails as a PNG and passes as an MP4; the colour layer can never be judged on video. `reviewer report, 17 Dec 00:04, item E`
+- **The pasted words are wiped** on the redraw after judging, so a second click judges with nothing and rows flip to "could not judge" without him changing anything. `reviewer report, 17 Dec 00:04, item F`
 
-**18. The sources library inside the app.**
-Every rule carries a source and a read date; the sources are his book plus named non-commercial sources. Steps: the sources file with id, title, URL, read date; every rule row points at a source id; a screen that answers "where did this rule come from" in one tap. `his words, 16 Dec 19:30; §4`
+**17. The intake: how a finished piece comes back in.** `UNPROVEN`, built in 2.2.0.
+What goes in: one file (an image or a video), the type and the platform as picks, and the words declared but optional — the on-screen text, the caption, the script. Without the words, the layers that need them say so rather than guessing. `builder report, 16 Dec 23:54`
+What it measures: pixel size, aspect, duration, frame rate, an audio track; sampled frames for exposure, clipping, colours against the kit's inks, whether the mark is present, where text blocks sit, sharpness; audio peak, loudness and clipped samples. What it refuses: whether it pulls, whether the promise pays off, the tone, the look, whether a claim is true beyond a number in his record, and how it will perform. `builder report, 16 Dec 23:54`
+Held back with item 16's two defects, plus: an undecodable file leaves the previous piece's verdict on screen under the error, so a stale verdict reads as the new file's. `reviewer report, 17 Dec 00:04, item D`
 
-**19. The monitor that runs with the window closed.**
+**18. The sources library.** `UNPROVEN`. Every measured row carries its value, its rule and its source; platform rows carry the URL and "read 2026-12-16". Rows measured on the file carry no date — "measured on the file by this tool" and nothing else. That is the missing half: a date on every measured row, and a place that answers "where did this rule come from" without walking the verdict. `reviewer report, 17 Dec 00:04, item B` **Superseded by §16:** the release line settled this one after this block was written; the state in §1 is the current one.
+
+**19. The monitor that runs with the window closed.** **Superseded by §16:** the release line settled this one after this block was written; the state in §1 is the current one.
 His requirement: it works in the background even when the program is closed, searches, grows, collects, and the tool grows with it. `his words, 16 Dec 19:30`
 Agreed design: a scheduled service that wakes on a varying hour inside a window so it is not a pattern, reads once a day, read-only, from the browser he is already signed into, never publishes and never clicks. `main → him, 16 Dec 02:19 and 02:20`
 Steps: the scheduled task outside the app window; the read-only reader per platform; the write into the record; the "it ran" proof on his machine. Why outside the window: a monitor that needs the window open is not the thing he asked for.
 
-**20. Account and page discovery without asking him.**
+**20. Account and page discovery without asking him.** **Superseded by §16:** the release line settled this one after this block was written; the state in §1 is the current one.
 His words: it follows the private accounts and pages, and if it finds them itself, without asking him. `his words, 16 Dec 19:30`
 Agreed shape: personal and page accounts are identified once, both are read, unknown platforms are added by him, and a new platform walks him through confirmation step by step rather than asking him to configure it. `main → him, 16 Dec 02:19 and 02:22`
 
 **21. Growth: rule proposals from his own readings, approved before they take effect.**
 A rule that repeats in his record becomes a proposal; the proposal does not take effect until he approves it; the rulebook version moves with a date and a source. `main → him, 16 Dec 19:54, item 13`
 
-**22. The market words bank inside the tool.**
-His point, which is the sharpest thing said about writing tonight: the line failed because of the writing, not the design — "nobody stops at that line, nobody understands it, it is not market language." The words a trainer in Egypt actually uses are not the words a model invents. `his message as main read it, 16 Dec 20:41`
-Agreed source: his book and his own speech in voice notes — not my phrasing. `main → him, 16 Dec 20:41`
-Steps: the bank with a source and a date per phrase; tagged by pillar and topic; the line layer writes from it; a check that a candidate line uses a bank phrase or says why not.
+**22. The market words bank inside the tool.** `NOT BUILT` in the app. The bank exists as files: 168 entries after the second pass, every one sourced and dated, 118 of 120 machine-checked word for word against the source file, tagged by pillar and use, with 14 entries flagged for his eye before publishing. `words bank report, 16 Dec 20:48 and 20:51` **Superseded by §16:** the release line settled this one after this block was written; the state in §1 is the current one.
+The open half is the wiring: nothing in the app reads it, so the line layer still writes from the model rather than from his market's words.
 
-**23. "It remembers" beyond what he typed.**
-The memory layer reports what he avoided, what he left standing, the objection he keeps hearing, and what he said he would do and did not — each with its basis and a count, and "the record is thin" when it is. `main → him, 16 Dec 02:28 and 02:29`
-What is missing: it remembers only what he wrote. It starts remembering what actually happened when the monitor reads the platforms (item 19).
+**23. "It remembers" beyond what he typed.** `WORKS` for what he typed: since 1.4.2 the tool reports what he avoided, what he left standing, the objection he keeps hearing, and what he said he would do and did not, each with its basis and a count, and says "the record is thin" when it is. `main → him, 16 Dec 02:28 and 02:29`
+What is missing is what the platforms did, and that is item 19.
+
+**37. Piece one: the finished piece judged by measuring.** `UNPROVEN`, built in 2.2.0. The mechanic is one page: one file in, the type and platform as picks, the words optional and pasted; frames sampled for exposure, clipping, the kit's inks, the mark, text blocks and sharpness; audio for peak, loudness and clipping; the type's own layers split by what a machine reads and what he reads. `builder report, 16 Dec 23:54` **Superseded by §16:** the release line settled this one after this block was written; the state in §1 is the current one.
+Held back: item 16's two defects, plus a stale verdict left on screen after a file that could not be opened. `reviewer report, 17 Dec 00:04`
+One decision inside it is already taken and is his: the words are pasted, never read by OCR, because Egyptian Arabic reads wrong and a wrong reading is worse than a question.
+
+**38. Piece two: the reminder.** `UNPROVEN`, built in 2.2.1. It never claims a fire the system did not confirm — the toast, the card and the log all say the system refused it — and the time and next fire survive a restart. `reviewer report, 17 Dec 00:04, reminder item 1` **Superseded by §16:** the release line settled this one after this block was written; the state in §1 is the current one.
+Held back, three defects:
+- His line is filled as a placeholder, not a value, so the field comes back empty after a restart and one Save erases it. `item 2`
+- Times are raw UTC on a screen for a man at UTC+2, with nothing saying so. `item 2`
+- The old "one notification" card is still on Setup with time chips that save on click, so two controls write one setting. `item 2`
+And its test never ran: it requires an absolute path that does not exist, so the reminder ships with no executed test. `item 5`
+
+**39. Piece three: the material bank.** `NOT BUILT`. The decision is taken, by main at 23:55 and told to him: the bank is **fonts, marks, photos, clips, music and templates** — each with a licence, the date it entered, and where it came from — starting from the kit folder and whatever he drops in. `main → him, 16 Dec 23:55` **Superseded by §16:** the release line settled this one after this block was written; the state in §1 is the current one.
+The build shape follows from it: a local library, one row per item, nothing in it that cannot show its licence.
+
+**40. Piece four: following his accounts.** `NOT BUILT`, and the weakest of the four. No platform hands reach-per-post to a desktop app, so it means driving a browser session he signs into himself, which the platforms fight. The order he set at 00:11: a browser window inside Rook, he signs in, it reads — read only, one read per platform per hour, a full stop on any challenge. §0 carries the twelve responsibilities; §15.8 carries the superseded smaller version. `main → him, 17 Dec 00:11 and 00:13` **Superseded by §16:** the release line settled this one after this block was written; the state in §1 is the current one.
 
 ### Quality bar: what has to be true before an item is called done
 
@@ -491,8 +591,107 @@ Whoever reads this next should know where it is thinner than it looks.
 
 1. **His messages from about 20:07 onward survive as attachment markers.** The observation record for those messages holds "[Received 1 Telegram attachment(s)]" and no text. Everything attributed above as "his message as main read it" is my parent's contemporaneous reading, not his text. The reasoning, the quotes and the sequence are consistent across the parent's turns, but a later agent cannot re-derive them from the archive. **The fix is not in this document: it is to stop losing his words, and it is the strongest argument for the charter existing at all.**
 2. **His voice notes and their transcripts are the only large body of his real speech** — about 1,500 transcripts — and they are not in the observation database either. They were mined for the market words bank (§11, item 22).
-3. **2.0.2 is unverified as a package on his machine.** It cleared review; it never shipped.
-4. **The layer tables for design post and reel are research documents, not code.** Nothing in the app reads them, so their correctness has no test yet.
+3. **2.1.1 is published and unconfirmed.** 2.0.2 shipped and he installed it; 2.1.0 shipped and failed on his machine with a blank window; 2.1.1 is the fix and nobody has yet recorded it opening on his machine. Do not mark the screen line done until he says it opened.
+4. **The layer tables are in the product but the layer verdict is not.** 2.1.0 ships 87 types and 1,762 layers, and you copy each layer's prompt and execute it; what does not exist is a verdict per layer (pass, fail, cannot) and the assembly gate. So the tables are used, and their correctness is still only checked against each other, not against a real piece.
 5. **The book is in English.** It cannot supply Egyptian market language; that has to come from him and from his own speech. This was found at 20:48 and it changes what the words bank can be built from.
 6. **The ask rule still does not decide.** With the two buttons it no longer passes silently, but a piece he confirms as an ask is still a piece the rule could not read. Do not describe the gate as enforcing the rhetorical-question ban.
 7. **This file was written under a task-agent ceiling.** Twenty-five agents were live at 21:02 and the charter's own creation was refused once for it. If the document reads as if it were assembled in a hurry, that is why.
+8. **The type count is 87 in the product and 70 in the source list.** The step from 70 to 87 is not explained anywhere in the record: the platform research produced 85 entries and 70 unique names, and 2.1.0 ships 87 types with 1,762 layers. Either two types were added by hand or the dedupe changed. Until that is reconciled, the layer tables are authoritative for what exists and the source list is authoritative for what the platforms actually have — and nobody should quote either number as settled.
+9. **A guard that closes what it waits for.** 2.1.0's blank window is recorded in §15.2 as a lesson, not as a bug that was fixed. Any later watchdog on this tool inherits the question: what does it do when the thing it is waiting for is slow rather than dead?
+
+---
+
+## §15 The last four hours: 2.1.0, 2.1.1, and the four pieces
+
+Everything below was decided between 21:00 and 23:55 on 16 December, after this file was first written. Each entry is a decision, its reason, and its state.
+
+### 15.1 2.0.2 shipped, and the update path became real
+
+2.0.2 went out as a normal release with five fixes, and the update now reads his releases by itself instead of asking him for a folder. `main → him, 16 Dec 21:09 and 21:16`
+
+The five: a question at the end of a piece gets two buttons instead of a refusal; the word cap follows the type (60 for a reel, 120 for a picture); the reason line on Today is correct; the check shows every defect rather than five; and the update reads his releases with no folder. `main → him, 16 Dec 21:16`
+
+One fact that cost him time and must not be repeated: **2.0.1 cannot update itself.** It has no updater, so 2.0.2 had to be installed by hand once. Every version after that arrives on its own. `main → him, 16 Dec 21:17 and 22:18`
+
+### 15.2 2.1.0: the tool he described, and it opened to a blank window
+
+2.1.0 was not a fix. It was the tool we had been describing: 87 content types, each with its own layers, the type picked and each layer's prompt copied and executed, and the tool judging what came back. 1,389 of the decisions belong to him, 373 to the tool. `main → him, 16 Dec 22:09 and 21:36`
+
+On his Windows machine it opened to a blank window. The cause, found and named rather than guessed: **nine engine calls were chained before the single draw, and a six-second guard closed the page that was about to appear.** His machine took more than six seconds on the first read, so the program killed its own screen. `main → him, 16 Dec 23:13`
+
+This is worth keeping as a rule, not an incident: a guard that closes what it is waiting for is worse than no guard, because it reports success while the screen is empty. The tool did catch itself — it said the screen had not worked — and that is the only reason the cause was found in one pass. `main → him, 16 Dec 23:08`
+
+### 15.3 2.1.1: the fix, published
+
+The fix: the screen draws at once, a static start panel, every step named as it runs, a 20-second watchdog, and no close before 30 seconds. Published as a normal release at 23:40, with 2.1.0 left as a prerelease. `main → him, 16 Dec 23:13 and 23:40`
+
+### 15.4 The four pieces he ordered, in this order
+
+At 23:54 he ordered all four, inside Rook, English chrome, each its own version he can test, and said not to wait for the morning: start now, work without stopping. `his message as main read it, 16 Dec 23:54; main → him, 16 Dec 23:55`
+
+1. **The tool receives the whole piece as an image or a video and judges it.** First, because it is the one that makes the tool the judge rather than a checker of text. `main → him, 16 Dec 23:53`
+2. **The reminder.**
+3. **His material bank.**
+4. **Following his accounts in the background.** The only one that needs him to sign in once.
+
+### 15.5 What the piece verdict does, and what it refuses to do
+
+**It measures.** Size, frame, contrast, the kit's colours, duration, audio — and it says what is wrong with its number and the rule behind it. `main → him, 16 Dec 23:55`
+
+**It refuses to say:** whether the piece is good, whether it will perform, whether the tone or the look works, or whether a claim is true beyond a number tracing back to his record. The reason, in main's words to him: nobody can tell, and the tool will not pretend to. `main → him, 16 Dec 23:55`
+
+This is the same rule as §4 and §5, applied to the whole piece: a judgement the tool cannot ground is not a judgement, it is a guess with a stamp on it.
+
+### 15.6 The words are pasted, not read
+
+He pastes the copy into a field. No OCR, no speech-to-text. The reason: Egyptian Arabic comes out of a reader as wrong words, and a wrong reading is worse than a question. `main → him, 16 Dec 23:55; main's decision, recorded in the todo at 23:55`
+
+### 15.7 The material bank is his assets, not his words
+
+Fonts, marks, photos, clips, music and templates — each with its licence and the date it entered, starting from the kit folder. `main → him, 16 Dec 23:55; main's decision, recorded in the todo at 23:55`
+
+Note the collision with item 22 in §1, the market words bank. They are two different banks and both are wanted: one holds what he owns and can publish, the other holds how his market speaks. Neither substitutes for the other.
+
+### 15.8 Account following: read only, and it supersedes the smaller version
+
+The state, from his own words at 00:11 and 00:13: the reader opens a browser window inside Rook, he signs in himself, and it reads his accounts, his pages, every uploaded post with its numbers, the analysis and the analytics, across all platforms — read only, never writing, one read per platform per hour at human speed, and a full stop on any challenge. §0 carries the responsibilities. `main → him, 17 Dec 00:11 and 00:13`
+
+**Superseded, and named here so a later reader sees the decision change rather than a gap:** the version told to him at 23:55 was smaller — start with an import or typing into the reading screen, and treat a signed-in session as an experiment that is allowed to fail. He changed it at 00:11 by asking for the reading himself, and the import path is no longer the first step. It stays in the record because the reason matters: no platform hands reach-per-post to a desktop app, so the risk he accepted is real and the limits in §0 are what make it survivable.
+
+---
+
+## §16 The release line
+
+The public release list is the evidence for what shipped. Every version below is on `MohamedHasan211/rook-windows-check`; the times are the page's own (UTC), and 2.6.4's is 01:49 Cairo on 17 December. `the repository's releases page, read 17 Dec 09:35`
+
+| Version | Published | Tag on | Note |
+|---|---|---|---|
+| 2.0.0 | 16 Dec 14:46 | `e1332b4` | |
+| 2.0.1 | 16 Dec 16:36 | `e4e7967` | The first install he was given; assets and digests in §11 item 1 |
+| 2.0.2 | 16 Dec 19:08 | `e72bc98` | The five fixes of §15.1 |
+| 2.1.0 | 16 Dec 20:09 | `2424363` | **Pre-release.** The 87 types and the layer screen; the blank window (§15.2) |
+| 2.1.1 | 16 Dec 21:39 | `a7199fd` | The screen fix (§15.3) |
+| 2.5.1 | 17 Dec 00:43 | `90cd8b5` | The version that carried the four pieces — see below |
+| 2.6.2 | 17 Dec 01:19 | — | Its own release notes were never written down; only artifact facts are recorded |
+| 2.6.3 | 17 Dec 01:31 | `3300624` | The monitor at 24 hours, the growth loop, the bank's rule at the gate |
+| **2.6.4** | 17 Dec 01:49 | `1e5b004` | **The head.** Green run 49934909283 |
+
+**2.5.1.** Normal release, green run 49922850286. `Rook-App-2.5.1.zip` 12,442,939 bytes, sha256 `3c1487b7…48c9`; `Rook-2.5.1-Windows.zip` 170,735,978 bytes, sha256 `21307e5c…de8f`; both `.sha256` files verify. The feed offers it to 2.1.1, 2.0.2, 2.3.0 and 2.5.0 installs, and 2.1.0 stays a prerelease. `main, 17 Dec 09:37`
+It carries: the piece verdict (image and video, four states, the refusals on screen); the reminder; the material bank; the words bank (168 phrases with sources); the reader (a browser window inside Rook, he signs in, accounts and posts and analytics read only, the platform taken from the page, a mismatch refused, one read per platform per hour, a stop on any challenge); the monitor in the tray; Amiri as the one-use accent; the measured date on every row; and the English guard closed.
+Two limits were told to him with it: six platforms in the picker while ten are recognised, and a failed read still spends the hour.
+
+**2.6.2.** Published 17 Dec 01:19. **Its own release notes were never written down**, so this row carries only artifact facts: `Rook-App-2.6.2.zip` 12,450,145 bytes, sha256 `35f6dd6464b5783b4a4631655a53755173ba54cb64b3405c3975cd947482b27b`, 195 files, manifest and payload hashes matching, built on the 48-JS and 23-python suite as it stood then. It sits immediately before 2.6.3.
+
+**2.6.3.** Normal release, tag on `3300624`. `Rook-App-2.6.3.zip` 12,450,170 bytes, sha256 `f5d4aae2…9b5d`; `Rook-2.6.3-Windows.zip` 170,743,199 bytes, sha256 `1a32bc96…0389`. The feed offers it to 2.5.1 and 2.1.1 installs. `main, 17 Dec 09:37`
+What it adds **above 2.5.1** — and that wording matters, because 2.6.2's own notes were lost, so it does not mean 2.6.2 carried nothing: the monitor running 24 hours with a self-varying, invisible platform-read time; the growth loop, where proposals are drawn from its own gaps and adopted only after proving on his past work; and the material bank's rule enforced at the point of use, where a bank file without licence, date and origin is refused at the gate with the missing fields named.
+It was reviewed on his order: 48 JS tests and 23 python files all run, two real defects found and fixed (the tool's name beside "you write" in a toast, and Amiri missing from the startup font check) plus a one-line verdict-clearing fix. What was still untested at that point was told to him: Windows screens, the reader on a real signed-in page, and real phone media.
+
+**2.6.4, in full.** `Rook-App-2.6.4.zip` 12,450,626 bytes, sha256 `ac00df8f…5448`; `Rook-2.6.4-Windows.zip` 170,743,649 bytes, sha256 `674746d1…1615`. `main, 17 Dec 09:34`
+It carries the five areas that were untested until now, now tested: the monitor tick, the page parser, phone-shaped media, the export, and the migration. The tests found three defects, and all three are fixed in it:
+1. label drift — a number filed from the wrong line;
+2. a six-gap page where a single sentence was promised;
+3. the monitor's closed-window gap shown as a read.
+
+**What the record still does not hold.** 2.6.2's release notes were never written down, so one version in the line is known only by its artifacts. The versions between 2.1.1 and 2.5.1 — 2.3.0 and 2.5.0 appear in the feed's upgrade list — are not described here at all: they existed, they are referenced by the feed, and nothing in this file says what they carried.
+
+**And the one thing the whole line rests on:** no version after 2.0.2 has been confirmed opening on his Windows machine. 2.1.0 opened to a blank window; 2.1.1 was the fix and nobody recorded it opening; 2.6.3 and 2.6.4 are published and unconfirmed. A release that has not been seen open is not a release he has.

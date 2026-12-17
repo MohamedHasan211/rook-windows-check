@@ -24,6 +24,22 @@ jobs:
           Write-Host "files in the checkpoint: $((Get-ChildItem $app -Recurse -File).Count)"
           Write-Host "VERSION: $((@(Get-Content (Join-Path $app 'VERSION'))[0]))"
           Write-Host "session: $([System.Environment]::UserInteractive) interactive=$([Environment]::UserInteractive)"
+      - name: 0 the charter is in the tree and still has its load-bearing sections
+        shell: pwsh
+        run: |
+          # The charter is the file a builder trusts, so a build may not go out without it,
+          # and not with it gutted either. This looks for the headings themselves - a line
+          # that starts with # and then §0 or §1 - not just a mention of them in prose.
+          $p = Join-Path $env:GITHUB_WORKSPACE 'docs/CHARTER.md'
+          if (-not (Test-Path $p)) { throw "docs/CHARTER.md is missing from the tree: a build may not go out without the charter" }
+          $lines = Get-Content $p
+          $missing = @()
+          foreach ($h in @('§0', '§1')) {
+            $pattern = '^#{1,6}\s*' + [regex]::Escape($h) + '(\s|$)'
+            if (-not ($lines | Where-Object { $_ -match $pattern })) { $missing += $h }
+          }
+          if ($missing.Count) { throw "docs/CHARTER.md no longer has the heading(s) $($missing -join ', ')" }
+          Write-Host "charter present: $((Get-Item $p).Length) bytes, headings §0 and §1 present"
       - name: 1 build it the way Rakza is built
         shell: pwsh
         run: |
