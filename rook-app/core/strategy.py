@@ -25,6 +25,8 @@ import os
 import re
 import time
 
+import strategy_gaps
+
 DATA_DIR = os.environ.get('ROOK_DATA') or os.path.join(os.path.expanduser('~'), 'Rook')
 STORE = os.path.join(DATA_DIR, 'strategy.json')
 LEDGER = os.path.join(DATA_DIR, 'derivations.jsonl')
@@ -129,7 +131,21 @@ def _chapter_view(cid, raw):
     versions = list(raw.get('versions') or [])
     cur = versions[-1] if versions else None
     status = EMPTY if not cur else (CONFIRMED if raw.get('confirmed') else WRITTEN)
-    questions = list(raw.get('questions') or [])
+    # the gaps are counted in one place, from the chapter's own file, so the screen, the import summary
+    # and any empty list can never disagree about how many holes a chapter has
+    data = (cur or {}).get('data') or {}
+    if data:
+        _g = strategy_gaps.gaps(data)
+        questions = list(_g['questions'])
+        _nested = _g['nested_count']
+        _field = _g['field']
+        _says = _g['says']
+    else:
+        questions = list(raw.get('questions') or [])
+        _nested = 0
+        _field = 'questions' if questions else ''
+        _says = ''
+    data = (cur or {}).get('data') or {}
     out = {'id': cid, 'key': cid, 'base': raw.get('base') or base_of(cid),
            'track': raw.get('track') or '', 'doc_id': raw.get('doc_id') or '',
            'name': raw.get('name') or NAMES.get(cid, cid), 'status': status,
@@ -137,7 +153,8 @@ def _chapter_view(cid, raw):
            'source': (cur or {}).get('source') or '', 'body': (cur or {}).get('body') or '',
            'by': (cur or {}).get('by') or '', 'versions': versions,
            'questions': questions, 'open_questions': len(questions),
-           'data': (cur or {}).get('data') or {},
+           'gap_field': _field, 'nested_empties': _nested, 'gaps_say': _says,
+           'data': data,
            'question': (questions[0] if questions else QUESTIONS.get(raw.get('base') or cid, ''))}
     if not cur:
         out['says'] = ('This chapter is empty. It is filled by answering: %s' % out['question'])
