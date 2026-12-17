@@ -965,6 +965,13 @@ function screenPiece() {
   const step = function (id) { return steps.filter(function (x) { return x.id === id; })[0] || {}; };
   const A = S.aimsState || aimsStateFrom(S.start);
   const kitIn = A.phase === 'loaded';
+  /* a draw that lands before the start answer, with nothing on its way, asks for it: the card must
+     end up saying something true about the folder, not sit on "reading" because the draw came first */
+  if (A.phase === 'reading' && !S.start && !S.aimsAsking) {
+    S.aimsAsking = true;
+    loadLayers().then(function () { S.aimsAsking = false; render(); },
+                      function () { S.aimsAsking = false; render(); });
+  }
   /* four states, four sentences, and the closed sentence belongs to one of them: a card that is
      reading says so instead of claiming there is no brand, and a read that failed says why */
   startCard.appendChild(el('p', { class: 'hint', id: 'startHint', text: A.hint }));
@@ -3236,7 +3243,7 @@ async function loadKitFolder(folder) {
   S.kitLoaded = r;
   S.start = null;
   S.aims = null;
-  S.aimsState = { phase: 'reading', why: '', tree: [], aims: [], earlier: [] };
+  S.aimsState = { phase: 'reading', why: '', hint: aimsHint('reading', ''), tree: [], aims: [], earlier: [] };
   S.layers = null;
   toast('The brand is loaded from that folder. The aims are read from it now.');
   if (S.screen === 'piece') await loadLayers();

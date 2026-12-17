@@ -1749,7 +1749,8 @@ test('Record: a brand kit folder is loaded from the window and the aim list foll
     const closed = await app.waitFor('(function(){var n=document.getElementById("startHint");' +
       'return (n&&/Closed:/.test(n.textContent))?n.textContent:" ";}())', 25000);
     if (!closed || closed === ' ') {
-      throw new Error('a fresh install does not say the post card is closed, or does not say why');
+      throw new Error('a fresh install does not say the post card is closed, or does not say why: ' +
+                      'the card reads ' + JSON.stringify(closed));
     }
     /* the way to load a kit is on the record screen, and the folder is pointed at there */
     await app.js('(function(){var b=Array.from(document.querySelectorAll(".step")).find(function(x){return /Record/.test(x.textContent);});b.click();return 1;})()');
