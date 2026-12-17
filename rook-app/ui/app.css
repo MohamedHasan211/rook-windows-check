@@ -77,3 +77,13 @@ details.arithmetic summary{cursor:pointer;color:var(--teal);font-size:13px}
 .aimkids{margin-left:16px;border-left:2px solid var(--line);padding-left:10px}
 .aimbox input[type=text]{width:100%}
 .aimlist .chip{padding:5px 11px;font-size:12.5px}
+
+/* A chapter as he wrote it: his headings, his bullets, and his own tags kept visible. */
+.doc{font-size:14px;line-height:1.55;color:var(--char);background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-height:280px;overflow:auto}
+.doc h3{font-size:15px;margin:10px 0 4px}
+.doc h4{font-size:14px;margin:8px 0 3px}
+.doc p{margin:0 0 6px}
+.doc ul{margin:0 0 6px 18px;padding:0}
+.doc li{margin:0 0 3px}
+.doc code{background:#F7F3EA;border-radius:4px;padding:0 3px;font-size:12.5px}
+.tag{display:inline-block;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 6px;margin-left:2px}

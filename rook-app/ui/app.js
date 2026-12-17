@@ -2563,6 +2563,61 @@ async function confirmChapter(cid) {
   toast('Confirmed: this is your words.');
 }
 
+/* A chapter is his own markdown, so it is shown as what it is: headings as headings, bullets as
+   bullets, and the tags he uses - told, market, judgement, material, empty - kept visible, because
+   those tags are how he sees what is his and what is not. */
+function docInline(text) {
+  const out = [];
+  const re = /(\*\*[^*]+\*\*|`[^`]+`|\[(?:told|market|judgement|material|empty)\])/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push(document.createTextNode(text.slice(last, m.index)));
+    const tok = m[0];
+    if (tok.indexOf('**') === 0) out.push(el('strong', {}, [tok.slice(2, -2)]));
+    else if (tok.charAt(0) === '`') out.push(el('code', {}, [tok.slice(1, -1)]));
+    else out.push(el('span', { class: 'tag', text: tok.slice(1, -1) }));
+    last = m.index + tok.length;
+  }
+  if (last < text.length) out.push(document.createTextNode(text.slice(last)));
+  return out;
+}
+
+function docBody(text) {
+  const box = el('div', { class: 'doc' });
+  const lines = String(text || '').split('\n');
+  let para = [];
+  let list = null;
+  const flushPara = function () {
+    if (para.length) { box.appendChild(el('p', {}, docInline(para.join(' ')))); para = []; }
+  };
+  const flushList = function () {
+    if (list) { box.appendChild(list); list = null; }
+  };
+  lines.forEach(function (raw) {
+    const line = raw.trim();
+    if (!line) { flushPara(); flushList(); return; }
+    const h = /^(#{1,4})\s+(.*)$/.exec(line);
+    if (h) {
+      flushPara(); flushList();
+      box.appendChild(el(h[1].length <= 2 ? 'h3' : 'h4', {}, docInline(h[2])));
+      return;
+    }
+    const li = /^[-*]\s+(.*)$/.exec(line);
+    if (li) {
+      flushPara();
+      if (!list) list = el('ul');
+      list.appendChild(el('li', {}, docInline(li[1])));
+      return;
+    }
+    flushList();
+    para.push(line);
+  });
+  flushPara();
+  flushList();
+  return box;
+}
+
 /* The document Rook keeps and studies: eight chapters, each a version, an empty one asking its one
    question, and what a change left needing to be written again. */
 function screenStrategy() {
@@ -2587,11 +2642,21 @@ function screenStrategy() {
       c.status === 'empty'
         ? ('Empty. Version 0.')
         : ('Version ' + c.current + ' · ' + c.at + ' · ' + c.source +
+           ' · ' + String((c.body || '').length) + ' characters' +
            (c.status === 'confirmed' ? ' · confirmed by you' : ' · not confirmed yet')) }));
     if (c.status === 'empty') {
       card.appendChild(el('p', { class: 'hint', id: 'strategyQ_' + c.id, text: c.question }));
     } else {
-      card.appendChild(el('p', { class: 'hint', id: 'strategyBodyView_' + c.id, text: c.body }));
+      /* the whole document is kept and the whole document is shown, in a box that scrolls: a chapter
+         can be tens of thousands of characters, and a card that prints all of it is a card he cannot
+         use, but a card that prints a summary of it is a card that lies about what is in it */
+      const view = docBody(c.body);
+      view.setAttribute('id', 'strategyBodyView_' + c.id);
+      card.appendChild(view);
+      if (String(c.body || '').length > 1200) {
+        card.appendChild(el('p', { class: 'src', id: 'strategyScroll_' + c.id,
+          text: 'The whole chapter is in the box above: scroll it to read all of it.' }));
+      }
     }
     const box = el('textarea', { id: 'strategyBody_' + c.id, rows: '3',
                                  placeholder: c.status === 'empty' ? 'Answer the question above, in your words'
