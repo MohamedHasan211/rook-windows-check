@@ -43,6 +43,7 @@ ROUTES = ('today', 'state', 'judge', 'phrases', 'bank', 'growth', 'week', 'shelf
 
 known = []
 seen_defects = []
+seen_content = []
 for name in ROUTES:
     try:
         payload = rook_core.HANDLERS['api']({'route': name, 'body': {}})
@@ -51,6 +52,7 @@ for name in ROUTES:
               % (name, type(e).__name__, e))
         continue
     got = screen_language.found(payload, name)
+    seen_content.extend(got['content'])
     seen_defects.extend(got['defect'])
     known.extend([dict(g, route=name) for g in got['known']])
 
@@ -59,9 +61,11 @@ for d in seen_defects[:12]:
           % (d['path'], d['text'][:60], d['why']))
 check(not seen_defects, '%d Arabic strings reach the screens from the engine' % len(seen_defects))
 
-# the routes above have to be carrying real answers, or this proves nothing
-check(len(known) + len(seen_defects) > 0,
-      'the walk found no Arabic at all in any payload, so it is not reading the engine')
+# the routes above have to be carrying real answers, or this proves nothing: the walk has to reach
+# his own Arabic (his pillars, his brand, the words bank) and still find nothing that is chrome
+check(len(seen_content) > 0,
+      'the walk found none of his own Arabic in any payload, so it is not reading the engine and an '
+      'empty result would prove nothing')
 
 # ---- the section line he saw, named here so it cannot come back quietly
 for key, name in rooklib.organs_state()['map'].items():

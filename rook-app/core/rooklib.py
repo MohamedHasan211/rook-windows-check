@@ -800,10 +800,14 @@ def week_state():
         r['pillar'] = pid if pid in known else ''
         r['pillar_label'] = pillar_label(r['pillar']) if r['pillar'] else ''
     slot = next((r for r in rhythm if r.get('day') == today), None)
+    # the mix is printed row by row, so the id on each row is written the way the interface writes
+    # numbers. The stored id is untouched: ad() is a label, and the config keeps his ids as they are.
     return {'capacity_hours': cap, 'hours_per_piece': per, 'setup_minutes': setup,
             'buffer_pct': buf, 'zeroed': zeroed, 'cadence': cadence,
-            'arithmetic': arithmetic, 'rhythm': rhythm, 'planned_mix': planned,
-            'gaps': gaps, 'today_slot': slot, 'days': DAYS,
+            'arithmetic': arithmetic, 'rhythm': rhythm,
+            'planned_mix': {ad(k): v for k, v in planned.items()},
+            'gaps': [dict(g, pillar=ad(g['pillar'])) for g in gaps],
+            'today_slot': slot, 'days': DAYS,
             'has_rhythm': bool(rhythm)}
 
 
@@ -902,9 +906,12 @@ def decide():
                   'pillar_label': slot.get('pillar_label') or '',
                   'reply': slot.get('reply')} if slot else None),
         'has_rhythm': wk['has_rhythm'],
-        'mix': ({'planned': mix, 'is_default': mix_is_default, 'gaps': gaps,
-                 'labels': {i: pillar_label(i) for i in ids},
-                 'titles': {i: names.get(i, '') for i in ids}} if ids else {}),
+        # every key and every id below is a label the screen prints, so it carries Latin digits.
+        # The ids in seed/pillars.json, in the config and in his record stay exactly as they are.
+        'mix': ({'planned': {ad(k): v for k, v in mix.items()}, 'is_default': mix_is_default,
+                 'gaps': {ad(k): v for k, v in gaps.items()},
+                 'labels': {ad(i): pillar_label(i) for i in ids},
+                 'titles': {ad(i): names.get(i, '') for i in ids}} if ids else {}),
         'week': {'cadence': wk['cadence'], 'arithmetic': wk['arithmetic'],
                  'gaps': wk['gaps']},
         'pipeline': pipe,
@@ -916,8 +923,8 @@ def decide():
         'unknown': ['reach', 'engagement'],
         'numbers': {
             'published_total': st['published_total'],
-            'per_pillar': [{'pillar': i, 'title': names.get(i, ''), 'n': st['per_pillar'].get(i, 0)}
-                           for i in ids],
+            'per_pillar': [{'pillar': ad(i), 'title': names.get(i, ''),
+                            'n': st['per_pillar'].get(i, 0)} for i in ids],
             'per_shape': [{'shape': sh, 'n': st['per_shape'].get(sh, 0)} for sh in SHAPES],
             'last_published': st['last_published'],
         },

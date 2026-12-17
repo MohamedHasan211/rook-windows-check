@@ -51,19 +51,12 @@ CONTENT = {
 # Arabic that reaches a screen as a label and should not be. Reported on every run, never silently
 # allowed: these are the ones still to settle, with what it would take.
 KNOWN = {
-    'assignment.numbers.per_pillar[].pillar':
-        'his pillar id, printed as a row label on Plan beside its share. The id comes from '
-        'seed/pillars.json and every topic id and every logged piece refers to it, so writing it in '
-        'Latin digits is a change to his pillars file and his record, not to a string: it needs his '
-        'word before anything is re-keyed.',
-    'assignment.mix{key}':
-        'the same pillar id as the key of every row of the month mix (titles, planned, gaps, labels), '
-        'which the Plan screen prints before each share. Same cause and same fix as the row above.',
     'pillars.reader{key}':
-        'the reader\'s rows in seed/pillars.json are keyed in Arabic. No screen '
-        'prints those keys today; the Record card prints the values. Left because the file is his '
-        'content and the keys are its shape, and named here so a screen that starts printing them is '
-        'seen rather than shipped.',
+        'the reader\'s rows in seed/pillars.json are keyed in Arabic. No screen prints a key: the '
+        'Record card prints the values, and this was read off ui/app.js on 17 Dec. The file is his '
+        'content and the keys are its shape, so the file is not the thing to change. If a screen ever '
+        'prints a key as a label, that is the screen\'s bug: this line covers the payload, not a '
+        'licence to put an Arabic heading on a card.',
 }
 
 
