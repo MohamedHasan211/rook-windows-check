@@ -1,0 +1,15 @@
+--- rook-app/tests/py/test_layer_screen.py
++++ rook-app/tests/py/test_layer_screen.py
+@@ -113,7 +143,11 @@ check('cannot be checked yet, and they are listed below' in APP,
+       'a clean post reads as fully checked while some rules cannot be checked')
+ 
+ # the aim card: with no brand kit the first line says the card is closed, and the button says so too
+-check("const kitIn = !!(S.aims && S.aims.loaded)" in APP, 'the aim card does not read the gate')
++check("const kitIn = aimsState === 'loaded'" in APP, 'the aim card does not read the gate')
++check("aimsState === 'loading'" in APP and "aimsState === 'failed'" in APP and "'no-kit'" in APP,
++      'the aim card does not tell loading, failed and no-kit apart')
++check("if (!S.aims || (!S.aims.loaded && fromSteps.loaded)) S.aims = fromSteps;" in APP,
++      'the aim card keeps a state built before the answer arrived and never rebuilds it')
+ check('Closed: no brand kit is inside Rook' in APP,
+       'the aim card promises four questions while no brand kit is loaded')
+ check('startGo.disabled = !kitIn' in APP, 'the aim card lets him start a post with no aims to pick')

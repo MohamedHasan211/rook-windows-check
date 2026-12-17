@@ -57,6 +57,36 @@ check("Nothing yet: nothing has been written from a chapter" in APP and 'needs.w
       'the needs card says "nothing" whether nothing exists or everything is current')
 check("needs.count + ' of ' + (needs.written" in APP,
       'the needs card does not say how many things were written when some are stale')
+# a card that has not been answered yet says so: no count and no "nothing" before the answer arrives
+check('function loadingLine(' in APP, 'there is no shared line for a card that is still loading')
+for need, label in (("!S.bank", 'the material bank'), ("!S.phrases", 'the words bank'),
+                    ("!S.strategy", 'the strategy document'),
+                    ("if (!pol) {", 'the brand police'), ("!S.state", 'the record')):
+    check(need in APP, '%s can be drawn before its answer arrives' % label)
+check("? 'Reading the document" in APP,
+      'the import line does not say it is still reading while the document loads')
+for gone, label in (("S.bank || { items: [] }", 'the bank prints zero items before the list is in'),
+
+                    ("S.police || { posts: []", 'the police card says no post was read while it loads')):
+    check(gone not in APP, label)
+
+# a picker with nothing in it is a control that cannot work
+check("id: 'readerNoPlatforms'" in APP and 'if (plats.length) {' in APP,
+      'the reader draws an empty platform picker instead of saying none is set up')
+check("id: 'planNoTopics'" in APP, 'the month shows an empty topic list with no explanation')
+check('topicOpts.slice(0, 24)' not in APP,
+      'the month silently offers only the first twenty-four topics')
+
+# the aim count is the number the box draws, and any it does not draw are said in the same line
+check('const drawn = (S.aims && S.aims.tree || []).reduce' in APP,
+      'the aim count is not counted from the list the box draws')
+check('more kept and not shown here' in APP,
+      'aims the box does not draw are not said in the count line')
+
+# the aim box shows the aims the count line names
+check("aimList.style.maxHeight = '60vh'" in APP,
+      'the aim box is shorter than the list it says it holds')
+
 
 # the brand police: "nothing broken" names how many rules ran, and how many could not
 check("const checkable = (pol.rules || []).filter" in APP and 'notCheckable' in APP,
