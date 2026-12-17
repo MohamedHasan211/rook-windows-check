@@ -4632,6 +4632,26 @@ def dispatch(path, payload):
                                        'aim': _begun['piece'].get('aim')})
         return _json_passthrough(_begun)
 
+    if path == '/api/police':
+        # The brand police: the published posts the reader read, checked against the chapters. The dry
+        # run comes first - nothing alerts until he has accepted a rule - and a rule this build cannot
+        # check is listed as not checkable yet, with the reason.
+        import brand_police, strategy as strategy_doc
+        import brand_kit as brand_kit_mod
+        action = str(payload.get('action') or 'state').strip()
+        _kit = aim_list_kit()
+        _loaded = brand_kit_mod.load(_kit.get('folder')) if _kit.get('loaded') else {'ok': False}
+        _chapters, _missing = strategy_doc.versions(_kit) if _kit.get('loaded') else ({}, [])
+        if action in ('state', 'dry-run'):
+            return _json_passthrough(brand_police.dry_run(_loaded.get('brand') if _loaded.get('ok') else {},
+                                                          _chapters,
+                                                          int(payload.get('limit') or 20)))
+        if action == 'accept':
+            return _json_passthrough(brand_police.accept(payload.get('rule'),
+                                                         payload.get('yes', True) is not False))
+        return _json_passthrough({'ok': False,
+                                  'why': 'The brand police has no action called %r.' % action})
+
     if path == '/api/strategy':
         # The brand strategy document inside Rook: eight chapters, each a list of versions, and what was
         # derived from which version. A chapter that is empty says so and carries its one question.

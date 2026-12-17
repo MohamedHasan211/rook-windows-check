@@ -2540,7 +2540,16 @@ async function runCheck() {
 async function loadStrategy() {
   S.strategy = await route('strategy', { action: 'state' });
   S.strategyNeeds = await route('strategy', { action: 'needs-regenerating' });
+  S.police = await route('police', { action: 'dry-run' });
   render();
+}
+
+async function decideRule(rule, yes) {
+  const r = await route('police', { action: 'accept', rule: rule, yes: yes });
+  if (!r.ok) { toast(r.why || 'That decision was not kept.'); return; }
+  S.police = await route('police', { action: 'dry-run' });
+  render();
+  toast(yes ? ('You will hear about ' + rule + '.') : ('You will not hear about ' + rule + '.'));
 }
 
 async function saveChapter(cid) {
@@ -2701,6 +2710,55 @@ function screenStrategy() {
     });
   }
   s.appendChild(nc);
+
+  /* The brand police, as a dry run: what the checks would have said about the posts already read, with
+     the evidence, and a yes or no per rule. Nothing alerts until he says yes to that rule. */
+  const pol = S.police || { posts: [], rules: [], violations: 0, accepted: [] };
+  const pc = el('div', { class: 'card', id: 'policeCard' });
+  pc.appendChild(el('h2', { text: 'What the brand police would say' }));
+  pc.appendChild(el('p', { class: 'hint', text:
+    'Nothing is sent yet. This is what the checks would have said about the posts Rook has read, so you ' +
+    'can accept or reject each rule before any alert exists.' }));
+  if (!(pol.posts || []).length) {
+    pc.appendChild(el('p', { class: 'hint', id: 'policeEmpty',
+      text: pol.why || 'No post has been read yet, so there is nothing to check.' }));
+  } else {
+    (pol.posts || []).forEach(function (row, i) {
+      const p = row.post || {};
+      const box = el('div', { class: 'prow', id: 'policePost_' + i });
+      box.appendChild(el('div', { class: 'src', text:
+        (p.platform || 'a platform') + ' · ' + (p.at || '') + (p.url ? ' · ' + p.url : '') }));
+      if (p.image) {
+        const im = el('img', { src: p.image, alt: 'the post' });
+        im.style.cssText = 'max-width:220px;border-radius:8px;border:1px solid var(--line);margin:6px 0';
+        box.appendChild(im);
+      }
+      box.appendChild(el('div', { class: 'hint', text: p.text || '' }));
+      (row.violations || []).forEach(function (v) {
+        box.appendChild(el('div', { class: 'vrow', id: 'policeV_' + i + '_' + v.rule, text:
+          v.rule + ' · ' + (v.says || '') + ' · evidence: ' + (v.evidence || '') }));
+      });
+      if (!(row.violations || []).length) {
+        box.appendChild(el('div', { class: 'src', text: 'Nothing broken by the rules that can be checked.' }));
+      }
+      pc.appendChild(box);
+    });
+  }
+  const yes = pol.accepted || [];
+  pc.appendChild(el('div', { class: 'aimgroup', text: 'The rules that can be checked' }));
+  (pol.rules || []).filter(function (r) { return r.status === 'checkable'; }).forEach(function (r) {
+    const on = yes.indexOf(r.id) >= 0;
+    pc.appendChild(el('div', { class: 'row', id: 'policeRule_' + r.id }, [
+      el('div', { class: 'src', text: r.id + ' · ' + r.words + ' · ' + r.chapter + ' v' + r.version }),
+      el('button', { class: 'chip', type: 'button', 'aria-pressed': String(on),
+                     onclick: function () { return decideRule(r.id, !on); } }, [on ? 'On' : 'Off'])]));
+  });
+  pc.appendChild(el('div', { class: 'aimgroup', text: 'Not checkable yet, and why' }));
+  (pol.rules || []).filter(function (r) { return r.status !== 'checkable'; }).forEach(function (r) {
+    pc.appendChild(el('div', { class: 'src', id: 'policeCant_' + r.id, text:
+      r.id + ' · ' + r.words + ' · ' + (r.why || 'no check for this rule yet') }));
+  });
+  s.appendChild(pc);
   return s;
 }
 
