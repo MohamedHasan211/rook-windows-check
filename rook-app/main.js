@@ -669,6 +669,37 @@ ipcMain.handle('vault:remove', async function (evt, payload) {
   }
 });
 
+/* The behavioral check of the layer prompts: the prompt as the core generates it goes to a model and
+   the reply is judged there. The key lives in the Windows vault under Rook:model, is handed to the
+   core for this one call, and is never written to a log, a record or a screen. Nothing is sent
+   unless the caller says spend, and the core states the cost of the run before it does. */
+ipcMain.handle('behavior:run', async function (evt, payload) {
+  const p = payload || {};
+  let key = '';
+  try {
+    const held = await vault.get('model');
+    if (held && held.ok) key = held.password;
+  } catch (e) {
+    return { ok: false, error: 'the vault could not be read: ' + ((e && e.message) || e) };
+  }
+  if (!key) {
+    return { ok: false, error: 'no key is stored for a model. Put one in the Windows vault under ' +
+      'Rook:model first: nothing is sent without it, and a run that reaches no model says so.' };
+  }
+  if (!bridge) startCore();
+  try {
+    const r = await bridge.call('layer-behavior', {
+      action: 'run', piece_type: p.piece_type, all: !!p.all, model: p.model,
+      max_calls: p.max_calls || 24, spend: !!p.spend, judge: p.judge || null, key: key
+    }, 300000);
+    return { ok: true, result: r };
+  } catch (e) {
+    log('behavior: the core did not answer: ' + ((e && e.message) || e));
+    return { ok: false, error: 'the core did not answer, so nothing was checked: ' +
+      ((e && e.message) || e) };
+  }
+});
+
 /* The one state that is a fault in the window rather than a slow page: a window with no page at all,
    which is the white rectangle he saw. It is checked once, five seconds after opening, and the
    answer is Rook's own page rather than nothing. */
