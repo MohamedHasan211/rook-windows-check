@@ -83,6 +83,20 @@ jobs:
           # A failing test has to stop the pass here, before anything is packaged.
           npm install --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { throw "npm install failed with $LASTEXITCODE" }
+          # الحزمة electron بتنزّل الملف التنفيذي في سكربت تثبيت. لو ماجاش، بنشغّله هنا وبنقول السبب.
+          $dist = Join-Path (Get-Location) 'node_modules\electron\dist'
+          if (-not (Test-Path (Join-Path $dist 'electron.exe'))) {
+            Write-Host "electron.exe is not in $dist - running the package's own installer"
+            node node_modules\electron\install.js
+            Write-Host "install.js exit: $LASTEXITCODE"
+          }
+          if (-not (Test-Path (Join-Path $dist 'electron.exe'))) {
+            Write-Host "--- what is in node_modules\electron ---"
+            Get-ChildItem (Join-Path (Get-Location) 'node_modules\electron') -Force | Select-Object Name, Length
+            if (Test-Path $dist) { Write-Host "--- dist ---"; Get-ChildItem $dist -Force | Select-Object Name, Length | Select-Object -First 20 }
+            throw "electron.exe is still missing after its own installer ran"
+          }
+          Write-Host "electron.exe present: $((Get-Item (Join-Path $dist 'electron.exe')).Length) bytes"
           node tests/run.js 2>&1 | Tee-Object -FilePath js-tests.log
           if ($LASTEXITCODE -ne 0) { throw "the JS tests failed with $LASTEXITCODE - the lines above are what they printed" }
 
