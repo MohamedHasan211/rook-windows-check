@@ -1,5 +1,5 @@
 {
- "note": "Every Arabic string in the tree, labelled. chrome is the files the person reads as the app itself, and they hold no Arabic at all: English-only is his first point. content is Arabic the work needs. A file that is not listed here and holds Arabic fails the test until it is labelled, and a file labelled chrome fails outright. core/rooklib.py is labelled content for his words and the book's, and its screen-bound strings are chrome and English: tools/screen_strings.py reads the file as a syntax tree and tests/py/test_english.py fails on any Arabic under a key the screens print.",
+ "note": "Every Arabic string in the tree, labelled. chrome is the files the person reads as the app itself, and they hold no Arabic at all: English-only is his first point. content is Arabic the work needs. A file that is not listed here and holds Arabic fails the test until it is labelled, and a file labelled chrome fails outright. core/rooklib.py is labelled content for his words and the book's, and its screen-bound strings are chrome and English: tools/screen_strings.py reads the file as a syntax tree and tests/py/test_english.py fails on any Arabic under a key the screens print. The ten section names that used to be listed here as content are gone: they were the label on every screen, they are English now, and tests/py/test_screen_language.py reads the payload the screens print rather than the source, so the next one cannot hide in a tuple.",
  "chrome_files": [
   "ui/app.js",
   "ui/index.html",
@@ -206,56 +206,6 @@
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
    },
    "ادعاء من غير جملة منقولة مبيخشش: النقل بالمعنى هو اللي بيحصل": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "العين": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "العقل": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "الذاكرة": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "الإيد": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "الروح": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "الدماء": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "الأعصاب": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "الشرايين": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "القدمان": {
-    "label": "content",
-    "count": 1,
-    "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."
-   },
-   "الجسد": {
     "label": "content",
     "count": 1,
     "why": "Arabic the work needs: a rule, a book quote, an example the prompt prints, the Arabic-Indic digits, or a message about his own Arabic content."

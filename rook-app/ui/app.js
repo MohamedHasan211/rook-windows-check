@@ -101,7 +101,7 @@ function organLine(key) {
   const o = map[key];
   if (!o) return null;
   return el('div', { class: 'organ' }, [
-    el('b', { dir: 'rtl', text: o.ar }),
+    el('b', { text: o.name }),
     el('span', { text: '· ' + o.state }),
     o.note ? el('span', { text: '· ' + o.note }) : null
   ]);

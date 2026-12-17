@@ -461,27 +461,30 @@ def add_claim(title, url, date, quote, claim, test=None):
 
 # الأجهزة بكلامه هو، من 12 ديسمبر: «عين وإيد وعقل وذاكرة وقدامين وجسد ودماء وأعصاب
 # وشرايين وأعضاء». كل قسم في التطبيق بيقول هو تبع أنهي جهاز، وحالته بصراحة.
+# The name beside every state is English. His words above stay as the record of where the ten names
+# come from; the app never speaks Arabic, and these ten are printed on all nine screens. 17 Dec, on
+# his report of an Arabic section label on Today. tools/screen_language.py holds the rule.
 ORGANS = [
-    ('eye', 'العين', 'not built',
+    ('eye', 'Eye', 'not built',
      'reads the platforms: the numbers and the comments. The numbers here are typed in by hand'),
-    ('mind', 'العقل', 'built', 'Burhan judges the number'),
-    ('memory', 'الذاكرة', 'built', "his own record, on this machine"),
-    ('hand', 'الإيد', 'half built', 'the piece and the prompt'),
-    ('soul', 'الروح', 'half built',
+    ('mind', 'Mind', 'built', 'Burhan judges the number'),
+    ('memory', 'Memory', 'built', "his own record, on this machine"),
+    ('hand', 'Hand', 'half built', 'the piece and the prompt'),
+    ('soul', 'Soul', 'half built',
      'brand.json is read here and by the approval gate; the rest of the brand bundle is still outside Rook'),
-    ('blood', 'الدماء', 'typed in by hand', 'the data moving between the organs'),
-    ('nerves', 'الأعصاب', 'not built', "no organ reads another organ's data yet"),
-    ('arteries', 'الشرايين', 'built', 'the updater'),
-    ('feet', 'القدمان', 'half built', 'the message sends; the tool does not run its day alone'),
-    ('body', 'الجسد', 'built', 'the same app on the phone'),
+    ('blood', 'Blood', 'typed in by hand', 'the data moving between the organs'),
+    ('nerves', 'Nerves', 'not built', "no organ reads another organ's data yet"),
+    ('arteries', 'Arteries', 'built', 'the updater'),
+    ('feet', 'Feet', 'half built', 'the message sends; the tool does not run its day alone'),
+    ('body', 'Body', 'built', 'the same app on the phone'),
 ]
 
 
 def organs_state():
-    return {'map': {key: {'ar': ar, 'state': state, 'note': note}
-                    for key, ar, state, note in ORGANS},
-            'list': [{'key': key, 'ar': ar, 'state': state, 'note': note}
-                     for key, ar, state, note in ORGANS]}
+    return {'map': {key: {'name': name, 'state': state, 'note': note}
+                    for key, name, state, note in ORGANS},
+            'list': [{'key': key, 'name': name, 'state': state, 'note': note}
+                     for key, name, state, note in ORGANS]}
 
 
 JUDGE_METRICS = ('reach', 'engagement')          # اللي القسم بيحكم عليه
