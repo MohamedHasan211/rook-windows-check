@@ -175,7 +175,7 @@ STANDARD = ('The rule in part 3 and the question in part 1 are the standard: the
             'rewrite, and an answer that only restates them is not an answer.')
 
 
-def piece_block(table, layer, piece, declared=None, brand=None):
+def piece_block(table, layer, piece, declared=None, brand=None, memory=None):
     """What this piece is, and what the layers above it already settled.
 
     This is the part that makes a prompt belong to one piece. The table's rule and question are the
@@ -238,6 +238,28 @@ def piece_block(table, layer, piece, declared=None, brand=None):
     else:
         L.append('   Nothing is settled above it: this is the first layer, so the subject above is '
                  'all this piece has decided.')
+    # what he already published, and what came back: the next piece can avoid repeating itself, and
+    # the writing can be informed by what did better - said as association, with the count beside it
+    if memory:
+        import piece_memory
+        said = piece_memory.said_lines(memory)
+        L.append('   What he has already said, so this piece does not say it again:')
+        if said:
+            for line in said:
+                L.append('     %s' % line)
+        else:
+            L.append('     Nothing yet: no earlier piece for this subject has its words on record.')
+        L.append('   What the numbers say, and what they do not:')
+        if memory.get('best') and memory.get('weakest'):
+            L.append('     %s' % memory['note'])
+            b, w = memory['best'], memory['weakest']
+            L.append('     Did better: %s (%s), %s %s.' % (b['pid'], b.get('ts') or 'no date',
+                                                           memory['measure'], b['rate']))
+            L.append('     Did weakest: %s (%s), %s %s.' % (w['pid'], w.get('ts') or 'no date',
+                                                             memory['measure'], w['rate']))
+            L.append('     Do not write that one did better because of anything: nothing here says why.')
+        else:
+            L.append('     %s' % (memory.get('why') or 'No numbers to compare.'))
     L.append('   ' + STANDARD)
     return L
 
@@ -249,7 +271,7 @@ def _def(field, value):
     return m.group(1).strip() if m else text
 
 
-def layer_prompt(table, layer, declared=None, thin=None, piece=None, brand=None):
+def layer_prompt(table, layer, declared=None, thin=None, piece=None, brand=None, memory=None):
     p = layer.get('prompt') or {}
     reads = _reads(layer, table, declared)
     n = [L['id'] for L in table['layers']].index(layer['id']) + 1
@@ -263,7 +285,7 @@ def layer_prompt(table, layer, declared=None, thin=None, piece=None, brand=None)
     L.append('')
     L.extend(role_block(table, layer, n, len(table['layers'])))
     L.append('')
-    L.extend(piece_block(table, layer, piece, declared, brand))
+    L.extend(piece_block(table, layer, piece, declared, brand, memory))
     L.append('')
     L.append('1. WHAT IT PRODUCES')
     L.append('   The question it answers: %s' % p.get('role'))
@@ -381,7 +403,7 @@ def assembly_prompt(table):
     return '\n'.join(L)
 
 
-def prompts_for(piece_type, directory=None, piece=None, brand=None):
+def prompts_for(piece_type, directory=None, piece=None, brand=None, memory=None):
     """Every layer prompt for a type, then the assembly prompt. A refused table gives none."""
     table = layers.table_for(piece_type, directory)
     if table is None:
@@ -399,7 +421,7 @@ def prompts_for(piece_type, directory=None, piece=None, brand=None):
             states.append({'id': L['id'], 'name': L.get('name'), 'state': st['state'],
                            'blocks': st['blocks'], 'why': st['why']})
     return {'ok': True, 'piece_type': table.get('piece_type'),
-            'prompts': [layer_prompt(table, L, declared, thin, piece, brand) for L in table['layers']],
+            'prompts': [layer_prompt(table, L, declared, thin, piece, brand, memory) for L in table['layers']],
             'thin': thin,
             'assembly': assembly_prompt(table), 'layers': len(table['layers']),
             'states': states,

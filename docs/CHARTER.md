@@ -276,6 +276,12 @@ Six things he said on 17 December at 15:04, in his own words where the record ha
 
 **Not built, said plainly.** The rest of the screen still carries trade words in places - the published-piece card still says "Pillar" and the month card has its own wording - so point 6 is done for the way in and the layer cards, not for every screen. The month's theme has no screen of its own: the ideas read it from the config, and nothing sets it there yet. The platform is asked twice: once for the piece and once on the way in. `main → builder, 17 Dec 15:04`
 
+### 3.8 What he published, and what came back
+
+Rook made a piece and forgot it: the record held the piece's stamp and the numbers he typed against it, and nothing joined them or looked back at them when the next piece was written. `core/piece_memory.py` joins them on the piece's id - what it was, where and when it went out, his words, and the numbers with the page they were read from, the date, and who read them - and the prompt written for the next piece carries two things from it: the earlier lines, so a new post does not repeat what he already said, and the piece that did better and the one that did weakest, by engagement over reach. `main → builder, 17 Dec 15:18`
+
+**What it may not say.** A handful of posts on one account, with no control and no split, is association. Every line carries the count it rests on, the prompt says "association and not cause" in those words, and the module's own test refuses any sentence that claims cause. A piece with a reach and no engagement is left out of the comparison rather than scored zero, and with no numbers at all the prompt says there is nothing to compare. `built and run, 17 Dec`
+
 ---
 
 ## §4 Provenance: where a rule comes from
