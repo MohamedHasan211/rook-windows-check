@@ -33,6 +33,8 @@ for need in ("screenStrategy", "id: 'strategyCard_'", "id: 'strategyQ_'", "id: '
 check("['strategy', 'Strategy']" in APP, 'the strategy screen is not in the way in')
 check('What needs writing again' in APP and 'now need writing again' in APP,
       'the screen does not say what a chapter change left behind')
+check('earlier versions kept' in APP and "id: 'strategyOlder_'" in APP,
+      'the screen does not show that an earlier version is kept when a chapter has more than one')
 
 # ---- the aim is a picker he searches, not a sentence he has to invent, and an aim he adds is kept
 for need in ("id: 'startAimSearch'", "id: 'startAimList'", "id: 'startAimAdd'", "id: 'startAim'",

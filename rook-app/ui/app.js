@@ -2641,9 +2641,19 @@ function screenStrategy() {
     card.appendChild(el('p', { class: 'src', id: 'strategyLine_' + c.id, text:
       c.status === 'empty'
         ? ('Empty. Version 0.')
-        : ('Version ' + c.current + ' · ' + c.at + ' · ' + c.source +
+        : ('Version ' + c.current + ((c.versions || []).length > 1
+             ? ' of ' + c.versions.length + ' · earlier versions kept' : '') +
+           ' · ' + c.at + ' · ' + c.source +
            ' · ' + String((c.body || '').length) + ' characters' +
            (c.status === 'confirmed' ? ' · confirmed by you' : ' · not confirmed yet')) }));
+    if ((c.versions || []).length > 1) {
+      // what the chapter used to say stays in the record, and the card says so: a version is history,
+      // not an edit
+      card.appendChild(el('p', { class: 'src', id: 'strategyOlder_' + c.id, text:
+        'Earlier: ' + c.versions.slice(0, -1).map(function (v) {
+          return 'version ' + v.n + ' · ' + v.at + ' · ' + v.source;
+        }).join(' | ') }));
+    }
     if (c.status === 'empty') {
       card.appendChild(el('p', { class: 'hint', id: 'strategyQ_' + c.id, text: c.question }));
     } else {
