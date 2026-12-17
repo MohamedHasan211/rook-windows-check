@@ -1438,6 +1438,13 @@ test('Layers: a type walks from the pick to a stamped verdict, and a broken tabl
     /* the copy goes in the draft box for the check, and in the words box for the record */
     await pickType('any platform', 'reel');
     await app.waitFor('document.querySelectorAll("[id^=layerCard-]").length===37', 20000);
+    /* the reel table's own words are not a platform he posts on: it states "any short vertical video
+       row", and a row of the table was printed as where the post goes, with the table's research note
+       after it. What it means for him is the plain sentence. */
+    const reelNote = await app.js('(function(){var n=document.getElementById("layerPlatformNote");return n?n.textContent:"";})()');
+    if (reelNote !== 'This kind of post can go on any platform.') {
+      throw new Error('the reel table\u2019s own phrase is on his screen: ' + JSON.stringify(reelNote));
+    }
     await app.js('(function(){var v="الرقم ١٣٠٠ على ٢٠٢٦-١٢-٠٦ كان أوضح. تقدر تبعت كلمة هدف في رسالة؟";' +
       'document.getElementById("pDraft").value=v;document.getElementById("pWords").value=v;return 1;})()');
     await app.js('(function(){var b=Array.from(document.querySelectorAll("button")).find(function(x){return /Check the copy/.test(x.textContent);});b.click();return 1;})()');
@@ -1712,6 +1719,124 @@ test('main.js: the old ~/Rook record is brought in, and never over a newer one',
     if (kept.indexOf('old-3') >= 0) throw new Error('the old folder was written over a record that was already there');
     if (kept.indexOf('r-1') < 0) throw new Error('the record that was already there was lost');
   } finally { app2.close(); }
+});
+
+/* 54b - the brand kit is loaded from the window. The aims are generated from the brand, so a fresh
+   install has an empty list, and until this screen nothing in the window wrote the setting the gate
+   reads: he could answer the four questions and never start a post, with a sentence telling him to
+   load a kit and no way to do it. */
+test('Record: a brand kit folder is loaded from the window and the aim list follows it', async function () {
+  const app = await boot({ fixture: FIXTURE });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 30000);
+    await app.js('(function(){var b=Array.from(document.querySelectorAll(".step")).find(function(x){return /Piece/.test(x.textContent);});b.click();return 1;})()');
+    const gate = await app.waitFor('(function(){var g=document.getElementById("startAimGate");' +
+      'var b=document.getElementById("startAimLoadKit");return (g&&b)?g.textContent:" ";})()', 25000);
+    if (!gate || gate === ' ') {
+      throw new Error('a fresh install does not say there are no aims, or offers no way to load a kit');
+    }
+    /* the way to the kit is on the record screen, and the folder is pointed at there */
+    await app.js('(function(){document.getElementById("startAimLoadKit").click();return 1;})()');
+    const hasField = await app.waitFor('(function(){var f=document.getElementById("brandKitPath");' +
+      'var b=document.getElementById("brandKitLoad");return (f&&b)?"yes":"";})()', 25000);
+    if (!hasField) throw new Error('the record screen has no kit folder to point at');
+    const kit = path.join(app.appDir, 'seed');
+    if (!fs.existsSync(path.join(kit, 'brand.json'))) {
+      throw new Error('the kit folder this test loads has no brand.json in it: ' + kit);
+    }
+    await app.js('(function(){document.getElementById("brandKitPath").value=' + JSON.stringify(kit) + ';' +
+      'document.getElementById("brandKitLoad").click();return 1;})()');
+    const loaded = await app.waitFor('(function(){var n=document.getElementById("brandKitNow");return n?n.textContent:"";})()', 30000);
+    if (loaded.indexOf('Loaded from') < 0) {
+      throw new Error('loading the folder did not say it was loaded: ' + JSON.stringify(loaded));
+    }
+    /* and the aims follow the brand: the screen that had none has the list */
+    await app.js('(function(){var b=Array.from(document.querySelectorAll(".step")).find(function(x){return /Piece/.test(x.textContent);});b.click();return 1;})()');
+    const list = await app.waitFor('(function(){var g=document.getElementById("startAimGate");' +
+      'var l=document.getElementById("startAimList");return (!g&&l&&l.innerText.length>20)?l.innerText.slice(0,120):"";})()', 30000);
+    if (!list) throw new Error('loading a brand kit left the aim list empty');
+  } finally { app.close(); }
+});
+
+/* 54c - the helper that swaps the build must not need a console to be seen, must not wait for ever,
+   and must not be started twice. On 17 December he got two empty cmd windows that stayed open, no
+   word about whether the update went in, and the only place that showed the outcome deleted it as it
+   read it. */
+test('updater.js: the swap helper has no console of its own, an end state, and one at a time', function () {
+  const script = [
+    'const fs=require("fs"),os=require("os"),path=require("path"),EE=require("events");',
+    'const cp=require("child_process");',
+    'let seen=null;',
+    'cp.spawn=function(cmd,args,opts){seen={cmd:cmd,args:args,opts:opts};var e=new EE();e.unref=function(){};',
+    '  setImmediate(function(){e.emit("spawn");});return e;};',
+    'const u=require(' + JSON.stringify(path.join(ROOT, 'updater.js')) + ');',
+    'const base=fs.mkdtempSync(path.join(os.tmpdir(),"rook-swap-"));',
+    'const res=path.join(base,"resources");',
+    'fs.mkdirSync(path.join(res,"app"),{recursive:true});',
+    'fs.writeFileSync(path.join(res,"app","package.json"),JSON.stringify({version:"2.6.4"}));',
+    'const fresh=path.join(base,"new-app");fs.mkdirSync(fresh);',
+    'fs.writeFileSync(path.join(fresh,"package.json"),JSON.stringify({version:"2.6.5"}));',
+    'fs.writeFileSync(path.join(fresh,"main.js"),"// new build");',
+    'u.apply({resourcesDir:res,exePath:"C:/Rook/Rook.exe",newAppDir:fresh}).then(function(out){',
+    '  if(!out||!out.ok){console.error("the helper was not started: "+JSON.stringify(out));process.exit(1);}',
+    '  if(!seen){console.error("no helper was started");process.exit(1);}',
+    '  if(seen.opts && seen.opts.detached){console.error("the helper is detached, which is the console window he saw: "+JSON.stringify(seen.opts));process.exit(1);}',
+    '  if(!seen.opts || seen.opts.windowsHide!==true){console.error("the helper is not hidden: "+JSON.stringify(seen.opts));process.exit(1);}',
+    '  if(seen.args.indexOf("2.6.5")<0){console.error("the helper was not told which version it is putting in: "+JSON.stringify(seen.args));process.exit(1);}',
+    '  if(!fs.existsSync(u.pendingFile(res))){console.error("no pending mark, so a second Install starts a second helper");process.exit(1);}',
+    '  return u.apply({resourcesDir:res,exePath:"C:/Rook/Rook.exe",newAppDir:fresh});',
+    '}).then(function(second){',
+    '  if(!second||second.ok||second.code!=="PENDING"){console.error("a second swap started while one was pending: "+JSON.stringify(second));process.exit(1);}',
+    '  if(!/already being put in place/i.test(String(second.error))){console.error("the refusal is not a plain sentence: "+JSON.stringify(second.error));process.exit(1);}',
+    '  console.log("hidden, bounded, one at a time");',
+    '}).catch(function(e){console.error("apply threw: "+e.message);process.exit(1);});'
+  ].join('\n');
+  const r = spawnSync('node', ['-e', script], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error('the swap helper check failed: ' + (r.stdout || '') + (r.stderr || ''));
+});
+
+test('updater.js: the outcome survives being read, and the helper cannot wait for ever', function () {
+  const script = [
+    'const fs=require("fs"),os=require("os"),path=require("path");',
+    'const u=require(' + JSON.stringify(path.join(ROOT, 'updater.js')) + ');',
+    'const base=fs.mkdtempSync(path.join(os.tmpdir(),"rook-status-"));',
+    'const res=path.join(base,"resources");fs.mkdirSync(res);',
+    'fs.writeFileSync(u.statusFile(res),"ok 2.6.5");',
+    'const a=u.readStatus(res),b=u.readStatus(res);',
+    'if(a!=="ok 2.6.5"||b!=="ok 2.6.5"){console.error("reading the outcome ate it: "+JSON.stringify([a,b]));process.exit(1);}',
+    'u.clearStatus(res);',
+    'if(u.readStatus(res)!==null){console.error("dismissing it did not clear it");process.exit(1);}',
+    'const h=u.helperScript();',
+    'if(h.indexOf("GEQ 120")<0||h.indexOf(":stillopen")<0){console.error("the wait has no ceiling or no end state: "+h.slice(0,300));process.exit(1);}',
+    'if(h.indexOf("timeout /t")>=0){console.error("the helper pauses with timeout, which wants a console");process.exit(1);}',
+    'if(h.indexOf("echo ok %VER%")<0){console.error("success is written without the version it put in");process.exit(1);}',
+    'if((h.match(/del "%PEND%"/g)||[]).length<4){console.error("a way out of the helper leaves the pending mark behind");process.exit(1);}',
+    'console.log("status kept, helper bounded");'
+  ].join('\n');
+  const r = spawnSync('node', ['-e', script], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error('the status/helper check failed: ' + (r.stdout || '') + (r.stderr || ''));
+});
+
+test('the launch after an update says what it did, in one line he can dismiss', async function () {
+  const app = await boot({ fixture: FIXTURE });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 30000);
+    const quiet = await app.js('(function(){var n=document.getElementById("updateReport");return n?(n.style.display||"none"):"missing";})()');
+    if (quiet === 'missing') throw new Error('the window has nowhere to say what the last update did');
+    if (quiet !== 'none') throw new Error('a launch with no update behind it shows an update line: ' + JSON.stringify(quiet));
+    const done = JSON.parse(await app.js('(function(){window.rookUpdateReport("ok 2.6.5");var n=document.getElementById("updateReport");' +
+      'return JSON.stringify({shown:n.style.display,text:n.textContent,dismiss:!!document.getElementById("updateReportDone")});})()'));
+    if (done.shown !== 'flex' || done.text.indexOf('Rook is on version 2.6.5 now') < 0 || !done.dismiss) {
+      throw new Error('a finished update is not said in plain words: ' + JSON.stringify(done));
+    }
+    const stuck = await app.js('(function(){window.rookUpdateReport("stillopen");var n=document.getElementById("updateReport");return n.textContent;})()');
+    if (String(stuck).indexOf('Rook was still running') < 0) {
+      throw new Error('a helper that gave up does not say why: ' + JSON.stringify(stuck));
+    }
+    const gone = await app.js('(async function(){document.getElementById("updateReportDone").click();' +
+      'await new Promise(function(r){setTimeout(r,300);});var n=document.getElementById("updateReport");return n.style.display;})()');
+    if (gone !== 'none') throw new Error('dismissing the line did not put it away: ' + JSON.stringify(gone));
+  } finally { app.close(); }
 });
 
 /* ---------- runner ---------- */

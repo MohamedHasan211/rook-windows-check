@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld('rook', {
     fetch: (info) => ipcRenderer.invoke('update:fetch', info || {}),
     apply: (payload) => ipcRenderer.invoke('update:apply', payload || {}),
     status: () => ipcRenderer.invoke('update:status'),
+    clearStatus: () => ipcRenderer.invoke('update:clear-status'),
     setFolder: (folder) => ipcRenderer.invoke('update:set-folder', folder)
   }
 });

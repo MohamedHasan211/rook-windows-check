@@ -290,31 +290,73 @@ function verifyTree(appDir, expectVersion) {
 /* 4. swap it in once the window is closed */
 function statusFile(resourcesDir) { return path.join(path.dirname(resourcesDir), 'rook-update-status.txt'); }
 
+/* Reading the outcome must not eat it. It used to: the file was deleted the moment anything read
+   it, so the one place that showed what the update did destroyed the only record of it, and a
+   restart that nobody watched left no answer at all. It is cleared by him dismissing it, or by the
+   next update starting, and by nothing else. */
 function readStatus(resourcesDir) {
   try {
     const f = statusFile(resourcesDir);
     if (!fs.existsSync(f)) return null;
-    const txt = fs.readFileSync(f, 'utf8').trim();
-    fs.unlinkSync(f);
-    return txt || null;
+    return fs.readFileSync(f, 'utf8').trim() || null;
   } catch (e) { return null; }
 }
 
+function clearStatus(resourcesDir) {
+  try { fs.rmSync(statusFile(resourcesDir), { force: true }); return true; } catch (e) { return false; }
+}
+
+/* A swap that has started and not finished. A second Install pressed while this is there starts a
+   second helper, and two helpers on one folder is how he ended up with two windows and no answer:
+   the second one waits for an app that the first one has already replaced. */
+function pendingFile(resourcesDir) {
+  return path.join(path.dirname(resourcesDir), 'rook-update-pending.txt');
+}
+
+const PENDING_MS = 15 * 60 * 1000;
+
+function swapPending(resourcesDir) {
+  try {
+    const st = fs.statSync(pendingFile(resourcesDir));
+    return (Date.now() - st.mtimeMs) < PENDING_MS;
+  } catch (e) { return false; }
+}
+
+/* The swap helper. Three things it must not do, each of them a fault he lived through on 17
+   December: wait for ever, need a console to be seen, and finish without leaving a word he can read.
+
+   - The wait has a ceiling. The loop asked tasklist for Rook.exe every second and had no end, so an
+     app that never closed left the helper waiting for ever with an empty window on his screen. After
+     two minutes it stops, writes `stillopen` and says so in its log, and it touches no file.
+   - It does not need a console: the pause is `ping`, not `timeout`, because `timeout` wants console
+     input and fails when there is none.
+   - Every way out writes one word and the version it put in, and clears the pending mark, so the
+     next launch can tell him what happened without a button to find. */
 function helperScript() {
   return [
     '@echo off',
     'setlocal',
     'set RES=%~1',
     'set EXE=%~2',
+    'set VER=%~3',
     'set STATUS=%RES%\\..\\rook-update-status.txt',
+    'set PEND=%RES%\\..\\rook-update-pending.txt',
     'set LOG=%~dp0update.log',
     'echo start %DATE% %TIME% >> "%LOG%"',
+    'set /a TRIES=0',
     ':wait',
     'tasklist /FI "IMAGENAME eq ' + EXE_NAME + '" 2>nul | find /I "' + EXE_NAME + '" >nul',
-    'if not errorlevel 1 (',
-    '  timeout /t 1 /nobreak >nul',
-    '  goto wait',
-    ')',
+    'if errorlevel 1 goto swap',
+    'set /a TRIES+=1',
+    'if %TRIES% GEQ 120 goto stillopen',
+    'ping -n 2 127.0.0.1 >nul',
+    'goto wait',
+    ':stillopen',
+    'echo Rook was still running after two minutes, so nothing was changed. >> "%LOG%"',
+    '>"%STATUS%" echo stillopen',
+    'del "%PEND%" >nul 2>&1',
+    'exit /b 3',
+    ':swap',
     'echo app exited >> "%LOG%"',
     'cd /d "%RES%"',
     'if errorlevel 1 goto fail',
@@ -323,17 +365,20 @@ function helperScript() {
     'if errorlevel 1 goto fail',
     'move "%~dp0app" app >> "%LOG%" 2>&1',
     'if errorlevel 1 goto rollback',
-    'echo ok > "%STATUS%"',
+    '>"%STATUS%" echo ok %VER%',
+    'del "%PEND%" >nul 2>&1',
     'start "" "%EXE%"',
     'exit /b 0',
     ':rollback',
-    'echo rollback > "%STATUS%"',
+    '>"%STATUS%" echo rollback %VER%',
     'if exist app rmdir /s /q app',
     'move app_prev app >> "%LOG%" 2>&1',
+    'del "%PEND%" >nul 2>&1',
     'start "" "%EXE%"',
     'exit /b 2',
     ':fail',
-    'echo fail > "%STATUS%"',
+    '>"%STATUS%" echo fail',
+    'del "%PEND%" >nul 2>&1',
     'start "" "%EXE%"',
     'exit /b 1',
     ''
@@ -346,6 +391,13 @@ async function apply(opts) {
   const newAppDir = opts.newAppDir;
   if (!resourcesDir || path.basename(resourcesDir) !== 'resources') {
     return { ok: false, error: 'This copy of Rook is not running from an installed folder, so the swap is not available.' };
+  }
+  /* one swap at a time. Two presses started two helpers, and the second one waits for an app the
+     first one has already replaced: two windows, no answer, and a rollback waiting to happen. */
+  if (swapPending(resourcesDir)) {
+    return { ok: false, code: 'PENDING',
+             error: 'An update is already being put in place. Rook has to close for that to finish, ' +
+                    'so nothing was started a second time.' };
   }
   if (!fs.existsSync(path.join(resourcesDir, 'app', 'package.json'))) {
     return { ok: false, error: 'There is no app folder inside resources to replace.' };
@@ -381,6 +433,12 @@ async function apply(opts) {
   }
   const bat = path.join(helperDir, 'update.bat');
   fs.writeFileSync(bat, helperScript(), 'utf8');
+  /* the version that goes in, so the word it leaves says which build he is on and not just "ok" */
+  let newVersion = '';
+  try {
+    newVersion = String(JSON.parse(fs.readFileSync(path.join(newAppDir, 'package.json'), 'utf8')).version || '');
+  } catch (e) { newVersion = ''; }
+  try { fs.writeFileSync(pendingFile(resourcesDir), String(Date.now()) + ' ' + newVersion, 'utf8'); } catch (e) {}
   /* The helper either starts or it does not, and that answer arrives a moment later: wait for
      it, so a blocked helper is a failure here rather than a promise to the person using it. */
   const started = await new Promise(function (resolve) {
@@ -397,11 +455,18 @@ async function apply(opts) {
       resolve(result);
     }
     try {
-      child = spawn('cmd.exe', ['/c', bat, resourcesDir, exePath], { detached: true, stdio: 'ignore', windowsHide: true, cwd: helperDir });
+      /* No detached: on Windows that gives the helper a console of its own, and windowsHide does not
+         reliably hide it, which is the empty cmd window he was left staring at. Without it the helper
+         still outlives this process, because Windows does not end a child when its parent ends, and
+         windowsHide gives it no window at all. */
+      child = spawn('cmd.exe', ['/c', bat, resourcesDir, exePath, newVersion],
+                    { stdio: 'ignore', windowsHide: true, cwd: helperDir });
     } catch (e) {
+      try { fs.rmSync(pendingFile(resourcesDir), { force: true }); } catch (e2) {}
       return done({ ok: false, error: 'Starting the swap helper failed: ' + e.message });
     }
     child.on('error', function (e) {
+      try { fs.rmSync(pendingFile(resourcesDir), { force: true }); } catch (e2) {}
       done({ ok: false, error: 'Starting the swap helper failed: ' + (e && e.message || e) });
     });
     child.on('spawn', function () {
@@ -409,6 +474,7 @@ async function apply(opts) {
       done({ ok: true, helperDir: helperDir });
     });
     timer = setTimeout(function () {
+      try { fs.rmSync(pendingFile(resourcesDir), { force: true }); } catch (e) {}
       done({ ok: false, error: 'The swap helper did not start within ten seconds.' });
     }, 10000);
   });
@@ -420,6 +486,7 @@ module.exports = {
   cmpVer: cmpVer, check: check, download: download, extract: extract,
   pickRelease: pickRelease, verifyDigest: verifyDigest, DEFAULT_REPO: DEFAULT_REPO,
   findAppDir: findAppDir, verifyTree: verifyTree, apply: apply,
-  readStatus: readStatus, statusFile: statusFile, helperScript: helperScript, adviceFor: adviceFor,
+  readStatus: readStatus, clearStatus: clearStatus, statusFile: statusFile, pendingFile: pendingFile,
+  swapPending: swapPending, helperScript: helperScript, adviceFor: adviceFor,
   ASSET_RE: ASSET_RE, EXE_NAME: EXE_NAME
 };

@@ -1398,9 +1398,17 @@ ipcMain.handle('update:apply', async function (evt, payload) {
 ipcMain.handle('update:status', function () {
   const res = path.join(process.resourcesPath || '');
   const st = settings();
+  /* reading the outcome does not delete it: it stays until he has seen it and dismissed it, so a
+     restart he did not watch still has an answer waiting for him on the next one */
   return { ok: true, status: updater.readStatus(res), version: app.getVersion(),
+           pending: updater.swapPending(res),
            folder: st.update_dir || '', feed: 'github.com/' + updater.DEFAULT_REPO,
            last_check: st.update_last || null };
+});
+
+ipcMain.handle('update:clear-status', function () {
+  updater.clearStatus(path.join(process.resourcesPath || ''));
+  return { ok: true };
 });
 
 ipcMain.handle('update:set-folder', function (evt, folder) {

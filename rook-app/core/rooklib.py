@@ -30,6 +30,10 @@ import urllib.parse
 import urllib.request
 import zipfile
 
+# The brand kit is imported at the top of the module. The start route asks which kit is loaded before
+# it picks a branch, and an import inside one branch left the name unbound for the rest of them.
+import brand_kit
+
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # core/ sits inside the app folder, so the app folder is one level up
 APP_NAME = 'Rook'
 VERSION_PATH = os.path.join(APP_DIR, 'VERSION')
@@ -4543,11 +4547,15 @@ def dispatch(path, payload):
         _kit = aim_list.kit_state((load_config() or {}).get('brand_kit'))
         if action == 'steps':
             _cfg = load_config() or {}
-            _kit = brand_kit.summary(brand_kit.load(_cfg.get('brand_kit'))) if _cfg.get('brand_kit') else []
+            # the summary is the lines the screen prints about the kit; the record is what the aim list
+            # is generated from. They are two different things, and the record is the one that is kept:
+            # a summary is a list of strings, and a list of strings is not a kit.
+            _kit_summary = (brand_kit.summary(brand_kit.load(_cfg.get('brand_kit')))
+                            if _cfg.get('brand_kit') else [])
             return _json_passthrough({'ok': True,
                                       'steps': start_flow.steps(PLATFORMS, _pil, _rend,
                                                                 aim_list.state(_kit)),
-                                      'brand': _kit})
+                                      'brand': _kit_summary})
         if action == 'aims':
             # the aims are a list he picks from and searches, not a sentence he has to invent: main
             # aims with the sub-aims under them, and each one saying where it came from
@@ -4576,7 +4584,6 @@ def dispatch(path, payload):
     if path == '/api/brand-kit':
         # One brand in one folder. Loading a kit points every reader of the brand at that folder; a
         # folder with no brand.json in it is refused with the reason rather than half-loaded.
-        import brand_kit
         action = str(payload.get('action') or 'state').strip()
         if action == 'load':
             kit = brand_kit.load(payload.get('folder'))

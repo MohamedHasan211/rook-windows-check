@@ -352,10 +352,35 @@ def add_generated(rows, kit=None, parent=''):
             'tree': tree(got_kit)['groups'], 'earlier': earlier(got_kit)}
 
 
+def _earlier_rows(kit=None):
+    """The aims kept from an earlier brand, flat, each main aim followed by its sub-aims.
+
+    They are shown apart from the loaded brand's list, but they are still his: an aim he picked once
+    can be picked again without being told it does not exist."""
+    out = []
+    for g in earlier(kit):
+        out.append(g)
+        out.extend(g.get('children') or [])
+    return out
+
+
+def _in_earlier(aim='', ident='', kit=None):
+    want = _norm(aim).lower()
+    for r in _earlier_rows(kit):
+        if ident and r['id'] == ident:
+            return r
+        if want and r['aim'].lower() == want:
+            return r
+    return None
+
+
 def pick(ident='', aim='', kit=None):
     """The aim he picked, stamped with when he picked it. A generated aim keeps its parent and the kit
-    it came from: picking it does not turn it into one of his own words."""
-    got = find(aim=aim, ident=ident, kit=kit)
+    it came from: picking it does not turn it into one of his own words.
+
+    An aim kept from an earlier brand on this machine is picked too. It was drawn as a choice on the
+    screen, so it is a choice here: refusing it said it was not in a list he was looking at."""
+    got = find(aim=aim, ident=ident, kit=kit) or _in_earlier(aim=aim, ident=ident, kit=kit)
     if not got:
         return {'ok': False, 'why': 'That aim is not in the list, so nothing was picked.'}
     rows = _read()
@@ -369,7 +394,7 @@ def pick(ident='', aim='', kit=None):
         seen.add(r['id'])
         keep.append(r)
     _write(list(reversed(keep)))
-    got = find(ident=got['id'], kit=kit)
+    got = find(ident=got['id'], kit=kit) or _in_earlier(ident=got['id'], kit=kit)
     return {'ok': True, 'entry': got}
 
 
