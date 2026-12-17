@@ -438,7 +438,15 @@ def assembly_prompt(table):
 
 def prompts_for(piece_type, directory=None, piece=None, brand=None, memory=None,
                 source_for=None):
-    """Every layer prompt for a type, then the assembly prompt. A refused table gives none."""
+    """Every layer prompt for a type, then the assembly prompt. A refused table gives none.
+
+    Two pieces with the same stage, the same subject and the same state produce the same prompt, and
+    that is correct behaviour, not a bug: what makes twenty posts a day different is the aim he writes
+    for each piece, what he has already said, and what has changed since - all of which are inputs
+    here. A prompt that came out identical for two pieces with different aims would be the fault; one
+    that came out identical for the same state is the tool being reproducible, which is what makes a
+    result auditable.
+    """
     table = layers.table_for(piece_type, directory)
     if table is None:
         return {'ok': False, 'why': 'There is no layer table for %r.' % piece_type}

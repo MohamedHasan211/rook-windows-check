@@ -64,7 +64,7 @@ try { console.log('[start] renderer script started'); } catch (e) {}
 const S = { version: null, state: null, screen: 'today', lang: 'eg_ar', platform: 'instagram',
             brief: null, briefs: null, pieceCount: 1, check: null, update: null, draftCheck: null,
             piece: { pillar: null, topic: null, shape: 'post',
-            colors: [], published: false }, notify: null, gate: null, layerPiece: null, start: null, paste: null };
+            colors: [], published: false }, notify: null, gate: null, layerPiece: null, start: null, paste: null, sources: null };
 
 function el(tag, attrs, kids) {
   const n = document.createElement(tag);
@@ -1001,6 +1001,35 @@ function screenPiece() {
     pasteCard.appendChild(el('p', { class: 'hint', id: 'pasteCannot', text:
       'Placed ' + S.paste.placed + ' of ' + S.paste.of + ' layers. ' + (S.paste.cannot || []).join(' ') }));
   }
+  /* Look something up: the browser he already has reads the page, and what it read is kept with its
+     source. Nothing is typed into the page, nothing is bought, and nothing here calls a model. */
+  const lookCard = el('div', { class: 'card', id: 'lookCard' });
+  lookCard.appendChild(el('h2', { text: 'Look something up' }));
+  lookCard.appendChild(el('p', { class: 'hint', id: 'lookHint', text:
+    'Rook reads the page in the browser it already has, and keeps what it read with its source. The ' +
+    'site\u2019s robots.txt is asked first, and nothing is typed into the page.' }));
+  const lookUrl = el('input', { type: 'text', id: 'lookUrl', placeholder: 'https://…' });
+  lookCard.appendChild(field('The page', lookUrl));
+  lookCard.appendChild(el('button', { class: 'btn', type: 'button', id: 'lookRead',
+    onclick: async function () {
+      const r = await window.rook.sources.readPage({ url: lookUrl.value });
+      toast(r && r.ok ? ('Kept: ' + ((r.source && (r.source.title || r.source.id)) || 'the page'))
+                      : ((r && (r.why || r.error)) || 'The page was not read.'));
+      S.sources = await api('sources', {});
+      render();
+    } }, ['Read it and keep it']));
+  if (S.sources && S.sources.count) {
+    const list = el('div', { id: 'lookSources' });
+    (S.sources.sources || []).slice(-6).forEach(function (x) {
+      list.appendChild(el('div', { class: 'trow' }, [
+        el('div', { class: 'role', text: x.kind || 'page' }),
+        el('div', {}, [el('div', { text: x.title || x.id }),
+                       el('div', { class: 'src', text: [x.author, x.url, 'read ' + (x.read_on || '')]
+                         .filter(Boolean).join(' · ') })])]));
+    });
+    lookCard.appendChild(list);
+  }
+  c.appendChild(lookCard);
   c.appendChild(pasteCard);
   c.appendChild(startCard);
   c.appendChild(lc);
@@ -2498,6 +2527,7 @@ async function loadLayers() {
   if (S.layers && S.layers.piece) S.layerPiece = S.layers.piece;
   /* the four questions and their picks, in English, asked once and kept */
   if (!S.start) S.start = await api('start', { action: 'steps' });
+  S.sources = await api('sources', {});
 }
 
 async function loadBrief() {

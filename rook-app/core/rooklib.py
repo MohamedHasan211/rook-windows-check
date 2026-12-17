@@ -4567,6 +4567,28 @@ def dispatch(path, payload):
         return _json_passthrough({'ok': bool(kit.get('ok')), 'folder': _folder,
                                   'summary': brand_kit.summary(kit)})
 
+    if path == '/api/model-run':
+        # The model path, ready and not wired to a button. It costs his money, so it does nothing until
+        # he names the model and puts a key in the vault: the key comes from the window, a named model
+        # is required, and the run states its cost before it bills. Nothing here is on a screen.
+        import layer_behavior
+        action = str(payload.get('action') or 'state').strip()
+        if action == 'state':
+            return _json_passthrough({'ok': True, 'results': layer_behavior.recent(20),
+                                      'model': (load_config() or {}).get('model_name') or '',
+                                      'prices_read': layer_behavior.PRICES_READ,
+                                      'why': 'No screen reaches this. It is here so the path exists '
+                                             'when he answers on the key.'})
+        _model = str(payload.get('model') or (load_config() or {}).get('model_name') or '').strip()
+        if _model:
+            save_config({'model_name': _model})
+        return _json_passthrough(layer_behavior.run(
+            piece_type=(payload.get('piece_type') or '').strip() or None,
+            model=_model, key=str(payload.get('key') or ''),
+            max_calls=int(payload.get('max_calls') or 24),
+            spend=bool(payload.get('spend')), all_types=bool(payload.get('all')),
+            only=payload.get('layers') or None))
+
     if path == '/api/paste-check':
         # the whole paste at once: which layer each part belongs to, what each part breaks, and the
         # layer that fails first with the line in his paste that broke it. Nothing here spends, and
@@ -4594,6 +4616,13 @@ def dispatch(path, payload):
                                                    payload.get('author')))
         if action == 'search':
             return _json_passthrough({'ok': True, 'passages': sources.search(payload.get('query') or '')})
+        if action == 'from-reader':
+            # what his browser read: the window fetched and read the page, this stores it with its
+            # source. Nothing here reaches the network on its own.
+            return _json_passthrough(sources.from_reader(payload.get('url'), payload.get('text'),
+                                                         payload.get('title'), payload.get('author'),
+                                                         payload.get('read_on'),
+                                                         payload.get('robots') or ''))
         return _json_passthrough(dict(sources.state(), ok=True))
 
     if path == '/api/growth':

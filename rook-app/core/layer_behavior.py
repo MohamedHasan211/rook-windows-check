@@ -326,6 +326,16 @@ def run(piece_type=None, model=None, key=None, max_calls=24, spend=False, all_ty
     """
     picked, refused = _select(piece_type, all_types, only, piece)
     if picked is None:
+        # the gate that costs money comes first: a caller that named no model or had no key must
+        # never read "no layer table" and take it for a pass through the gate
+        if not model:
+            return {'ok': False, 'spent': False, 'estimate': None,
+                    'why': 'no model was named, so nothing was sent and nothing was billed. Name the '
+                           'model he wants to pay for.'}
+        if not key:
+            return {'ok': False, 'spent': False, 'estimate': None,
+                    'why': 'no model was reached: there is no key in this run (the Windows vault holds '
+                           'it, and the app hands it over). Nothing was checked, so nothing passed.'}
         return {'ok': False, 'spent': False, 'why': 'no prompts: %s' % (refused.get('why'),),
                 'refused': refused}
     if not picked:

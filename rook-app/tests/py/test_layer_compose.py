@@ -150,6 +150,22 @@ check(SEEN and SEEN[0] == layer_prompts.prompts_for(TYPE, piece=P1)['prompts'][0
       'the behavioral run did not send the prompt written for the piece')
 check(SEEN and SEEN[0] != catalogue, 'the behavioral run sent the catalogue prompt')
 
+
+# ---- the answer he was given, held here: the same state gives the same prompt, and that is correct;
+# what makes twenty posts a day different is the aim, what he said already, and what changed
+A = piece_state.new(TYPE, 'facebook', '٠٢', '٠٢-1', pillar_name='Goals',
+                    topic_name='training consistency')
+B = json.loads(json.dumps(A))
+check(layer_prompts.prompts_for(TYPE, piece=A)['prompts'] ==
+      layer_prompts.prompts_for(TYPE, piece=B)['prompts'],
+      'the same piece in the same state gave a different prompt')
+P_aim2 = piece_state.new(TYPE, 'facebook', '٠٢', '٠٢-1', pillar_name='Goals',
+                         topic_name='training consistency')
+P_aim2['subject'] = 'a different aim for the same subject and the same stage'
+other = layer_prompts.prompts_for(TYPE, piece=P_aim2)['prompts']
+first = layer_prompts.prompts_for(TYPE, piece=A)['prompts']
+check(other[0] != first[0], 'a different aim gave the same prompt, which is the fault he described')
+
 if fails:
     print('\n'.join(fails[:20]))
     if len(fails) > 20:

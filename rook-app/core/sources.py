@@ -234,3 +234,27 @@ def state():
             'sources': [{k: r.get(k) for k in ('id', 'title', 'author', 'url', 'read_on', 'kind',
                                                'chars')} for r in rows],
             'why': '' if rows else 'The store is empty: no page or file has been read into it yet.'}
+
+
+def from_reader(url, text, title='', author='', read_on='', robots=''):
+    """A page his browser read, stored with its source.
+
+    This is the same store as `fetch`, with one difference: the page was read in the browser session he
+    already has open, not by a bare request from this process. What that means is said rather than
+    implied: the answer records that it came through his browser, and the robots verdict the window
+    checked before it navigated is kept beside the passage.
+    """
+    url = str(url or '').strip()
+    text = str(text or '').strip()
+    if not url:
+        return {'ok': False, 'why': 'A page read in the browser needs its address: a passage with no '
+                                    'page is not a source.'}
+    if len(text) < 40:
+        return {'ok': False, 'why': 'The page returned almost nothing to read (%d characters), so '
+                                    'nothing was stored.' % len(text)}
+    got = add_text(text, url=url, title=title, author=author, read_on=read_on, kind='browser')
+    if got.get('ok') and not got.get('already'):
+        got['via'] = 'his browser session'
+        if robots:
+            got['robots'] = robots
+    return got

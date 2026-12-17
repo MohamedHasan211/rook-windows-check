@@ -72,6 +72,15 @@ for piece_type in [m['piece_type'] for m in _idx['files'].values()]:
             check(False, '%s %s: the layer\u2019s own question was refused: %r'
                   % (piece_type, L['id'], [x['rule'] for x in b.judge(L['prompt']['role'], L)]))
 
+# ---- the money gate is answered before anything else: a caller that named no model, or had no key,
+# hears that and not "no layer table", so no path can read a table error as a pass through the gate
+r = b.run(piece_type='not a type at all', model='', key='', spend=True)
+check(r.get('spent') is False and 'no model was named' in (r.get('why') or ''),
+      'an unnamed model behind a bad table was not refused for the model: %r' % (r.get('why'),))
+r = b.run(piece_type='not a type at all', model='gpt-6-luna', key='', spend=True)
+check(r.get('spent') is False and 'no model was reached' in (r.get('why') or ''),
+      'a missing key behind a bad table was not refused for the key: %r' % (r.get('why'),))
+
 # ---- nothing is sent without a key, a named model, a cap and a yes
 r = b.run(piece_type='Facebook photo post', model='gpt-6-luna', key='', spend=True)
 check(r.get('spent') is False and 'no model was reached' in (r.get('why') or ''),
