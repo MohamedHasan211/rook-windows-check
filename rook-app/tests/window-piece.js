@@ -148,8 +148,8 @@ function say(line) { console.log(line); }
       say(String(await app.js('(document.body && document.body.innerText || "").slice(-1200)')));
       process.exit(1);
     }
-    const asks = await app.js(
-      "(function () { const c = document.querySelector('#startCard');" +
+    const readCard =
+      "(function () { const c = document.querySelector('#startCard'); if (!c) return null;" +
       "const labels = [].slice.call(c.querySelectorAll('label')).map(function (l) { return l.innerText.trim(); });" +
       "const ids = ['startPlatform', 'startType', 'startAim', 'startTopic'];" +
       "return { labels: labels, drawn: ids.filter(function (i) { return !!document.getElementById(i); })," +
@@ -157,9 +157,91 @@ function say(line) { console.log(line); }
       " typeChoices: (document.querySelector('#startType') || { options: [] }).options.length," +
       " topicChoices: (document.querySelector('#startTopic') || { options: [] }).options.length," +
       " hasIdeas: !!document.querySelector('#startIdeas'), hasGo: !!document.querySelector('#startGo')," +
-      " hint: (document.querySelector('#startHint') || {}).innerText || '' }; })()");
-    say('start card: ' + JSON.stringify(asks));
-    if (!asks || asks.drawn.length !== 4 || !asks.hasIdeas || !asks.hasGo) {
+      " hasWayIn: !!document.querySelector('#startAimLoadKit')," +
+      " hint: (document.querySelector('#startHint') || {}).innerText || '' }; })()";
+
+    /* the card as a fresh install draws it: nothing inside Rook is a brand yet, so the card says why it
+       is closed and draws none of the four questions. This run starts in exactly that state, so it is
+       asserted here rather than stepped over. */
+    const closed = await app.js(readCard);
+    say('start card, no brand inside Rook: ' + JSON.stringify(closed));
+    if (!closed) {
+      say('FAIL: the "Write a post" card could not be read');
+      process.exit(1);
+    }
+    if (closed.drawn.length || closed.hasIdeas || closed.hasGo) {
+      say('FAIL: a card with no brand inside Rook drew the questions or the buttons anyway');
+      process.exit(1);
+    }
+    if (!/Strategy screen/.test(closed.hint || '')) {
+      say('FAIL: the closed card does not say where the brand is brought in. hint: ' + closed.hint);
+      process.exit(1);
+    }
+    if (!closed.hasWayIn) {
+      say('FAIL: the closed card offers no way to load a brand');
+      process.exit(1);
+    }
+    const shot0 = await shootCard(out.replace(/piece/, 'start-closed'), 'the closed Write a post card');
+    if (!shot0) {
+      say('FAIL: the closed Write a post card could not be captured');
+      process.exit(1);
+    }
+
+    /* the way in, through the app's own controls: the button the closed card offers, then the folder
+       typed into the kit card. The brand comes from the seed folder that ships inside the package. */
+    const seed = path.join(path.dirname(exe), 'resources', 'app', 'seed');
+    if (!fs.existsSync(path.join(seed, 'brand.json'))) {
+      say('FAIL: the packaged app has no seed brand to load at ' + seed);
+      process.exit(1);
+    }
+    const toRecord = await app.js(
+      "(() => { const b = document.querySelector('#startAimLoadKit'); if (!b) return 'no button';" +
+      "b.click(); return 'clicked'; })()");
+    say('way in: ' + toRecord);
+    if (toRecord !== 'clicked') {
+      say('FAIL: the way in the closed card offers could not be pressed');
+      process.exit(1);
+    }
+    const field = await app.waitFor("!!document.querySelector('#brandKitPath')", 30000);
+    if (!field) {
+      say('FAIL: the Record screen drew no kit folder field');
+      say(String(await app.js('(document.body && document.body.innerText || "").slice(-1200)')));
+      process.exit(1);
+    }
+    const load = await app.js(
+      "(() => { const f = document.querySelector('#brandKitPath'); const b = document.querySelector('#brandKitLoad');" +
+      "if (!f || !b) return 'no kit card'; f.value = " + JSON.stringify(seed) + "; b.click(); return 'clicked'; })()");
+    say('load the seed brand: ' + load);
+    if (load !== 'clicked') {
+      say('FAIL: the kit card has no field and button to load a folder');
+      process.exit(1);
+    }
+    const summary = await app.waitFor("(document.querySelector('#brandKitSummary') || {}).innerText || ''", 40000);
+    say('kit summary: ' + String(summary || '').replace(/\s+/g, ' ').trim());
+    if (!summary) {
+      say('FAIL: the kit card wrote no summary, so the brand was not read');
+      say(String(await app.js('(document.body && document.body.innerText || "").slice(-1200)')));
+      process.exit(1);
+    }
+
+    /* back to the Piece screen: with a brand inside Rook the card is open, the four questions and the
+       buttons, which is what the closed card said would happen */
+    const backToPiece = await app.js(
+      "(() => { const b = [].slice.call(document.querySelectorAll('button.step'))" +
+      ".filter(function (x) { return x.textContent.trim() === 'Piece'; })[0];" +
+      "if (!b) return 'no Piece button'; b.click(); return 'clicked'; })()");
+    say('back to Piece: ' + backToPiece);
+    if (backToPiece !== 'clicked') {
+      say('FAIL: the nav has no Piece button after the brand was loaded');
+      process.exit(1);
+    }
+    const opened2 = await app.waitFor(
+      "(function () { const ids = ['startPlatform', 'startType', 'startAim', 'startTopic'];" +
+      "return ids.every(function (i) { return !!document.getElementById(i); }) &&" +
+      " document.querySelector('#startIdeas') && document.querySelector('#startGo') ? 'open' : ''; })()", 40000);
+    const asks = await app.js(readCard);
+    say('start card, brand loaded: ' + JSON.stringify(asks));
+    if (!opened2 || !asks || asks.drawn.length !== 4 || !asks.hasIdeas || !asks.hasGo) {
       say('FAIL: the card is missing one of the four questions, the ideas button or the start button');
       process.exit(1);
     }
