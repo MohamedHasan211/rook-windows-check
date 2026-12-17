@@ -318,6 +318,11 @@ function screenToday() {
     w.appendChild(el('p', { class: 'hint', text: set.why || S.brief.why }));
     s.appendChild(w);
   }
+  /* the briefs are built on the pillar and topic they came from, so when those are the examples the
+     card says so once, above them, instead of letting them pass for his */
+  if (list.length && S.state && S.state.pillars && S.state.pillars.source !== 'his') {
+    s.appendChild(el('p', { class: 'hint', id: 'briefsPillarWhy', text: S.state.pillars.why || '' }));
+  }
   list.forEach(function (one, i) {
     const b = one.brief || {};
     const c2 = el('div', { class: 'card' });
@@ -678,9 +683,16 @@ function screenPiece() {
   s.appendChild(el('p', { class: 'sub', text: 'One line per published piece. The gate reads it here, and the judgment counts it.' }));
   add(s, organLine('hand'));
 
+  /* what these pillars are: his, from his kit, or the four examples that came with Rook. The card said
+     "your own" over a list he never wrote, which is a claim about his own data and not true. */
+  const pilSrc = (st.pillars || {}).source || '';
+  const pilWhy = (st.pillars || {}).why || '';
   const c = card('What you published', pillars.length
-    ? 'Pick from your own pillars and topics. Nothing here is written for you.'
-    : 'Nothing to pick from yet: no pillar is in the record, so there is no piece to log against one. The pillars come from the strategy chapters.');
+    ? ((pilSrc === 'his'
+        ? 'Your pillars, from the kit you loaded. Pick one below.'
+        : 'Rook carries four example pillars from the book, and they are not yours yet. Pick one to see how a piece is shaped; they leave the moment your own kit brings yours.')
+       + ' Nothing here is written for you.')
+    : 'Nothing to pick from yet: no pillar is in the record, so there is no piece to log against one.');
   const pil = S.piece.pillar || (pillars[0] && pillars[0].id);
   S.piece.pillar = pil;
   if (pillars.length) {
@@ -805,6 +817,8 @@ function screenPiece() {
       : 'No pillar is in the record yet, so no piece can be opened here. The pillars come from the '
         + 'strategy chapters.' }));
     if (piecePillars.length) {
+    pieceRow.appendChild(el('p', { class: 'src', id: 'layerPillarWhy', text:
+      (S.state && S.state.pillars && S.state.pillars.why) || '' }));
     const pilSel = el('select', { id: 'layerPillar' }, piecePillars.map(function (p) {
       return el('option', { value: p.id, text: p.title, selected: p.id === pickPillar });
     }));

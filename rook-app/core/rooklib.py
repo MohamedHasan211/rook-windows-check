@@ -182,7 +182,10 @@ def read_events(limit=5000):
 
 
 def pillars_data():
-    return read_json(PILLARS_PATH, {}) or {}
+    """His pillars when his kit brought any, otherwise the examples that ship with Rook, and which of
+    the two it is. The screens say which; nothing here pretends the examples are his."""
+    import pillars as pillars_mod
+    return pillars_mod.state()
 
 
 # ------------------------------------------------------------------ الحالة
