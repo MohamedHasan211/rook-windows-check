@@ -1858,6 +1858,31 @@ test('the launch after an update says what it did, in one line he can dismiss', 
   } finally { app.close(); }
 });
 
+/* the aim list has four states and the closed sentence belongs to one of them. A card that is still
+   reading the aims, or whose read failed, must not tell him there is no brand inside Rook - the brand
+   is in his folder, and that sentence is a false statement about his own data. */
+test('the aims have four states, and "no brand inside Rook" is said by one of them', async function () {
+  const app = await boot({ fixture: FIXTURE });
+  try {
+    const ready = await app.waitFor('!!window.rookAimsState', 30000);
+    if (!ready) throw new Error('the screen has no aim state to read');
+    const got = JSON.parse(await app.js('(function(){var f=window.rookAimsState;return JSON.stringify({' +
+      'reading: f(null).hint,' +
+      'none: f({steps:[{id:"aim",aim_loaded:false,aim_gate:"No brand kit is loaded on this machine"}]}).hint,' +
+      'loaded: f({steps:[{id:"aim",aim_loaded:true,aim_groups:[{aim:"a"}],aims:[{aim:"a"}]}]}).hint' +
+      '});})()'));
+    if (/no brand kit is inside Rook/i.test(String(got.reading))) {
+      throw new Error('a card that is still reading the aims says there is no brand: ' + JSON.stringify(got.reading));
+    }
+    if (!/no brand kit is inside Rook/i.test(String(got.none))) {
+      throw new Error('a card with no brand loaded does not say so: ' + JSON.stringify(got.none));
+    }
+    if (!/four questions/i.test(String(got.loaded))) {
+      throw new Error('a loaded card does not ask the four questions: ' + JSON.stringify(got.loaded));
+    }
+  } finally { app.close(); }
+});
+
 /* ---------- runner ---------- */
 (async function () {
   let bad = 0;

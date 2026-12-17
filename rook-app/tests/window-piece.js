@@ -249,6 +249,11 @@ function say(line) { console.log(line); }
       say(String(await app.js('(document.body && document.body.innerText || "").slice(-1200)')));
       process.exit(1);
     }
+    /* the card has to name the folder it read, not just say a brand arrived */
+    if (summary.indexOf(seed) < 0) {
+      say('FAIL: the kit card does not name the folder it loaded. it says: ' + summary);
+      process.exit(1);
+    }
 
     /* back to the Piece screen: with a brand inside Rook the card is open, the four questions and the
        buttons, which is what the closed card said would happen */
@@ -256,6 +261,15 @@ function say(line) { console.log(line); }
     say('back to Piece: ' + backToPiece);
     if (backToPiece !== 'clicked') {
       say('FAIL: the nav has no Piece button after the brand was loaded');
+      process.exit(1);
+    }
+    /* the moment the screen comes back: while the aims are still being read the card must say it is
+       reading, never that there is no brand inside Rook. The brand is in, and telling him otherwise is
+       a false statement about his own folder. */
+    const early = String(await app.js("(document.querySelector('#startHint') || {}).innerText || ''")).replace(/\s+/g, ' ').trim();
+    say('card the moment the screen came back: ' + early);
+    if (/no brand kit is inside Rook/.test(early)) {
+      say('FAIL: the card claims there is no brand inside Rook while the aims are still being read');
       process.exit(1);
     }
     const opened2 = await app.waitFor(

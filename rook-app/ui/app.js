@@ -64,7 +64,7 @@ try { console.log('[start] renderer script started'); } catch (e) {}
 const S = { version: null, state: null, screen: 'today', lang: 'eg_ar', platform: 'instagram',
             brief: null, briefs: null, pieceCount: 1, check: null, update: null, draftCheck: null,
             piece: { pillar: null, topic: null, shape: 'post',
-            colors: [], published: false }, notify: null, gate: null, layerPiece: null, start: null, paste: null, sources: null, aims: null, aim: '', aimId: '', aimEntry: null };
+            colors: [], published: false }, notify: null, gate: null, layerPiece: null, start: null, paste: null, sources: null, aims: null, aimsState: null, aim: '', aimId: '', aimEntry: null };
 
 function el(tag, attrs, kids) {
   const n = document.createElement(tag);
@@ -963,11 +963,11 @@ function screenPiece() {
   startCard.appendChild(el('h2', { text: 'Write a post' }));
   const steps = (S.start && S.start.steps) || [];
   const step = function (id) { return steps.filter(function (x) { return x.id === id; })[0] || {}; };
-  const kitIn = !!(S.aims && S.aims.loaded);
-  startCard.appendChild(el('p', { class: 'hint', id: 'startHint', text: kitIn
-    ? 'Four questions, in order. The steps of this post come after them, and each one is written for it.'
-    : 'Closed: no brand kit is inside Rook yet, so there are no aims to pick from. Bring the chapters ' +
-      'in on the Strategy screen and this card opens.' }));
+  const A = S.aimsState || aimsStateFrom(S.start);
+  const kitIn = A.phase === 'loaded';
+  /* four states, four sentences, and the closed sentence belongs to one of them: a card that is
+     reading says so instead of claiming there is no brand, and a read that failed says why */
+  startCard.appendChild(el('p', { class: 'hint', id: 'startHint', text: A.hint }));
   const sPlat = el('select', { id: 'startPlatform' }, (step('platform').choices || []).map(function (c) {
     return el('option', { value: c.id, text: c.label, selected: c.id === S.platform }); }));
   startCard.appendChild(field(step('platform').ask || 'Where does this post go?', sPlat));
@@ -982,10 +982,8 @@ function screenPiece() {
      so instead of passing for a new one. An aim that is not in the list can be added, under the main
      aim he is in, and it is kept for next time. */
   const aimStep = step('aim');
-  if (!S.aims) {
-    S.aims = { tree: (aimStep.aim_groups || []), aims: (aimStep.aims || []),
-               earlier: (aimStep.aim_earlier || []), loaded: !!aimStep.aim_loaded,
-               why: aimStep.aim_gate || '' };
+  if (!S.aims && A.phase !== 'reading') {
+    S.aims = { tree: A.tree, aims: A.aims, earlier: A.earlier, loaded: kitIn, why: A.why };
   }
   const sAim = el('input', { type: 'hidden', id: 'startAim' });
   const sAimId = el('input', { type: 'hidden', id: 'startAimId' });
@@ -3131,12 +3129,50 @@ async function loadBriefSet() {
   }
 }
 
+/* The aims have four states and the card says which one it is in: reading them now, loaded, nothing
+   loaded yet, or the read failed with its reason. A draw that lands in the middle of the read shows
+   "reading", never a closed card claiming there is no brand - he would be told something false
+   about his own folder. */
+function aimsHint(phase, why) {
+  if (phase === 'reading') return 'Reading the aims from the brand now. The four questions open as soon as they arrive.';
+  if (phase === 'failed') return 'The aims could not be read: ' + (why || 'the reason was not written down.');
+  if (phase === 'loaded') return 'Four questions, in order. The steps of this post come after them, and each one is written for it.';
+  return 'Closed: no brand kit is inside Rook yet, so there are no aims to pick from. Bring the chapters ' +
+         'in on the Strategy screen and this card opens.' + (why ? ' ' + why : '');
+}
+function aimsStateFrom(start) {
+  const steps = (start && start.steps) || [];
+  if (!steps.length) return { phase: 'reading', why: '', hint: aimsHint('reading', ''),
+                              tree: [], aims: [], earlier: [] };
+  const aimStep = steps.filter(function (x) { return x.id === 'aim'; })[0] || {};
+  const phase = aimStep.aim_loaded ? 'loaded' : 'none';
+  return { phase: phase, why: aimStep.aim_gate || '', hint: aimsHint(phase, aimStep.aim_gate || ''),
+           tree: aimStep.aim_groups || [], aims: aimStep.aims || [], earlier: aimStep.aim_earlier || [] };
+}
+function aimsStateFailed(why) {
+  const w = String(why || 'The aims could not be read.');
+  return { phase: 'failed', why: w, hint: aimsHint('failed', w), tree: [], aims: [], earlier: [] };
+}
+/* the suite drives the state machine itself, so the four sentences are proved without a window */
+window.rookAimsState = aimsStateFrom;
+
 async function loadLayers() {
-  S.layers = await api('layers', { piece_type: S.layerType || 'design post',
-                                   pid: (S.layerPiece && S.layerPiece.pid) || '' });
-  if (S.layers && S.layers.piece) S.layerPiece = S.layers.piece;
-  /* the four questions and their picks, in English, asked once and kept */
-  if (!S.start) S.start = await route('start', { action: 'steps' });
+  /* from here until the answer lands the card is reading, not closed */
+  if (!S.aimsState || S.aimsState.phase !== 'reading') S.aimsState = { phase: 'reading', why: '', tree: [], aims: [], earlier: [] };
+  try {
+    S.layers = await api('layers', { piece_type: S.layerType || 'design post',
+                                     pid: (S.layerPiece && S.layerPiece.pid) || '' });
+    if (S.layers && S.layers.piece) S.layerPiece = S.layers.piece;
+    /* the four questions and their picks, in English, asked once and kept */
+    if (!S.start) S.start = await route('start', { action: 'steps' });
+  } catch (e) {
+    S.aimsState = aimsStateFailed(e && e.message);
+    throw e;
+  }
+  S.aimsState = aimsStateFrom(S.start);
+  /* the picker is rebuilt from the answer that just arrived, never from the empty start a mid-load
+     draw saw */
+  S.aims = null;
   S.sources = await api('sources', {});
 }
 
@@ -3195,6 +3231,7 @@ async function loadKitFolder(folder) {
   S.kitLoaded = r;
   S.start = null;
   S.aims = null;
+  S.aimsState = { phase: 'reading', why: '', tree: [], aims: [], earlier: [] };
   S.layers = null;
   toast('The brand is loaded from that folder. The aims are read from it now.');
   if (S.screen === 'piece') await loadLayers();
