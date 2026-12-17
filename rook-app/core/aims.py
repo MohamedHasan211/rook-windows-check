@@ -23,6 +23,13 @@ can hold sub-aims, and the picker shows them as groups.
 
 The order is stable: the floor first, then his own, then the generated ones, each group in the order
 it was written, so the list does not move under his hand.
+
+One rule stands above all of that, and it is his: the brand belongs to the device. A fresh install
+with no kit has nothing in it and says so - it does not show the floor aims as though they were his.
+Loading a kit is what generates the working set. And a machine that holds one brand's aims does not
+mix another brand's into the picker: the generated aims of the loaded kit are the list, and the aims
+generated from an earlier kit are kept apart, in their own section, with the brand they came from,
+because his published pieces point at them.
 """
 import hashlib
 import json
@@ -58,6 +65,20 @@ def _norm(v):
 def aim_id(text):
     """A stable id for one aim: the same words are the same aim, whoever wrote them."""
     return 'am-' + hashlib.sha1(_norm(text).lower().encode('utf-8')).hexdigest()[:10]
+
+
+def kit_state(folder):
+    """Whether a brand kit is loaded on this machine, and which one.
+
+    The brand belongs to the device: no kit means no working set, so this decides whether there are
+    any aims at all."""
+    got = kit_id(folder)
+    got['loaded'] = bool(got.get('kit_sha'))
+    got['folder'] = str(folder or '')
+    if not got['loaded']:
+        got['why'] = ('No brand kit is loaded on this machine, so there are no aims yet. Loading a '
+                      'kit is what generates them.')
+    return got
 
 
 def kit_id(folder):
@@ -123,8 +144,25 @@ def _write(rows):
     os.replace(tmp, STORE)
 
 
-def _all():
-    """The floor first, then his own, then the generated ones, with no aim twice and no parent lost."""
+def _sha(kit):
+    """The fingerprint of the loaded kit, from a kit record, a folder, or a bare fingerprint."""
+    if isinstance(kit, dict):
+        if 'kit_sha' in kit:
+            return str(kit.get('kit_sha') or '')
+        return kit_state(kit.get('folder')).get('kit_sha') or ''
+    if kit and os.path.isdir(str(kit)):
+        return kit_state(kit).get('kit_sha') or ''
+    return str(kit or '')
+
+
+def _all(kit=None):
+    """The aims that belong to the loaded brand, with no aim twice and no parent lost.
+
+    No kit, no aims: the floor is the brand's floor, not a list that stands on its own. A generated
+    aim from another kit is not here at all - it belongs to that brand and is shown apart."""
+    ks = _sha(kit)
+    if not ks:
+        return []
     out, seen = [], set()
     for g in SEED:
         r = _row(g, FLOOR)
@@ -134,6 +172,8 @@ def _all():
     for want in (HIS, GENERATED, FLOOR):
         for r in stored:
             if r['source'] != want or r['id'] in seen:
+                continue
+            if want == GENERATED and r['kit_sha'] != ks:
                 continue
             out.append(r)
             seen.add(r['id'])
@@ -145,6 +185,26 @@ def _all():
             r['parent'] = ''
         if r['parent'] == r['id']:
             r['parent'] = ''
+    return out
+
+
+def earlier(kit=None):
+    """The generated aims that belong to another brand on this machine: kept, never deleted, and
+    shown apart with the brand they came from. A sub-aim of one of them sits under it; one whose main
+    aim belongs to the loaded brand stands on its own here, so nothing is mixed into the list."""
+    ks = _sha(kit)
+    if not ks:
+        return []
+    rows = _mark([r for r in _read() if r['source'] == GENERATED and r['kit_sha'] and r['kit_sha'] != ks],
+                 ks)
+    by_id = {r['id']: r for r in rows}
+    out = []
+    for r in rows:
+        if r['parent'] in by_id and r['parent'] != r['id']:
+            continue
+        g = dict(r)
+        g['children'] = [c for c in rows if c['parent'] == r['id'] and c['id'] != r['id']]
+        out.append(g)
     return out
 
 
@@ -162,9 +222,16 @@ def _mark(rows, current_sha=''):
     return out
 
 
-def tree(current_sha=''):
-    """The picker's groups: each main aim with the sub-aims under it."""
-    rows = _mark(_all(), current_sha)
+def tree(kit=None):
+    """The picker's groups: each main aim with the sub-aims under it, and the gate in front of them.
+
+    With no kit loaded there are no groups at all, and the reason comes back with them: a fresh
+    install says it has nothing rather than showing aims that are not his brand's."""
+    ks = _sha(kit)
+    if not ks:
+        return {'ok': True, 'loaded': False, 'groups': [], 'earlier': [],
+                'why': kit_state(kit if isinstance(kit, dict) else {'folder': kit}).get('why')}
+    rows = _mark(_all(kit), ks)
     mains = [r for r in rows if not r['parent']]
     kids = {}
     for r in rows:
@@ -176,12 +243,13 @@ def tree(current_sha=''):
         g['children'] = kids.get(m['id'], [])
         out.append(g)
     # a sub-aim whose parent is there always shows under it, so nothing is lost from the picker
-    return out
+    return {'ok': True, 'loaded': True, 'groups': out, 'earlier': earlier(kit), 'why': ''}
 
 
-def all_aims(current_sha=''):
-    """Every aim, flat, each one carrying the name of the main aim it sits under."""
-    rows = _mark(_all(), current_sha)
+def all_aims(kit=None):
+    """Every aim of the loaded brand, flat, each one carrying the name of the main aim it sits under."""
+    ks = _sha(kit)
+    rows = _mark(_all(kit), ks)
     names = {r['id']: r['aim'] for r in rows}
     out = []
     for r in rows:
@@ -191,10 +259,10 @@ def all_aims(current_sha=''):
     return out
 
 
-def find(aim='', ident='', current_sha=''):
+def find(aim='', ident='', kit=None):
     """The entry for this aim or id, or None. Case and spacing are not the difference between two."""
     want = _norm(aim).lower()
-    for r in all_aims(current_sha):
+    for r in all_aims(kit):
         if ident and r['id'] == ident:
             return r
         if want and r['aim'].lower() == want:
@@ -202,11 +270,11 @@ def find(aim='', ident='', current_sha=''):
     return None
 
 
-def search(q='', current_sha=''):
+def search(q='', kit=None):
     """Every aim whose words all appear in the query, in any order, with its group. An empty query is
     the whole list."""
     words = WORD.findall(_norm(q).lower())
-    rows = all_aims(current_sha)
+    rows = all_aims(kit)
     if not words:
         return rows
     out = []
@@ -217,42 +285,52 @@ def search(q='', current_sha=''):
     return out
 
 
-def add(aim, parent='', current_sha=''):
+def add(aim, parent='', kit=None):
     """Keep an aim he typed, under a main aim when he says which. The same aim twice is the one aim
-    already there, not a second row."""
+    already there, not a second row.
+
+    With no kit loaded there is no list to add to: the working set is generated from the kit, and an
+    aim kept in front of a list that does not exist is how a fresh install starts with a leftover."""
+    if not _sha(kit):
+        return {'ok': False, 'loaded': False,
+                'why': kit_state(kit if isinstance(kit, dict) else {'folder': kit}).get('why')}
     text = _norm(aim)
     if not text:
         return {'ok': False, 'why': 'An aim with no words in it was not kept.'}
     if len(text) > MAX_LEN:
         return {'ok': False, 'why': 'That aim is %d characters; the list keeps aims up to %d.'
                                     % (len(text), MAX_LEN)}
-    there = find(text, current_sha=current_sha)
+    there = find(text, kit=kit)
     if there:
         return {'ok': True, 'kept': False, 'aim': there['aim'], 'entry': there,
-                'tree': tree(current_sha), 'aims': all_aims(current_sha),
+                'tree': tree(kit)['groups'], 'aims': all_aims(kit),
                 'why': 'That aim is already in the list.'}
-    par = find(aim=str(parent or ''), ident=str(parent or ''), current_sha=current_sha) if parent else None
+    par = find(aim=str(parent or ''), ident=str(parent or ''), kit=kit) if parent else None
     if par and par['parent']:
-        par = find(ident=par['parent'], current_sha=current_sha)   # a group is one level deep
+        par = find(ident=par['parent'], kit=kit)   # a group is one level deep
     rows = _read()
     rows.append(_row(text, HIS, (par or {}).get('id') or '', '', '',
                      time.strftime('%Y-%m-%d')))
     _write(rows)
-    got = find(text, current_sha=current_sha)
+    got = find(text, kit=kit)
     return {'ok': True, 'kept': True, 'aim': text, 'entry': got,
-            'tree': tree(current_sha), 'aims': all_aims(current_sha)}
+            'tree': tree(kit)['groups'], 'aims': all_aims(kit)}
 
 
-def add_generated(rows, kit=None, parent='', current_sha=''):
+def add_generated(rows, kit=None, parent=''):
     """Keep aims the model generated from the brand. Not wired to a model: this is the door it will
     come through, and the record it leaves - which kit, and under which main aim.
 
-    A generated aim that is already there is not written twice, and an aim he wrote himself is never
-    turned into a generated one."""
-    kit = kit or {}
-    kit_name = str(kit.get('kit') or '')
-    kit_sha = str(kit.get('kit_sha') or '')
-    have = _all()
+    A generated aim that is already there is not written twice, an aim he wrote himself is never turned
+    into a generated one, and with no kit loaded nothing is generated at all."""
+    got_kit = kit if isinstance(kit, dict) else kit_state(kit)
+    kit_name = str(got_kit.get('kit') or '')
+    kit_sha = str(got_kit.get('kit_sha') or '')
+    if not kit_sha:
+        return {'ok': False, 'loaded': False, 'kept': [], 'count': 0,
+                'why': got_kit.get('why') or ('No brand kit is loaded, so there is nothing to '
+                                              'generate aims from.')}
+    have = _all(got_kit)
     kept, skipped = [], []
     for item in rows or []:
         text = _norm(item.get('aim') if isinstance(item, dict) else item)
@@ -271,13 +349,13 @@ def add_generated(rows, kit=None, parent='', current_sha=''):
     if kept:
         _write(_read() + kept)
     return {'ok': True, 'kept': kept, 'skipped': skipped, 'count': len(kept),
-            'tree': tree(current_sha)}
+            'tree': tree(got_kit)['groups'], 'earlier': earlier(got_kit)}
 
 
-def pick(ident='', aim='', current_sha=''):
-    """The aim he picked, stamped with when he picked it. A generated aim keeps its parent and the
-    kit it came from: picking it does not turn it into one of his own words."""
-    got = find(aim=aim, ident=ident, current_sha=current_sha)
+def pick(ident='', aim='', kit=None):
+    """The aim he picked, stamped with when he picked it. A generated aim keeps its parent and the kit
+    it came from: picking it does not turn it into one of his own words."""
+    got = find(aim=aim, ident=ident, kit=kit)
     if not got:
         return {'ok': False, 'why': 'That aim is not in the list, so nothing was picked.'}
     rows = _read()
@@ -291,18 +369,24 @@ def pick(ident='', aim='', current_sha=''):
         seen.add(r['id'])
         keep.append(r)
     _write(list(reversed(keep)))
-    got = find(ident=got['id'], current_sha=current_sha)
+    got = find(ident=got['id'], kit=kit)
     return {'ok': True, 'entry': got}
 
 
-def state(current_sha=''):
-    rows = all_aims(current_sha)
-    groups = tree(current_sha)
+def state(kit=None):
+    """The card: whether a kit is loaded, what the list holds, and what is kept apart from another
+    brand."""
+    ks = _sha(kit)
+    loaded = bool(ks)
+    rows = all_aims(kit)
+    groups = tree(kit)
     counts = {FLOOR: 0, HIS: 0, GENERATED: 0}
     for r in rows:
         counts[r['source']] = counts.get(r['source'], 0) + 1
-    return {'ok': True, 'count': len(rows), 'mains': len(groups), 'counts': counts,
-            'stale': sum(1 for r in rows if r['stale']),
-            'aims': rows, 'tree': groups,
-            'why': 'The goal words the brief already uses, the aims he added, and the aims generated '
-                   'from the brand. Nothing else is in the list.'}
+    return {'ok': True, 'loaded': loaded, 'count': len(rows), 'mains': len(groups['groups']),
+            'counts': counts, 'aims': rows, 'tree': groups['groups'],
+            'earlier': groups['earlier'], 'earlier_count': len(groups['earlier']),
+            'stale': 0 if not loaded else sum(1 for r in rows if r['stale']),
+            'why': (groups['why'] or
+                    'The goal words the brief already uses, the aims he added, and the aims generated '
+                    'from the loaded brand. Nothing else is in the list.')}

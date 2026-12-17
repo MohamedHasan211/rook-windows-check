@@ -67,7 +67,7 @@ def choices(platforms=None, pillars=None, renderings=None):
     return {'platform': plats, 'type': types, 'subject': subjects, 'topic': topics}
 
 
-def steps(platforms=None, pillars=None, renderings=None, aims=None, aim_groups=None):
+def steps(platforms=None, pillars=None, renderings=None, aim_state=None):
     """The four questions, in order, each with the picks it takes and the sentence that explains it."""
     ch = choices(platforms, pillars, renderings)
     out = []
@@ -81,13 +81,18 @@ def steps(platforms=None, pillars=None, renderings=None, aims=None, aim_groups=N
             # the aim is picked from a list he can search, not typed from nothing, and the list is
             # carried with the question so the screen paints it without another call
             step['free_text'] = True
-            step['picker'] = {'search': True, 'add': True}
-            if aims is None or aim_groups is None:
+            if aim_state is None:
                 import aims as aim_list
-                aims = aim_list.all_aims() if aims is None else aims
-                aim_groups = aim_list.tree() if aim_groups is None else aim_groups
-            step['aims'] = list(aims)
-            step['aim_groups'] = list(aim_groups)
+                aim_state = aim_list.state()
+            # no kit, no aims: the working set is generated from the brand, so a fresh install says it
+            # has nothing instead of showing a list that is not his brand's
+            step['aims'] = list(aim_state.get('aims') or [])
+            step['aim_groups'] = list(aim_state.get('tree') or [])
+            step['aim_earlier'] = list(aim_state.get('earlier') or [])
+            step['aim_loaded'] = bool(aim_state.get('loaded'))
+            step['aim_gate'] = '' if aim_state.get('loaded') else (aim_state.get('why') or '')
+            step['picker'] = {'search': True, 'add': bool(aim_state.get('loaded')),
+                              'loaded': bool(aim_state.get('loaded'))}
         out.append(step)
     return out
 
@@ -102,13 +107,20 @@ def check(answers):
     return None
 
 
-def begin(answers, platforms=None, pillars=None, renderings=None):
+def begin(answers, platforms=None, pillars=None, renderings=None, aim_state=None):
     """Open the piece this post needs, and say how many steps it has.
 
     A piece is not opened on a guess: the answer that is missing comes back with the question that
     asks for it, and nothing is created until all four are there.
     """
     answers = answers or {}
+    # no kit, no aims, so there is nothing to pick and no post to open: the working set is generated
+    # from the brand, and a fresh install says it has nothing rather than opening a piece on a guess
+    if aim_state is not None and not aim_state.get('loaded'):
+        return {'ok': False, 'loaded': False,
+                'missing': {'field': 'aim', 'ask': 'What should this post do?'},
+                'why': aim_state.get('why') or ('No brand kit is loaded, so there are no aims to pick '
+                                                'from yet.')}
     missing = check(answers)
     if missing:
         return {'ok': False, 'missing': missing,
@@ -130,6 +142,8 @@ def begin(answers, platforms=None, pillars=None, renderings=None):
                             aim=aim, subject=aim,
                             aim_id=str(answers.get('aim_id') or '').strip(),
                             aim_parent=str(answers.get('aim_parent') or '').strip(),
+                            kit=str(answers.get('kit') or '').strip(),
+                            kit_sha=str(answers.get('kit_sha') or '').strip(),
                             pillar_name=subjects.get(pillar, ''),
                             topic_name=labels.get(topic, ''))
     piece_state.save(piece)
