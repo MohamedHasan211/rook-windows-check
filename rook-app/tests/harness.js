@@ -146,7 +146,10 @@ function makeHome(fixture) {
 /* ---------- start, drive, stop ---------- */
 async function boot(opts) {
   opts = opts || {};
-  const appDir = opts.appDir || makeAppDir(opts.mutate);
+  /* a test may hand in the app's own executable - the packaged Rook.exe - instead of this repo's
+     Electron plus a folder: the window the person sees is the one that gets captured */
+  const exe = opts.exe || ELECTRON;
+  const appDir = opts.exe ? (opts.appDir || null) : (opts.appDir || makeAppDir(opts.mutate));
   /* a test may hand in a home it made earlier, or the path of one: a bare path used to leave every
      path below it undefined, and the app fell back to the real profile of whoever ran the suite */
   let home = opts.home;
@@ -160,7 +163,8 @@ async function boot(opts) {
   }
   home = home || makeHome(opts.fixture);
   const port = nextPort++;
-  const args = [appDir, '--no-sandbox', '--remote-debugging-port=' + port].concat(opts.args || []);
+  const args = (appDir ? [appDir] : []).concat(['--no-sandbox', '--remote-debugging-port=' + port],
+    opts.args || []);
   /* every place this platform's Electron and python look for a home points at the test's folder, so
      a test never reads or writes the real profile of whoever is running the suite */
   const env = Object.assign({}, process.env, {
@@ -171,7 +175,7 @@ async function boot(opts) {
     XDG_CONFIG_HOME: path.join(home.home, '.config'),
     DISPLAY: process.env.ROOK_TEST_DISPLAY || process.env.DISPLAY || ':95'
   });
-  const proc = spawn(ELECTRON, args, { env: env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  const proc = spawn(exe, args, { env: env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   let out = '';
   proc.stdout.on('data', function (d) { out += d; });
   proc.stderr.on('data', function (d) { out += d; });
@@ -259,7 +263,12 @@ async function boot(opts) {
       await new Promise(function (r) { setTimeout(r, 200); });
     }
   }
-  return { appDir: appDir, home: home, port: port, proc: proc, exited: exited, js: js, waitFor: waitFor,
+  async function shot(params) {
+    const r = await ws.send({ method: 'Page.captureScreenshot', params: Object.assign({ format: 'png' }, params || {}) });
+    return (r.result && r.result.data) || '';
+  }
+  return { appDir: appDir, exe: exe, home: home, port: port, proc: proc, exited: exited, js: js,
+           waitFor: waitFor, shot: shot,
            targets: targets, attach: attach, close: close, output: function () { return out; } };
 }
 
@@ -297,8 +306,9 @@ function pageApi(c, target) {
       await new Promise(function (r) { setTimeout(r, 200); });
     }
   }
-  async function shot() {
-    const r = await c.send({ method: 'Page.captureScreenshot', params: { format: 'png' } });
+  /* the whole window, or one part of the page: params carries the clip and captureBeyondViewport */
+  async function shot(params) {
+    const r = await c.send({ method: 'Page.captureScreenshot', params: Object.assign({ format: 'png' }, params || {}) });
     return (r.result && r.result.data) || '';
   }
   return {
