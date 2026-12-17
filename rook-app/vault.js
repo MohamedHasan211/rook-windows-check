@@ -234,8 +234,8 @@ function run(op, opts) {
         return finish({ ok: false, why: 'the vault answered nothing it could read',
                         code: typeof code === 'number' ? code : -1 });
       }
-      /* السكربت بيقول نوع الخطأ في step لما يفشل. من غيرها الرسالة تبقى «مش قادر أوصل
-         للخزنة» ومش بنعرف ليه، وده اللي حصل على PowerShell 5.1. */
+      /* the script names the call it failed in `step`. Without it the message is only 'the vault
+         could not be reached' and says nothing about why, which is what happened on PowerShell 5.1. */
       if (parsed && parsed.ok === false && parsed.step && String(parsed.why || '').indexOf(parsed.step) < 0) {
         parsed = Object.assign({}, parsed, { why: String(parsed.why || 'the vault could not be reached') + ' (' + parsed.step + ')' });
       }
