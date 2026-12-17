@@ -64,7 +64,7 @@ try { console.log('[start] renderer script started'); } catch (e) {}
 const S = { version: null, state: null, screen: 'today', lang: 'eg_ar', platform: 'instagram',
             brief: null, briefs: null, pieceCount: 1, check: null, update: null, draftCheck: null,
             piece: { pillar: null, topic: null, shape: 'post',
-            colors: [], published: false }, notify: null, gate: null, layerPiece: null };
+            colors: [], published: false }, notify: null, gate: null, layerPiece: null, start: null };
 
 function el(tag, attrs, kids) {
   const n = document.createElement(tag);
@@ -889,6 +889,52 @@ function screenPiece() {
     }
   }
   lc.appendChild(body);
+  /* The way in: he wants to write a post, so the tool asks four plain questions in order and opens
+     the piece that post needs. Nothing here spends anything and nothing here needs the network. */
+  const startCard = el('div', { class: 'card', id: 'startCard' });
+  startCard.appendChild(el('h2', { text: 'Write a post' }));
+  const steps = (S.start && S.start.steps) || [];
+  const step = function (id) { return steps.filter(function (x) { return x.id === id; })[0] || {}; };
+  startCard.appendChild(el('p', { class: 'hint', id: 'startHint', text:
+    'Four questions, in order. The steps of this post come after them, and each one is written for it.' }));
+  const sPlat = el('select', { id: 'startPlatform' }, (step('platform').choices || []).map(function (c) {
+    return el('option', { value: c.id, text: c.label, selected: c.id === S.platform }); }));
+  startCard.appendChild(field(step('platform').ask || 'Where does this post go?', sPlat));
+  const sType = el('select', { id: 'startType' }, (step('type').choices || []).map(function (c) {
+    return el('option', { value: c.id, text: c.label + ' · ' + c.layers + ' steps',
+                          selected: c.id === S.layerType }); }));
+  startCard.appendChild(field(step('type').ask || 'What kind of post is it?', sType));
+  const sAim = el('input', { type: 'text', id: 'startAim',
+                              placeholder: 'One sentence, in your own words' });
+  startCard.appendChild(field(step('aim').ask || 'What should this post do?', sAim));
+  const sTopic = el('select', { id: 'startTopic' }, (step('topic').choices || []).map(function (c) {
+    return el('option', { value: c.id, text: c.label }); }));
+  startCard.appendChild(field(step('topic').ask || 'What is it about?', sTopic));
+  startCard.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'startIdeas',
+    onclick: async function () {
+      const r = await api('start', { action: 'ideas' });
+      (r.ideas || []).forEach(function (idea) {
+        sTopic.appendChild(el('option', { value: idea.topic, text: idea.text }));
+      });
+      if ((r.ideas || []).length) {
+        sTopic.value = r.ideas[0].topic;
+        toast('Ideas added to the list. Pick one.');
+      } else {
+        toast('No ideas yet: no topic in the record has an English wording.');
+      }
+    } }, ['Give me ideas']));
+  startCard.appendChild(el('button', { class: 'btn', type: 'button', id: 'startGo',
+    onclick: async function () {
+      const r = await api('start', { action: 'begin', platform: sPlat.value, type: sType.value,
+                                     aim: sAim.value, topic: sTopic.value });
+      if (!r.ok) { toast(r.why || 'One answer is missing.'); return; }
+      S.layerPiece = r.piece;
+      S.layerType = r.type;
+      await loadLayers();
+      render();
+      toast('The piece is open: ' + r.layers + ' steps. The first one is ready to copy.');
+    } }, ['Start this post']));
+  c.appendChild(startCard);
   c.appendChild(lc);
 
   /* consent is the permission, not a courtesy: with nothing recorded the piece is not stamped,
@@ -2382,6 +2428,8 @@ async function loadLayers() {
   S.layers = await api('layers', { piece_type: S.layerType || 'design post',
                                    pid: (S.layerPiece && S.layerPiece.pid) || '' });
   if (S.layers && S.layers.piece) S.layerPiece = S.layers.piece;
+  /* the four questions and their picks, in English, asked once and kept */
+  if (!S.start) S.start = await api('start', { action: 'steps' });
 }
 
 async function loadBrief() {

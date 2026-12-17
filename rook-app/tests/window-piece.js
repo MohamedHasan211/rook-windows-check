@@ -126,6 +126,65 @@ function say(line) { console.log(line); }
     fs.writeFileSync(out, Buffer.from(data, 'base64'));
     say('screenshot: ' + out + ' (' + fs.statSync(out).size + ' bytes, clip ' + JSON.stringify(clip) + ')');
     say('RESULT: the Piece screen opened a piece and its first layer card carries that piece\'s prompt.');
+
+    /* ---- the way in: the "Write a post" card, drawn, with its four questions ---- */
+    const startRow = await app.waitFor("!!document.querySelector('#startCard')", 30000);
+    if (!startRow) {
+      say('FAIL: the Piece screen drew no "Write a post" card');
+      say(String(await app.js('(document.body && document.body.innerText || "").slice(-1200)')));
+      process.exit(1);
+    }
+    const asks = await app.js(
+      "(function () { const c = document.querySelector('#startCard');" +
+      "const labels = [].slice.call(c.querySelectorAll('label')).map(function (l) { return l.innerText.trim(); });" +
+      "const ids = ['startPlatform', 'startType', 'startAim', 'startTopic'];" +
+      "return { labels: labels, drawn: ids.filter(function (i) { return !!document.getElementById(i); })," +
+      " platformChoices: (document.querySelector('#startPlatform') || { options: [] }).options.length," +
+      " typeChoices: (document.querySelector('#startType') || { options: [] }).options.length," +
+      " topicChoices: (document.querySelector('#startTopic') || { options: [] }).options.length," +
+      " hasIdeas: !!document.querySelector('#startIdeas'), hasGo: !!document.querySelector('#startGo')," +
+      " hint: (document.querySelector('#startHint') || {}).innerText || '' }; })()");
+    say('start card: ' + JSON.stringify(asks));
+    if (!asks || asks.drawn.length !== 4 || !asks.hasIdeas || !asks.hasGo) {
+      say('FAIL: the card is missing one of the four questions, the ideas button or the start button');
+      process.exit(1);
+    }
+
+    async function shootCard(file, label) {
+      const c = await app.js(
+        "(function () { const card = document.querySelector('#startCard'); if (!card) return null;" +
+        "card.scrollIntoView({ block: 'start' });" +
+        "const a = card.getBoundingClientRect();" +
+        "return { x: Math.max(0, a.left + window.scrollX - 10), y: Math.max(0, a.top + window.scrollY - 10)," +
+        " width: Math.min(document.documentElement.scrollWidth, a.width + 20), height: a.height + 20, scale: 1 }; })()");
+      if (!c || !c.width || !c.height) return null;
+      const png = await app.shot({ clip: c, captureBeyondViewport: true });
+      if (!png) return null;
+      fs.writeFileSync(file, Buffer.from(png, 'base64'));
+      say('screenshot: ' + label + ' ' + file + ' (' + fs.statSync(file).size + ' bytes)');
+      return file;
+    }
+
+    const startPng = out.replace(/piece/, 'start');
+    const shot1 = await shootCard(startPng, 'the Write a post card');
+    if (!shot1) {
+      say('FAIL: the Write a post card could not be captured');
+      process.exit(1);
+    }
+
+    const before = asks.topicChoices;
+    await app.js("(() => { const b = document.querySelector('#startIdeas'); if (b) b.click(); return 1; })()");
+    const ideas = await app.waitFor(
+      "(function () { const t = document.querySelector('#startTopic');" +
+      "return t && t.options.length > " + before + " ? [].slice.call(t.options).map(function (o) { return o.text; }) : 0; })()",
+      20000);
+    say('ideas: ' + (ideas ? JSON.stringify(ideas.slice(0, 6)) : 'none arrived in the topic pick'));
+    if (ideas) {
+      const shot2 = await shootCard(out.replace(/piece/, 'start-ideas'), 'the card after Give me ideas');
+      if (!shot2) say('(the card could not be captured a second time)');
+    }
+    say('RESULT: the Write a post card is drawn with its four questions' +
+        (ideas ? ', and Give me ideas fills the topic pick.' : ', but Give me ideas put nothing in the topic pick.'));
   } finally {
     app.close();
   }

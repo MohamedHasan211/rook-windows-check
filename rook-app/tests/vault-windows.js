@@ -64,8 +64,10 @@ function filesUnder(root) {
 
   const list = await vault.list();
   const row = (list.items || []).filter(function (i) { return i.platform === PLATFORM; })[0];
-  ok(!!row, 'the name comes back in the list');
-  ok(!!row && row.username === ACCOUNT, 'the account name comes back in the list');
+  /* the list's own reason, so a failure here says why and not only that */
+  const listWhy = list.ok === false ? ('list said: ' + list.why) : ('list items: ' + JSON.stringify(list.items || []));
+  ok(!!row, 'the name comes back in the list', listWhy);
+  ok(!!row && row.username === ACCOUNT, 'the account name comes back in the list', listWhy);
   ok(JSON.stringify(list).indexOf(SECRET) === -1, 'the list carries no value');
 
   const got = await vault.get(PLATFORM);

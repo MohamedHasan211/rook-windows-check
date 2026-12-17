@@ -259,6 +259,23 @@ One prompt for a whole piece is "all the ingredients in one pot". The recipe is 
 
 Therefore: a piece is not one prompt. It is one prompt per layer, plus an assembly prompt that says what gets collected and how. `main → him, 16 Dec 20:28`
 
+### 3.7 The way in, the brand, and the plain words
+
+Six things he said on 17 December at 15:04, in his own words where the record has them:
+
+1. **Not a template.** «انا عايز اكتب بوست فبدخل، تطلع لي ٢٤ لاير، بس دي مش ثابتة، فيها اختيارات كثيرة ومتجددة». He posts ten to fifteen times a day with a different aim each time, so the way in follows the post.
+2. **The entry is his sentence.** He wants to write a post; then the tool asks, plainly, what this post is for: platform, type, aim, topic, then the steps that piece needs.
+3. **Topics when he has none**, and it must work with the network off - he closed it and worked with the tool alone.
+4. **The brand is the first rule.** «الاداة بتتبع فيها البراند بتاعك ودي اهم قاعده في الاداة كلها». One folder is one brand, so a second brand or a second laptop is one step.
+5. **English only, everywhere.** «مش عايز كلمة واحدة عربي في روك».
+6. **The vocabulary is why he said «مش فاهم»**: pillar, goal, where you stand. «لو واحد جاهل في البراندينج يقدر يتعامل مع الاداة ويبني البراند بتاعه».
+
+**Built.** `/api/start` and `core/start_flow.py`: the four questions in order, every pick in English (his own Arabic titles are never shown - a topic with no English wording says so), a missing answer coming back as the plain question that asks for it, and a piece opened only when all four are there. `core/plain_words.py`: one entry per trade word, the plain word and the plain question; it rewrites what the screen shows and never the layer's rule or question in the prompt, because those are the standard. `core/topics.py`: ideas composed offline from the month's theme and his own topics, the same list twice. `core/brand_kit.py`: a folder with a `brand.json` is one brand; `brand()` reads that folder once it is loaded, and every prompt written for a piece carries one line: `Brand: <name>`. `main → builder, 17 Dec 15:04`
+
+**Proven.** `tests/py/test_start_flow.py`: the four questions in order and in plain words; every pick in English across all 87 types and all his topics; a missing answer refused with its own question and nothing opened; the four answers opening a piece whose prompt carries his aim; ideas that are offline (no network import in the module), identical twice, and different under a different theme; a kit folder loaded, a folder without a `brand.json` refused with the reason, and two kits changing the brand line in the prompt; and all 1,762 layer names and questions losing the trade words when the screen prints them. `built and run, 17 Dec`
+
+**Not built, said plainly.** The rest of the screen still carries trade words in places - the published-piece card still says "Pillar" and the month card has its own wording - so point 6 is done for the way in and the layer cards, not for every screen. The month's theme has no screen of its own: the ideas read it from the config, and nothing sets it there yet. The platform is asked twice: once for the piece and once on the way in. `main → builder, 17 Dec 15:04`
+
 ---
 
 ## §4 Provenance: where a rule comes from

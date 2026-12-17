@@ -862,6 +862,10 @@ test('layers: every prompt says it is this layer, names one action, and its ques
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_layer_role.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
 });
+test('start: four plain questions in English, ideas offline, and one brand folder every prompt reads', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_start_flow.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
 test('layers: the screen loads the prompt for the open piece, records an answer, and spends nothing', function () {
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_layer_screen.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
