@@ -2618,6 +2618,12 @@ def brief_set(count=1, platform=None, lang=None, shape=None):
             'short_note': note, 'why': '', 'mix_is_default': mix_is_default}
 
 
+def _source_for():
+    """The lookup the prompt uses for its material slot: the passage that answers a rule, or nothing."""
+    import sources
+    return sources.passage_for
+
+
 def _memory(piece=None):
     """What he published and what came back, for the prompt: the pieces near this one when there is a
     piece, and his whole record when there is not."""
@@ -4399,7 +4405,8 @@ def dispatch(path, payload):
         # answers the layers above settled; with none they carry the layer's rule and say so
         _pid = (payload.get('pid') or '').strip()
         _piece = piece_state.load(_pid) if _pid else None
-        res = layer_prompts.prompts_for(want, piece=_piece, brand=_brand_line(), memory=_memory())
+        res = layer_prompts.prompts_for(want, piece=_piece, brand=_brand_line(), memory=_memory(),
+                                        source_for=_source_for())
         res['piece'] = _piece
         # the pick, with the platform and the layer count, so a list of 45 can be grouped by
         # where the piece goes rather than read as one long alphabet
@@ -4492,7 +4499,8 @@ def dispatch(path, payload):
         if pid and not piece:
             return _json_passthrough({'ok': False, 'why': 'No piece %r is open.' % pid})
         want_type = (payload.get('piece_type') or (piece or {}).get('piece_type') or '').strip()
-        r = layer_prompts.prompts_for(want_type, piece=piece, brand=_brand_line(), memory=_memory(piece))
+        r = layer_prompts.prompts_for(want_type, piece=piece, brand=_brand_line(), memory=_memory(piece),
+                                      source_for=_source_for())
         if not r.get('ok'):
             return _json_passthrough(r)
         ids = [L['id'] for L in (layer_prompts.layers.table_for(want_type) or {}).get('layers') or []]
@@ -4543,6 +4551,22 @@ def dispatch(path, payload):
         kit = brand_kit.load(_folder) if _folder else {'ok': False, 'why': 'No brand folder is loaded yet.'}
         return _json_passthrough({'ok': bool(kit.get('ok')), 'folder': _folder,
                                   'summary': brand_kit.summary(kit)})
+
+    if path == '/api/sources':
+        # the material: a page or a file in, with its hash, its date and who wrote it; the passage that
+        # answers a rule out; and a fetch that reads robots.txt before it reads the page
+        import sources
+        action = str(payload.get('action') or 'state').strip()
+        if action == 'add':
+            return _json_passthrough(sources.add_text(payload.get('text'), payload.get('url'),
+                                                      payload.get('title'), payload.get('author'),
+                                                      payload.get('read_on'), 'file'))
+        if action == 'fetch':
+            return _json_passthrough(sources.fetch(payload.get('url'), payload.get('title'),
+                                                   payload.get('author')))
+        if action == 'search':
+            return _json_passthrough({'ok': True, 'passages': sources.search(payload.get('query') or '')})
+        return _json_passthrough(dict(sources.state(), ok=True))
 
     if path == '/api/layer-behavior':
         # the behavioral half: the prompt as generated, put to a model, and the reply read. The key

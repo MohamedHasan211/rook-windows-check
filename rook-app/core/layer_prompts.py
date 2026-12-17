@@ -175,7 +175,25 @@ STANDARD = ('The rule in part 3 and the question in part 1 are the standard: the
             'rewrite, and an answer that only restates them is not an answer.')
 
 
-def piece_block(table, layer, piece, declared=None, brand=None, memory=None):
+def _material(source):
+    """The material slot: the passage that answers this layer's rule, with its source beside it.
+
+    It belongs to the rule, not to the piece, so it is printed with or without a piece open. With
+    nothing in the store that answers the rule, it says so: the nearest paragraph is not the answer.
+    """
+    out = ['   What the material says, with its source:']
+    if source:
+        import sources
+        out.append('     \u201c%s\u201d' % re.sub(r'\s+', ' ', str(source.get('text') or ''))[:600])
+        out.append('     Source: %s' % sources.source_line(source))
+        out.append('     This is quoted, not written here. If it does not answer the rule in part 3, say '
+                   'so and do not use it.')
+    else:
+        out.append('     Nothing in the store answers this layer\u2019s rule, so the rule is all there is.')
+    return out
+
+
+def piece_block(table, layer, piece, declared=None, brand=None, memory=None, source=None):
     """What this piece is, and what the layers above it already settled.
 
     This is the part that makes a prompt belong to one piece. The table's rule and question are the
@@ -185,11 +203,11 @@ def piece_block(table, layer, piece, declared=None, brand=None, memory=None):
     the gap.
     """
     if not piece:
-        return ['THIS PIECE',
-                '   No piece is open, so this prompt is the layer\u2019s rule and nothing about a piece. '
-                'Open a piece - its type, platform, pillar and topic - and this section carries them, '
-                'with the answers the earlier layers settled.',
-                '   ' + STANDARD]
+        return (['THIS PIECE',
+                 '   No piece is open, so this prompt is the layer\u2019s rule and nothing about a piece. '
+                 'Open a piece - its type, platform, pillar and topic - and this section carries them, '
+                 'with the answers the earlier layers settled.']
+                + _material(source) + ['   ' + STANDARD])
     L = ['THIS PIECE, AS IT STANDS']
     # the brand is the first rule of the tool, so every prompt written for a piece carries it: one
     # line, read from the kit he loaded, never restated from memory
@@ -250,16 +268,11 @@ def piece_block(table, layer, piece, declared=None, brand=None, memory=None):
         else:
             L.append('     Nothing yet: no earlier piece for this subject has its words on record.')
         L.append('   What the numbers say, and what they do not:')
-        if memory.get('best') and memory.get('weakest'):
-            L.append('     %s' % memory['note'])
-            b, w = memory['best'], memory['weakest']
-            L.append('     Did better: %s (%s), %s %s.' % (b['pid'], b.get('ts') or 'no date',
-                                                           memory['measure'], b['rate']))
-            L.append('     Did weakest: %s (%s), %s %s.' % (w['pid'], w.get('ts') or 'no date',
-                                                             memory['measure'], w['rate']))
-            L.append('     Do not write that one did better because of anything: nothing here says why.')
-        else:
-            L.append('     %s' % (memory.get('why') or 'No numbers to compare.'))
+        # the module writes these lines and is held to the cause guard; his own lines above are
+        # quoted and nothing checks them
+        for line in piece_memory.module_lines(memory):
+            L.append('     %s' % line)
+    L.extend(_material(source))
     L.append('   ' + STANDARD)
     return L
 
@@ -271,7 +284,8 @@ def _def(field, value):
     return m.group(1).strip() if m else text
 
 
-def layer_prompt(table, layer, declared=None, thin=None, piece=None, brand=None, memory=None):
+def layer_prompt(table, layer, declared=None, thin=None, piece=None, brand=None, memory=None,
+                 source_for=None):
     p = layer.get('prompt') or {}
     reads = _reads(layer, table, declared)
     n = [L['id'] for L in table['layers']].index(layer['id']) + 1
@@ -285,7 +299,13 @@ def layer_prompt(table, layer, declared=None, thin=None, piece=None, brand=None,
     L.append('')
     L.extend(role_block(table, layer, n, len(table['layers'])))
     L.append('')
-    L.extend(piece_block(table, layer, piece, declared, brand, memory))
+    _src = None
+    if source_for:
+        try:
+            _src = source_for(str(p.get('rule') or ''))
+        except Exception:  # noqa: BLE001
+            _src = None
+    L.extend(piece_block(table, layer, piece, declared, brand, memory, _src))
     L.append('')
     L.append('1. WHAT IT PRODUCES')
     L.append('   The question it answers: %s' % p.get('role'))
@@ -403,7 +423,8 @@ def assembly_prompt(table):
     return '\n'.join(L)
 
 
-def prompts_for(piece_type, directory=None, piece=None, brand=None, memory=None):
+def prompts_for(piece_type, directory=None, piece=None, brand=None, memory=None,
+                source_for=None):
     """Every layer prompt for a type, then the assembly prompt. A refused table gives none."""
     table = layers.table_for(piece_type, directory)
     if table is None:
@@ -421,7 +442,8 @@ def prompts_for(piece_type, directory=None, piece=None, brand=None, memory=None)
             states.append({'id': L['id'], 'name': L.get('name'), 'state': st['state'],
                            'blocks': st['blocks'], 'why': st['why']})
     return {'ok': True, 'piece_type': table.get('piece_type'),
-            'prompts': [layer_prompt(table, L, declared, thin, piece, brand, memory) for L in table['layers']],
+            'prompts': [layer_prompt(table, L, declared, thin, piece, brand, memory, source_for)
+                        for L in table['layers']],
             'thin': thin,
             'assembly': assembly_prompt(table), 'layers': len(table['layers']),
             'states': states,

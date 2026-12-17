@@ -58,6 +58,34 @@ for text in [b['note'], json.dumps(b['best']), json.dumps(b['weakest'])]:
     check(piece_memory.safe(text), 'the brief claims cause: %r' % (text[:120],))
 check(piece_memory.safe('the reach fell because the hook was weak') is False,
       'the cause check passes a sentence that claims cause')
+# the narrow shapes a person could write by accident, each checked on a real sentence
+for sentence in ('It performed better, so the audience liked the music.',
+                 'The reach rose therefore the hook worked.',
+                 'That resulted in more saves.',
+                 'Thanks to the short first line it did better.',
+                 'This proves the picture matters.',
+                 'Fewer words means that people read it.'):
+    check(piece_memory.safe(sentence) is False,
+          'a cause sentence passed the guard: %r' % (sentence,))
+# and the two "so" shapes that are not cause
+for sentence in ('So far, two pieces have numbers.', 'Short lines so that people finish it.'):
+    check(piece_memory.safe(sentence) is True,
+          'ordinary prose was refused as cause: %r' % (sentence,))
+# the guard is the module's, not his: every line the module writes is safe, and his words are not
+# checked at all - a sentence of his with "so" in it goes into the prompt untouched
+check(all(piece_memory.safe(x) for x in piece_memory.module_lines(b)),
+      'the module writes a line that claims cause: %r'
+      % ([x for x in piece_memory.module_lines(b) if not piece_memory.safe(x)],))
+piece('p5', 'I trained four times so I could sleep better.', 1000, 30)
+b3 = piece_memory.brief('02', '02-1')
+check(any('so I could sleep better' in (x.get('words') or '') for x in b3['said']),
+      'his own sentence with "so" was dropped from what he said')
+pp = {'pid': 'pc-his-words', 'piece_type': TYPE, 'platform': 'facebook', 'identity': 'personal',
+      'pillar': '02', 'topic': '02-1', 'pillar_name': 'Goals', 'topic_name': 'training consistency',
+      'subject': 'a note about training', 'answers': {}}
+p3 = layer_prompts.prompts_for(TYPE, piece=pp, memory=b3)['prompts'][7]
+check('I trained four times so I could sleep better.' in p3,
+      'his own sentence was not quoted in the prompt as he wrote it')
 
 # ---- a piece with a reach and no engagement is not scored, rather than scored zero
 piece('p4', 'Fourth post, no engagement recorded.', 900, None)
@@ -73,7 +101,8 @@ p = {'pid': 'pc-test', 'piece_type': TYPE, 'platform': 'facebook', 'identity': '
 mem = piece_memory.brief('02', '02-1')
 prompt = layer_prompts.prompts_for(TYPE, piece=p, memory=mem)['prompts'][7]
 check('What he has already said' in prompt, 'the prompt does not carry what he already said')
-check('Second post: the week that went wrong.' in prompt, 'an earlier line is not in the prompt')
+check('I trained four times so I could sleep better.' in prompt,
+      'an earlier line is not in the prompt')
 check('association and not cause' in prompt, 'the prompt does not carry the limit of the comparison')
 check('Did better: p2' in prompt, 'the prompt does not name the piece that did better')
 L = TABLE['layers'][7]
