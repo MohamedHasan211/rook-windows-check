@@ -57,6 +57,35 @@ public static class RookCred {
   public static extern bool CredEnumerate(string filter, int flags, out int count, out IntPtr credentials);
   [DllImport("advapi32.dll", SetLastError = true)]
   public static extern void CredFree(IntPtr buffer);
+  /* A record read back is read field by field, not with Marshal.PtrToStructure: on PowerShell 5.1
+     that call throws MethodInvocationException on this struct (the Windows run of 17 December said
+     so at the line that called it), and a record is only four fields. The offsets are the
+     documented CREDENTIAL layout, computed from the pointer size so 32-bit is right too:
+     Flags, Type, TargetName, Comment, LastWritten (FILETIME, 8 bytes), CredentialBlobSize,
+     CredentialBlob, Persist, AttributeCount, Attributes, TargetAlias, UserName. */
+  public static readonly int OTarget, OUser, OBlobSize, OBlob;
+  static RookCred() {
+    int sz = IntPtr.Size;
+    OTarget = 8;
+    int oComment = OTarget + sz;
+    int oLast = oComment + sz;
+    OBlobSize = oLast + 8;
+    OBlob = OBlobSize + 4 + (sz == 8 ? 4 : 0);
+    int oPersist = OBlob + sz;
+    int oAttrCount = oPersist + 4;
+    int oAttrs = oAttrCount + 4;
+    int oAlias = oAttrs + sz;
+    OUser = oAlias + sz;
+  }
+  private static string Str(IntPtr p) { return p == IntPtr.Zero ? "" : Marshal.PtrToStringUni(p); }
+  public static string TargetOf(IntPtr p) { return Str(Marshal.ReadIntPtr(p, OTarget)); }
+  public static string UserOf(IntPtr p) { return Str(Marshal.ReadIntPtr(p, OUser)); }
+  public static string SecretOf(IntPtr p) {
+    int n = Marshal.ReadInt32(p, OBlobSize);
+    if (n <= 0) return "";
+    string s = Marshal.PtrToStringUni(Marshal.ReadIntPtr(p, OBlob), n / 2);
+    return s == null ? "" : s;
+  }
 }
 '@
 function Say($o) { [Console]::Out.WriteLine(($o | ConvertTo-Json -Compress -Depth 4)) }
@@ -118,13 +147,12 @@ try {
     $ptr = [IntPtr]::Zero
     $ok = [RookCred]::CredRead($target, 1, 0, [ref]$ptr)
     if (-not $ok) { Say @{ ok = $false; why = 'nothing stored for this platform' }; exit 0 }
-    $cred = [Runtime.InteropServices.Marshal]::PtrToStructure($ptr, [RookCred+CREDENTIAL])
-    $secret = ''
-    if ($cred.CredentialBlobSize -gt 0) {
-      $secret = [Runtime.InteropServices.Marshal]::PtrToStringUni($cred.CredentialBlob, [int]($cred.CredentialBlobSize / 2))
-    }
+    if ($ptr -eq [IntPtr]::Zero) { Say @{ ok = $false; why = 'the vault answered with no record' }; exit 0 }
+    $step = 'get:read'
+    $who = [RookCred]::UserOf($ptr)
+    $secret = [RookCred]::SecretOf($ptr)
     [RookCred]::CredFree($ptr)
-    Say @{ ok = $true; username = [string]$cred.UserName; password = $secret }
+    Say @{ ok = $true; username = [string]$who; password = [string]$secret }
     exit 0
   }
   if ($op -eq 'remove') {
@@ -143,8 +171,8 @@ try {
     $items = @()
     for ($i = 0; $i -lt $count; $i++) {
       $one = [Runtime.InteropServices.Marshal]::ReadIntPtr($ptr, $i * [IntPtr]::Size)
-      $cred = [Runtime.InteropServices.Marshal]::PtrToStructure($one, [RookCred+CREDENTIAL])
-      $items += @{ target = [string]$cred.TargetName; username = [string]$cred.UserName }
+      if ($one -eq [IntPtr]::Zero) { continue }
+      $items += @{ target = [string][RookCred]::TargetOf($one); username = [string][RookCred]::UserOf($one) }
     }
     [RookCred]::CredFree($ptr)
     Say @{ ok = $true; items = @($items) }
@@ -155,8 +183,10 @@ try {
   # the step is always reported. The message is reported only where no secret is in scope, because a
   # parser error can quote its input and its input may be a password.
   $safe = @('selftest', 'status', 'list')
+  $inner = ''
+  if ($_.Exception.InnerException) { $inner = [string]$_.Exception.InnerException.GetType().Name }
   $out = @{ ok = $false; why = 'the vault could not be reached'; step = $step;
-            error = [string]$_.Exception.GetType().Name;
+            error = [string]$_.Exception.GetType().Name; inner = $inner;
             line = [int]$_.InvocationInfo.ScriptLineNumber }
   if ($safe -contains $op) { $out.message = [string]$_.Exception.Message }
   Say $out
@@ -268,6 +298,7 @@ function saidNothing(r) {
   const parts = [];
   if (r && r.step) parts.push('step: ' + r.step);
   if (r && r.error) parts.push('error: ' + r.error);
+  if (r && r.inner) parts.push('inner: ' + r.inner);
   if (r && r.line) parts.push('line: ' + r.line);
   return parts.length ? ' · ' + parts.join(' · ') : '';
 }
