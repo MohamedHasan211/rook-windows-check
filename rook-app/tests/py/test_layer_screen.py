@@ -25,6 +25,14 @@ check("pid: (S.layerPiece && S.layerPiece.pid) || ''" in APP,
 check("if (S.layers && S.layers.piece) S.layerPiece = S.layers.piece;" in APP,
       'the answer does not put the open piece back into the screen\u2019s state')
 
+# ---- the aim is a picker he searches, not a sentence he has to invent, and an aim he adds is kept
+for need in ("id: 'startAimSearch'", "id: 'startAimList'", "id: 'startAimAdd'", "id: 'startAim'"):
+    check(need in APP, 'the aim picker is missing %s' % need)
+check("action: 'add-aim'" in APP, 'the screen has no way to keep an aim that is not in the list')
+check("aimStep.aims" in APP or "step('aim').aims" in APP,
+      'the aim picker does not paint the list the core sent with the question')
+check("aim: sAim.value" in APP, 'the aim he picked is not what the piece is opened with')
+
 # ---- a piece is opened and an answer saved, through the routes that already exist
 check("route('piece-state', { action: 'open'" in APP, 'the screen never opens a piece')
 check("route('piece-state', { action: 'answer'" in APP, 'the screen never records an answer')

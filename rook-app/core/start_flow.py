@@ -67,7 +67,7 @@ def choices(platforms=None, pillars=None, renderings=None):
     return {'platform': plats, 'type': types, 'subject': subjects, 'topic': topics}
 
 
-def steps(platforms=None, pillars=None, renderings=None):
+def steps(platforms=None, pillars=None, renderings=None, aims=None):
     """The four questions, in order, each with the picks it takes and the sentence that explains it."""
     ch = choices(platforms, pillars, renderings)
     out = []
@@ -78,7 +78,14 @@ def steps(platforms=None, pillars=None, renderings=None):
         if q['id'] == 'topic':
             step['subjects'] = ch['subject']
         if q['id'] == 'aim':
+            # the aim is picked from a list he can search, not typed from nothing, and the list is
+            # carried with the question so the screen paints it without another call
             step['free_text'] = True
+            step['picker'] = {'search': True, 'add': True}
+            if aims is None:
+                import aims as aim_list
+                aims = aim_list.all_aims()
+            step['aims'] = list(aims)
         out.append(step)
     return out
 
@@ -116,8 +123,9 @@ def begin(answers, platforms=None, pillars=None, renderings=None):
         pillar = next((t['pillar'] for t in ch['topic'] if t['id'] == topic), '')
     labels = {t['id']: t['label'] for t in ch['topic']}
     subjects = {s['id']: s['label'] for s in ch['subject']}
+    aim = str(answers.get('aim')).strip()
     piece = piece_state.new(piece_type, str(answers.get('platform')).strip(), pillar, topic,
-                            subject=str(answers.get('aim')).strip(),
+                            aim=aim, subject=aim,
                             pillar_name=subjects.get(pillar, ''),
                             topic_name=labels.get(topic, ''))
     piece_state.save(piece)

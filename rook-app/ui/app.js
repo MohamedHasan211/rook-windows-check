@@ -64,7 +64,7 @@ try { console.log('[start] renderer script started'); } catch (e) {}
 const S = { version: null, state: null, screen: 'today', lang: 'eg_ar', platform: 'instagram',
             brief: null, briefs: null, pieceCount: 1, check: null, update: null, draftCheck: null,
             piece: { pillar: null, topic: null, shape: 'post',
-            colors: [], published: false }, notify: null, gate: null, layerPiece: null, start: null, paste: null, sources: null };
+            colors: [], published: false }, notify: null, gate: null, layerPiece: null, start: null, paste: null, sources: null, aims: null, aim: '' };
 
 function el(tag, attrs, kids) {
   const n = document.createElement(tag);
@@ -904,9 +904,67 @@ function screenPiece() {
     return el('option', { value: c.id, text: c.label + ' · ' + c.layers + ' steps',
                           selected: c.id === S.layerType }); }));
   startCard.appendChild(field(step('type').ask || 'What kind of post is it?', sType));
-  const sAim = el('input', { type: 'text', id: 'startAim',
-                              placeholder: 'One sentence, in your own words' });
-  startCard.appendChild(field(step('aim').ask || 'What should this post do?', sAim));
+  /* The aim is picked from a list he can search, not a sentence he has to invent: he said he does not
+     know where the aim gets written or how to choose one. The list comes from the core, an aim that is
+     not in it can be added, and an added aim is kept for next time. What he picks is what the piece
+     records, so the same aim on the same subject finds the same piece again. */
+  const aimStep = step('aim');
+  if (!S.aims) S.aims = { aims: (aimStep.aims || []) };
+  const sAim = el('input', { type: 'hidden', id: 'startAim' });
+  const aimSearch = el('input', { type: 'text', id: 'startAimSearch',
+                                  placeholder: 'Search the aims, or type a new one' });
+  const aimList = el('div', { id: 'startAimList', class: 'aimlist' });
+  const aimChosen = el('div', { class: 'src', id: 'startAimChosen', text: 'Nothing picked yet.' });
+  const aimAdd = el('button', { class: 'btn ghost', type: 'button', id: 'startAimAdd',
+    onclick: async function () {
+      const text = String(aimSearch.value || '').trim();
+      const r = await api('start', { action: 'add-aim', aim: text });
+      if (!r.ok) { toast(r.why || 'That aim was not kept.'); return; }
+      S.aims = { aims: r.aims || (S.aims && S.aims.aims) || [] };
+      aimSearch.value = '';
+      pickAim(r.aim);
+      toast(r.kept ? ('Kept for next time: ' + r.aim) : ('Already in the list: ' + r.aim));
+    } }, ['Add it as an aim']);
+  const pickAim = function (v) {
+    S.aim = String(v || '').trim();
+    sAim.value = S.aim;
+    aimChosen.textContent = S.aim ? ('Aim: ' + S.aim) : 'Nothing picked yet.';
+    drawAims(aimSearch.value);
+  };
+  const drawAims = function (q) {
+    const all = (S.aims && S.aims.aims) || [];
+    const needle = String(q || '').trim().toLowerCase();
+    const words = needle.split(/\s+/).filter(Boolean);
+    aimList.innerHTML = '';
+    const shown = all.filter(function (a) {
+      const hay = String(a.aim || '').toLowerCase();
+      return !words.length || words.every(function (w) { return hay.indexOf(w) >= 0; });
+    }).slice(0, 80);
+    shown.forEach(function (a) {
+      const b = el('button', { class: 'btn ghost', type: 'button', title: a.source || '',
+                               onclick: function () { pickAim(a.aim); } }, [a.aim]);
+      if (a.aim === S.aim) b.classList.add('on');
+      aimList.appendChild(b);
+    });
+    if (!shown.length) {
+      aimList.appendChild(el('div', { class: 'src',
+        text: 'No aim in the list matches that. Add it and it is kept for next time.' }));
+    }
+    const exact = all.some(function (a) { return String(a.aim || '').toLowerCase() === needle; });
+    aimAdd.style.display = (needle && !exact) ? '' : 'none';
+  };
+  aimSearch.oninput = function () { drawAims(aimSearch.value); };
+  const aimBox = el('div', { class: 'aimbox' }, [
+    aimSearch,
+    aimList,
+    el('div', { class: 'row' }, [aimChosen, aimAdd])]);
+  aimList.style.maxHeight = '170px';
+  aimList.style.overflowY = 'auto';
+  startCard.appendChild(field(aimStep.ask || 'What should this post do?', aimBox));
+  startCard.appendChild(el('p', { class: 'hint', id: 'startAimHint', text:
+    ((aimStep.help) || '') + ' ' + ((S.aims && S.aims.aims && S.aims.aims.length) || 0) +
+    ' aims in the list.' }));
+  pickAim(S.aim);
   const sTopic = el('select', { id: 'startTopic' }, (step('topic').choices || []).map(function (c) {
     return el('option', { value: c.id, text: c.label }); }));
   startCard.appendChild(field(step('topic').ask || 'What is it about?', sTopic));

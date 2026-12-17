@@ -41,7 +41,7 @@ TERMS = {
 START = [
     ('platform', 'Where does this post go?', 'Pick the place it is published: Instagram, Facebook, LinkedIn.'),
     ('type', 'What kind of post is it?', 'Pick the shape: a text post, a photo post, a reel, a story.'),
-    ('aim', 'What should this post do?', 'One sentence, in your own words: what you want someone to do or ask after reading it.'),
+    ('aim', 'What should this post do?', 'Pick one from the list or search it. If the aim you want is not there, add it: it is kept for next time.'),
     ('topic', 'What is it about?', 'Pick one of your topics, or ask for ideas and pick one of those.'),
 ]
 
