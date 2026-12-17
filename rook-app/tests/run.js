@@ -1898,7 +1898,7 @@ function swapRun(opts) {
   return out;
 }
 
-function checkSwap(out, what) {
+function checkSwap(out, what, expect) {
   /* the runner ends with process.exit, and a message written through console.log on a pipe can be
      lost when that happens: this one is written straight to the stream so a red run says why */
   function shout(why) {
@@ -1922,16 +1922,32 @@ function checkSwap(out, what) {
   if (out.pendingLeft) throw shout(what + ': the pending mark was left behind, so the next Install is refused');
   if (/Rook\.exe/.test(out.copies)) throw shout(what + ': a copy of Rook is still running after the swap');
   if (out.ms > 60000) throw shout(what + ': the helper took ' + out.ms + 'ms, which means it waited for a copy that lives for two minutes');
+  /* the word "closed" alone does not prove the path ran: the helper writes the line itself, and a copy
+     that was never alive would leave the same word behind for a different reason */
+  if (expect === 'closed') {
+    if (String(out.log).indexOf('was still running') < 0 ||
+        String(out.log).indexOf('closing it so the update can finish') < 0) {
+      throw shout(what + ': the helper never said it closed the app, so the ceiling path did not run');
+    }
+    if (/not found/i.test(String(out.log))) {
+      throw shout(what + ': taskkill could not find the app, so nothing was closed');
+    }
+  }
+  if (expect === 'stopped') {
+    if (String(out.log).indexOf('a second copy of Rook (pid') < 0) {
+      throw shout(what + ': the helper never said it closed the second copy');
+    }
+  }
 }
 
 test('updater.js: a second copy started while the helper waits is stopped, not waited for', function () {
   if (process.platform !== 'win32') { console.log('skipped: the swap helper is a Windows batch file'); return; }
-  checkSwap(swapRun({ pidOfCopy: false }), 'a second copy running');
+  checkSwap(swapRun({ pidOfCopy: false }), 'a second copy running', 'stopped');
 });
 
 test('updater.js: at the ceiling the helper closes the app and swaps anyway', function () {
   if (process.platform !== 'win32') { console.log('skipped: the swap helper is a Windows batch file'); return; }
-  checkSwap(swapRun({ pidOfCopy: true, env: { ROOK_SWAP_TRIES: '2' } }), 'the app itself still running');
+  checkSwap(swapRun({ pidOfCopy: true, env: { ROOK_SWAP_TRIES: '2' } }), 'the app itself still running', 'closed');
 });
 
 test('the launch after an update says what it did, in one line he can dismiss', async function () {
