@@ -4578,7 +4578,7 @@ def dispatch(path, payload):
         return _json_passthrough(paste_check.check(payload.get('text'), _type,
                                                    (payload.get('platform') or
                                                     (_piece or {}).get('platform') or '').strip(),
-                                                   brand()))
+                                                   brand(), piece=_piece))
 
     if path == '/api/sources':
         # the material: a page or a file in, with its hash, its date and who wrote it; the passage that

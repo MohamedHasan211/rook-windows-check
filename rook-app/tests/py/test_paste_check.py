@@ -83,11 +83,45 @@ check(e['clean'] is False, 'a paste with an empty layer was called clean')
 check(len(r.get('cannot') or []) >= 3, 'the answer does not say what it cannot judge')
 check(any('any good' in x for x in r['cannot']), 'the answer does not leave the judgement to him')
 
+
+# ---- the correction prompt: written for the layer that failed first, and self-contained
+c = r['correction']
+check(c.get('ok') is True and c.get('layer') == 'FP06',
+      'no correction was written for the failing layer: %r' % (c.get('why'),))
+cp = c.get('prompt') or ''
+L6 = [L for L in TABLE['layers'] if L['id'] == 'FP06'][0]
+check((L6.get('prompt') or {}).get('rule') in cp, 'the correction does not carry the rule in the table\u2019s words')
+check('"%s"' % (L6.get('prompt') or {}).get('role') in cp,
+      'the correction does not carry the layer\u2019s question')
+check((L6.get('prompt') or {}).get('output_shape') in cp,
+      'the correction does not say what to produce instead')
+check(BANNED in cp, 'the correction does not quote the part he pasted')
+check('never uses' in cp, 'the correction does not name the decision that was broken')
+check('the original prompt' not in cp.lower(),
+      'the correction refers to another prompt instead of carrying everything itself')
+
+# ---- several failures: one correction, for the first, and it says why only one
+two = paste_check.check(full(FP06=BANNED, FP09=BANNED), TYPE, 'facebook', KIT)
+check(two['correction']['layer'] == 'FP06', 'two failures did not correct the first one')
+check('depend on each other' in two['correction']['prompt'],
+      'the correction does not say why only one layer is corrected')
+
+# ---- nothing to correct: a clean paste, and a paste with layers missing
+check(paste_check.check(full(), TYPE, 'facebook', KIT)['correction']['ok'] is False,
+      'a clean paste still produced a correction prompt')
+short_r = paste_check.check('\n\n'.join('%s: ok' % i for i in IDS[:5]), TYPE, 'facebook', KIT)
+check(short_r['correction']['ok'] is False and 'nothing in the paste at all' in short_r['correction']['why'],
+      'a paste missing layers produced a correction about a layer nobody wrote: %r'
+      % (short_r['correction'].get('why'),))
+check(guess['correction']['ok'] is False and 'could be placed' in guess['correction']['why'],
+      'a paste it could not place produced a correction prompt')
+
 if fails:
     print('\n'.join(fails[:20]))
     if len(fails) > 20:
         print('... and %d more' % (len(fails) - 20))
     sys.exit(1)
 print('the whole paste is placed by its own markers or by its order, the failing layer is named with '
-      'the rule and the line, a clean paste is clean, missing and empty layers are named, and a paste '
-      'it cannot place is said rather than guessed')
+      'the rule and the line, a clean paste is clean, missing and empty layers are named, a paste it '
+      'cannot place is said rather than guessed, and the correction prompt is written for the first '
+      'failing layer alone, self-contained')

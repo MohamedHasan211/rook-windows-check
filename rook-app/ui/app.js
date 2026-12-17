@@ -977,6 +977,27 @@ function screenPiece() {
       ]));
     });
     pasteCard.appendChild(rows);
+    /* the correction prompt: written for the one layer that failed first, self-contained, to paste on
+       its own. Nothing inside Rook is called. */
+    if (S.paste.correction && S.paste.correction.ok) {
+      pasteCard.appendChild(el('h3', { id: 'pasteCorrectionTitle', text:
+        'The correction prompt for ' + S.paste.correction.layer +
+        (S.paste.correction.name ? ' (' + S.paste.correction.name + ')' : '') }));
+      const cp = el('pre', { class: 'layerPrompt', id: 'pasteCorrection',
+                             text: S.paste.correction.prompt });
+      cp.style.cssText = 'white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;' +
+        'direction:ltr;text-align:left;margin:8px 0 0';
+      pasteCard.appendChild(cp);
+      pasteCard.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'pasteCopy',
+        onclick: function () {
+          navigator.clipboard.writeText(S.paste.correction.prompt).then(function () {
+            toast('The correction prompt is on the clipboard.');
+          });
+        } }, ['Copy the correction prompt']));
+    } else if (S.paste.correction) {
+      pasteCard.appendChild(el('p', { class: 'hint', id: 'pasteNoCorrection',
+                                      text: S.paste.correction.why }));
+    }
     pasteCard.appendChild(el('p', { class: 'hint', id: 'pasteCannot', text:
       'Placed ' + S.paste.placed + ' of ' + S.paste.of + ' layers. ' + (S.paste.cannot || []).join(' ') }));
   }
