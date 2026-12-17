@@ -1747,7 +1747,7 @@ test('Record: a brand kit folder is loaded from the window and the aim list foll
        comes in rather than showing pickers with nothing in them */
     await app.js('(function(){var b=Array.from(document.querySelectorAll(".step")).find(function(x){return /Piece/.test(x.textContent);});b.click();return 1;})()');
     const closed = await app.waitFor('(function(){var n=document.getElementById("startHint");' +
-      'return (n&&/Closed:/.test(n.textContent))?n.textContent:" ";}())', 25000);
+      'return (n&&/Closed:/.test(n.textContent))?n.textContent:"";}())', 25000);
     if (!closed || closed === ' ') {
       const seen = await app.js('(function(){var c=document.getElementById("startCard");' +
         'var h=document.getElementById("startHint");' +
