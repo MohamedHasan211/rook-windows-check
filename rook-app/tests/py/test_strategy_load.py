@@ -121,6 +121,53 @@ with zipfile.ZipFile(bad, 'w') as z:
 out = strategy_load.load_strategy(bad, KIT)
 check(out['ok'] is False, 'a zip with no chapter in it was accepted')
 
+# ---- one counter for the gaps, whatever field a chapter keeps them in
+import strategy_gaps  # noqa: E402
+both = {'open_questions': ['a?', 'b?'], 'empty': ['c?', 'd?', 'e?']}
+check(strategy_gaps.gaps(both)['count'] == 2 and strategy_gaps.gaps(both)['field'] == 'open_questions',
+      'a chapter with both names was counted twice, or the wrong field was read')
+only_empty = {'empty': ['c?', 'd?', 'e?']}
+check(strategy_gaps.gaps(only_empty)['count'] == 3 and strategy_gaps.gaps(only_empty)['field'] == 'empty',
+      'a chapter that keeps its gaps under "empty" was counted as zero')
+nested = {'open_questions': ['a?'], 'segment': {'one_line': {'value': '', 'claim': 'empty'}}}
+g = strategy_gaps.gaps(nested)
+check(g['count'] == 1 and g['nested_count'] == 1 and 'marked empty inside' in g['says'],
+      'an empty decision inside a chapter is not counted apart and not named: %r' % (g['says'],))
+nothing = {'name': 'a chapter with no gap list at all'}
+check(strategy_gaps.gaps(nothing)['count'] == 0 and 'no gap list' in strategy_gaps.gaps(nothing)['says'],
+      'a chapter with no gap list reports zero as if it had been checked')
+
+# ---- the screen, the import summary and the empty list are the same number
+st = strategy.state(KIT)
+summary = sum(c['open_questions'] for c in st['chapters'] if c.get('track'))
+listing = strategy_load.empty_list(KIT)
+check(st['open_questions'] == summary == listing['total'],
+      'the counts disagree: state %r, sum of chapters %r, empty list %r'
+      % (st['open_questions'], summary, listing['total']))
+for t in listing['tracks']:
+    check(t['count'] == sum(c['count'] for c in t['chapters']),
+          'a track\u2019s total is not the sum of its chapters')
+check(all(c['questions'] for t in listing['tracks'] for c in t['chapters']),
+      'the empty list carries a chapter with a count but no questions')
+
+# ---- and his EMPTY.md is compared, not edited: a disagreement is named with its chapter
+mdfile = os.path.join(SRC, 'rakza-strategy', 'EMPTY.md')
+with open(mdfile, 'w', encoding='utf-8') as f:
+    f.write('## b2c track (live): the individual trainee\n\n### 01-icp (3)\n\n- q\n\n'
+            '### 03-personas (0)\n\n## b2b track (future)\n\n### 01-icp (2)\n')
+rec = strategy_load.reconcile(SRC, strategy.state(KIT))
+check(rec['empty_md_present'] is True and rec['agrees'] is False,
+      'the EMPTY.md comparison did not run, or claimed agreement when the numbers differ')
+check(rec['differences'] == [{'chapter': '01-icp', 'store': 1, 'empty_md': 3}],
+      'the disagreement is not named with the right chapter and track: %r' % (rec['differences'],))
+check('01-icp' in rec['why'] and 'EMPTY.md says' in rec['why'],
+      'the reconciliation does not say what EMPTY.md says and where it differs')
+with open(mdfile, 'w', encoding='utf-8') as f:
+    f.write('## b2c track (live)\n\n### 01-icp (1)\n\n### 03-personas (0)\n\n### 08-plan (1)\n\n'
+            '## b2b track (future)\n\n### 01-icp (2)\n\n### 08-plan-1-goals (0)\n')
+rec2 = strategy_load.reconcile(SRC, strategy.state(KIT))
+check(rec2['agrees'] is True, 'an EMPTY.md that agrees is reported as disagreeing: %r' % (rec2['why'],))
+
 if fails:
     print('\n'.join(fails[:20]))
     print('%d of the strategy load checks failed' % len(fails))

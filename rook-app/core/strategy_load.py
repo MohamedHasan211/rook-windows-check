@@ -26,6 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import strategy  # noqa: E402
+import strategy_gaps  # noqa: E402
 import brand_kit  # noqa: E402
 
 STEM = re.compile(r'^(\d+)[-_](.+)$')
@@ -119,10 +120,10 @@ def load_strategy(path, kit):
         if _same(({'versions': cur.get('versions') or []}), body, f['data']):
             skipped.append({'chapter': key, 'why': 'already in the store, same text and same data'})
             continue
-        questions = f['data'].get('open_questions') or []
+        gaps = strategy_gaps.gaps(f['data'])
         res = strategy.add_version(kit, key, body, 'imported', 'imported', data=f['data'],
                                    name=str(f['data'].get('name') or ''), track=track,
-                                   questions=questions, doc_id=str(f['data'].get('id') or ''))
+                                   questions=None, doc_id=str(f['data'].get('id') or ''))
         if not res.get('ok'):
             failed.append({'chapter': key, 'why': res.get('why')})
             continue
@@ -131,13 +132,58 @@ def load_strategy(path, kit):
                       'doc_id': str(f['data'].get('id') or ''),
                       'doc_version': f['data'].get('version'),
                       'characters': len(body),
-                      'open_questions': len(questions), 'md': md_name})
+                      'open_questions': gaps['count'], 'gap_field': gaps['field'],
+                      'nested_empties': gaps['nested_count'], 'gaps_say': gaps['says'],
+                      'md': md_name})
     st = strategy.state(kit)
     return {'ok': True, 'added': added, 'skipped': skipped, 'failed': failed,
             'count': len(added), 'tracks': st.get('tracks') or [],
             'open_questions': st.get('open_questions') or 0,
+            'reconcile': reconcile(root, st),
             'why': ('%d chapter%s imported, %d already in the store, %d could not be read.'
                     % (len(added), '' if len(added) == 1 else 's', len(skipped), len(failed)))}
+
+
+def reconcile(root, st=None):
+    """The one number, and whether his EMPTY.md agrees with it.
+
+    The chapters' count comes from one counter over every chapter's own file. EMPTY.md is his own prose
+    count, and where it disagrees this says which chapter it counts differently and by how much, so the
+    disagreement is named instead of one of the two being quietly preferred."""
+    st = st or {}
+    chapters = [c for c in (st.get('chapters') or []) if c.get('track')]
+    total = sum(c.get('open_questions') or 0 for c in chapters)
+    tracks = {}
+    for c in chapters:
+        tracks[c['track']] = tracks.get(c['track'], 0) + (c.get('open_questions') or 0)
+    md = ''
+    for base, dirs, names in os.walk(root):
+        for n in names:
+            if n.lower() == 'empty.md':
+                try:
+                    with open(os.path.join(base, n), encoding='utf-8') as f:
+                        md = f.read()
+                except OSError:
+                    md = ''
+    got = strategy_gaps.empty_md_total(md) if md else {'total': 0, 'chapters': []}
+    by_key = {c['key']: c for c in chapters}
+    diff = []
+    for row in got['chapters']:
+        c = by_key.get('%s/%s' % (row.get('track') or '', row['chapter']))
+        if c and (c.get('open_questions') or 0) != row['count']:
+            diff.append({'chapter': row['chapter'], 'store': c.get('open_questions') or 0,
+                         'empty_md': row['count']})
+    return {'chapters_total': total, 'per_track': tracks, 'chapter_count': len(chapters),
+            'empty_md_total': got['total'], 'empty_md_present': bool(md),
+            'agrees': (got['total'] == total) if md else None, 'differences': diff,
+            'why': (('The chapters say %d across %d chapters. EMPTY.md says %d%s.'
+                     % (total, len(chapters), got['total'],
+                        ('' if not diff else '; it counts %s differently: %s'
+                         % (', '.join(d['chapter'] for d in diff),
+                            ', '.join('%s %d against %d' % (d['chapter'], d['empty_md'], d['store'])
+                                      for d in diff)))))
+                    if md else ('The chapters say %d across %d chapters. There is no EMPTY.md beside '
+                                'them to compare with.' % (total, len(chapters))))}
 
 
 def load_kit(path):
@@ -149,3 +195,29 @@ def load_kit(path):
     rooklib.save_config({'brand_kit': got['folder']})
     return {'ok': True, 'folder': got['folder'], 'name': got['name'],
             'summary': brand_kit.summary(got), 'missing': got.get('missing') or []}
+
+
+def empty_list(kit):
+    """What is still empty, written from the store by the one counter - the app's own EMPTY.md.
+
+    His EMPTY.md is his document and is not edited. This is the list the app shows, so the number on the
+    screen and the list he reads in Rook are the same count, and neither can drift from the chapters."""
+    st = strategy.state(kit)
+    if not st.get('loaded'):
+        return {'ok': False, 'why': st.get('why') or 'No brand kit is loaded.'}
+    out, total = [], 0
+    for t in st.get('tracks') or []:
+        rows = []
+        for c in t['chapters']:
+            if not c['open_questions']:
+                continue
+            rows.append({'chapter': c['key'], 'name': c['name'],
+                         'count': c['open_questions'], 'field': c.get('gap_field') or '',
+                         'nested': c.get('nested_empties') or 0,
+                         'questions': c['questions']})
+            total += c['open_questions']
+        out.append({'track': t['track'], 'state': t['state'], 'chapters': rows,
+                    'count': sum(r['count'] for r in rows)})
+    return {'ok': True, 'total': total, 'tracks': out,
+            'why': '%d question%s still open, counted from the chapters themselves.' %
+                   (total, '' if total == 1 else 's')}

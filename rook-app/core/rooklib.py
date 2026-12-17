@@ -4683,6 +4683,10 @@ def dispatch(path, payload):
             # the folder or the zip he chose: every chapter goes in, per track, as the current version
             import strategy_load
             return _json_passthrough(strategy_load.load_strategy(payload.get('path'), _kit_rec))
+        if action == 'empty-list':
+            # the app's own list of what is still empty, written from the chapters by the one counter
+            import strategy_load
+            return _json_passthrough(strategy_load.empty_list(_kit_rec))
         if action == 'load-kit':
             # the same screen closes the kit gate: a kit folder is what the gate has been asking for
             import strategy_load

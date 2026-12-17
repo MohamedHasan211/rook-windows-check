@@ -2679,8 +2679,11 @@ function screenStrategy() {
   imp.appendChild(el('p', { class: 'src', id: 'importState', text:
     (st.loaded ? ('Brand: ' + (S.kitLoaded && S.kitLoaded.name ? S.kitLoaded.name : 'loaded') +
                   ' · ' + (st.chapters || []).length + ' chapters inside Rook · ' +
-                  (st.open_questions || 0) + ' questions still open')
+                  (st.open_questions || 0) + ' questions still open, counted from the chapters')
                : 'No brand kit is loaded yet, so nothing can be imported into a brand.') }));
+  if (S.import && S.import.reconcile) {
+    imp.appendChild(el('p', { class: 'src', id: 'importReconcile', text: S.import.reconcile.why }));
+  }
   if (S.import && S.import.ok) {
     imp.appendChild(el('p', { class: 'hint', id: 'importResult', text:
       S.import.why + ' Tracks: ' + (S.import.tracks || []).map(function (t) {
@@ -2700,8 +2703,8 @@ function screenStrategy() {
       t.chapters.length + ' chapters · ' + t.open_questions + ' questions still open' }));
     t.chapters.forEach(function (c) {
       tc.appendChild(el('div', { class: 'src', id: 'trackChapter_' + c.key.replace(/[^a-z0-9]/gi, '_'),
-        text: c.name + ' · v' + c.current + ' · ' + c.status +
-              (c.open_questions ? (' · ' + c.open_questions + ' open') : ' · no open questions') }));
+        text: c.name + ' · v' + c.current + ' · ' + c.status + ' · ' +
+              (c.gaps_say || ((c.open_questions || 0) + ' questions')) }));
     });
     s.appendChild(tc);
   });
