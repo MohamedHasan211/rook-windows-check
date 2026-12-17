@@ -2618,6 +2618,16 @@ def brief_set(count=1, platform=None, lang=None, shape=None):
             'short_note': note, 'why': '', 'mix_is_default': mix_is_default}
 
 
+def _memory(piece=None):
+    """What he published and what came back, for the prompt: the pieces near this one when there is a
+    piece, and his whole record when there is not."""
+    import piece_memory
+    if piece:
+        return piece_memory.brief(piece.get('pillar') or None, piece.get('topic') or None,
+                                  same_type=piece.get('piece_type') or None)
+    return piece_memory.brief()
+
+
 def _brand_line():
     """The brand as a prompt reads it: its name and its line, or nothing when there is no brand."""
     b = brand()
@@ -4334,6 +4344,7 @@ def dispatch(path, payload):
                  'consent_asked': bool(_consent) if _lt else False,
                  'consent_state': (str(payload.get('consent') or '').strip() or 'unknown')}
         log_event(kind='piece', pid=pid, pillar=pillar, topic=topic, shape=shape,
+                  words=str(payload.get('words') or '')[:2000],
                   identity=(payload.get('identity') or 'personal'),
                   platform=(payload.get('platform') or '').strip(),
                   hook=(payload.get('hook') or '').strip(),
@@ -4388,7 +4399,7 @@ def dispatch(path, payload):
         # answers the layers above settled; with none they carry the layer's rule and say so
         _pid = (payload.get('pid') or '').strip()
         _piece = piece_state.load(_pid) if _pid else None
-        res = layer_prompts.prompts_for(want, piece=_piece, brand=_brand_line())
+        res = layer_prompts.prompts_for(want, piece=_piece, brand=_brand_line(), memory=_memory())
         res['piece'] = _piece
         # the pick, with the platform and the layer count, so a list of 45 can be grouped by
         # where the piece goes rather than read as one long alphabet
@@ -4481,7 +4492,7 @@ def dispatch(path, payload):
         if pid and not piece:
             return _json_passthrough({'ok': False, 'why': 'No piece %r is open.' % pid})
         want_type = (payload.get('piece_type') or (piece or {}).get('piece_type') or '').strip()
-        r = layer_prompts.prompts_for(want_type, piece=piece, brand=_brand_line())
+        r = layer_prompts.prompts_for(want_type, piece=piece, brand=_brand_line(), memory=_memory(piece))
         if not r.get('ok'):
             return _json_passthrough(r)
         ids = [L['id'] for L in (layer_prompts.layers.table_for(want_type) or {}).get('layers') or []]

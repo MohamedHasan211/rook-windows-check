@@ -773,6 +773,10 @@ test('layers: every prompt says it is this layer, names one action, and its ques
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_layer_role.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
 });
+test('memory: a piece keeps what it was and the numbers that came back, and the prompt uses both', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_piece_memory.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
 test('start: four plain questions in English, ideas offline, and one brand folder every prompt reads', function () {
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_start_flow.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
