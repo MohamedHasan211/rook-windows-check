@@ -3,7 +3,7 @@
    Run: node tests/run.js  (needs a display; the runner uses Xvfb)  */
 const fs = require('fs');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const { boot, makeAppDir, makeHome, ROOT } = require('./harness');
 
 const FIXTURE = process.env.ROOK_TEST_FIXTURE || path.join(__dirname, 'fixture');
@@ -1831,14 +1831,89 @@ test('updater.js: the outcome survives being read, and the helper cannot wait fo
     'u.clearStatus(res);',
     'if(u.readStatus(res)!==null){console.error("dismissing it did not clear it");process.exit(1);}',
     'const h=u.helperScript();',
-    'if(h.indexOf("GEQ 120")<0||h.indexOf(":stillopen")<0){console.error("the wait has no ceiling or no end state: "+h.slice(0,300));process.exit(1);}',
+    'if(h.indexOf("set TRIES_MAX=120")<0||h.indexOf("GEQ %TRIES_MAX%")<0||h.indexOf(":forceclose")<0){console.error("the wait has no ceiling or no end to it: "+h.slice(0,400));process.exit(1);}',
+    'if(h.indexOf("PID eq %APPPID%")<0){console.error("the helper waits on the name, so a second copy keeps it waiting: "+h.slice(0,400));process.exit(1);}',
+    'if(h.indexOf("taskkill /PID %APPPID% /F")<0){console.error("at the ceiling the helper gives up instead of closing the app and swapping");process.exit(1);}',
+    'if(h.indexOf("call :stopone")<0||h.indexOf(":stopone")<0){console.error("a copy started while the helper waits is never stopped");process.exit(1);}',
+    'if(h.indexOf(":stillopen")<0){console.error("there is no word left for the case where even closing the app fails");process.exit(1);}',
     'if(h.indexOf("timeout /t")>=0){console.error("the helper pauses with timeout, which wants a console");process.exit(1);}',
     'if(h.indexOf("echo ok %VER%")<0){console.error("success is written without the version it put in");process.exit(1);}',
+    'if(h.indexOf("echo closed %VER%")<0){console.error("a swap that had to close the app is written as if it had not");process.exit(1);}',
     'if((h.match(/del "%PEND%"/g)||[]).length<4){console.error("a way out of the helper leaves the pending mark behind");process.exit(1);}',
-    'console.log("status kept, helper bounded");'
+    'console.log("status kept, helper bounded, and it swaps rather than giving up");'
   ].join('\n');
   const r = spawnSync('node', ['-e', script], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error('the status/helper check failed: ' + (r.stdout || '') + (r.stderr || ''));
+});
+
+/* The swap helper as it actually runs. It is a batch file, so this means something only on Windows;
+   anywhere else the test says so and moves on. Each run starts a real process called Rook.exe
+   (cmd.exe copied under that name), so the check the helper makes is the check it makes on his
+   machine, and each one has to finish in seconds rather than waiting for a copy that lives for two
+   minutes. */
+function swapRun(opts) {
+  opts = opts || {};
+  const os = require('os');
+  const u = require(path.join(ROOT, 'updater.js'));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'rook-swaprun-'));
+  const res = path.join(base, 'resources');
+  fs.mkdirSync(path.join(res, 'app'), { recursive: true });
+  fs.writeFileSync(path.join(res, 'app', 'package.json'), JSON.stringify({ version: '1.0.0' }));
+  fs.writeFileSync(path.join(res, 'app', 'old.txt'), 'the build being replaced');
+  const helperDir = path.join(base, 'swap');
+  fs.mkdirSync(path.join(helperDir, 'app'), { recursive: true });
+  fs.writeFileSync(path.join(helperDir, 'app', 'package.json'), JSON.stringify({ version: '9.9.9' }));
+  fs.writeFileSync(path.join(helperDir, 'app', 'new.txt'), 'the build going in');
+  const bat = path.join(helperDir, 'update.bat');
+  fs.writeFileSync(bat, u.helperScript(), 'utf8');
+  /* start "" %EXE% at the end must not open anything: a stub that ends at once */
+  const stub = path.join(base, 'stub.cmd');
+  fs.writeFileSync(stub, '@exit /b 0\r\n', 'utf8');
+  fs.writeFileSync(u.pendingFile(res), String(Date.now()) + ' 9.9.9', 'utf8');
+  const fake = path.join(base, 'Rook.exe');
+  fs.copyFileSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe'), fake);
+  const copy = spawn(fake, ['/c', 'ping -n 120 127.0.0.1'], { stdio: 'ignore' });
+  const appPid = opts.pidOfCopy ? copy.pid : 999999;
+  const started = Date.now();
+  let run;
+  try {
+    run = spawnSync('cmd.exe', ['/c', bat, res, stub, '9.9.9', String(appPid)],
+      { cwd: helperDir, encoding: 'utf8', timeout: 120000,
+        env: Object.assign({}, process.env, opts.env || {}) });
+  } finally {
+    try { copy.kill(); } catch (e) {}
+  }
+  const out = { run: run, ms: Date.now() - started, res: res, base: base };
+  const statusFile = path.join(base, 'rook-update-status.txt');
+  out.status = fs.existsSync(statusFile) ? fs.readFileSync(statusFile, 'utf8').trim() : '';
+  out.pendingLeft = fs.existsSync(u.pendingFile(res));
+  try {
+    out.version = JSON.parse(fs.readFileSync(path.join(res, 'app', 'package.json'), 'utf8')).version;
+  } catch (e) { out.version = ''; }
+  out.copies = spawnSync('tasklist', ['/FI', 'IMAGENAME eq Rook.exe'], { encoding: 'utf8' }).stdout || '';
+  return out;
+}
+
+function checkSwap(out, what) {
+  if (out.run.status !== 0) {
+    throw new Error(what + ': the helper ended with ' + out.run.status + ' instead of putting the build in. ' +
+      'It said: ' + JSON.stringify((out.run.stdout || '') + (out.run.stderr || '')).slice(0, 400));
+  }
+  if (out.version !== '9.9.9') throw new Error(what + ': the new build is not in place, resources/app says ' + JSON.stringify(out.version));
+  if (out.status !== 'closed 9.9.9') throw new Error(what + ': the word left for the next launch is ' + JSON.stringify(out.status) + ', not "closed 9.9.9"');
+  if (out.pendingLeft) throw new Error(what + ': the pending mark was left behind, so the next Install is refused');
+  if (/Rook\.exe/.test(out.copies)) throw new Error(what + ': a copy of Rook is still running after the swap');
+  if (out.ms > 60000) throw new Error(what + ': the helper took ' + out.ms + 'ms, which means it waited for a copy that lives for two minutes');
+}
+
+test('updater.js: a second copy started while the helper waits is stopped, not waited for', function () {
+  if (process.platform !== 'win32') { console.log('skipped: the swap helper is a Windows batch file'); return; }
+  checkSwap(swapRun({ pidOfCopy: false }), 'a second copy running');
+});
+
+test('updater.js: at the ceiling the helper closes the app and swaps anyway', function () {
+  if (process.platform !== 'win32') { console.log('skipped: the swap helper is a Windows batch file'); return; }
+  checkSwap(swapRun({ pidOfCopy: true, env: { ROOK_SWAP_TRIES: '2' } }), 'the app itself still running');
 });
 
 test('the launch after an update says what it did, in one line he can dismiss', async function () {

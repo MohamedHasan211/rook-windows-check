@@ -3301,6 +3301,10 @@ function updateReportLine(txt) {
   if (code === 'ok') {
     return 'The update finished. Rook is on version ' + (ver || 'the new build') + ' now.';
   }
+  if (code === 'closed') {
+    return 'The update finished. Rook is on version ' + (ver || 'the new build') +
+      ' now, and Rook was closed to put the files in place.';
+  }
   if (code === 'rollback') {
     return 'The update did not go in cleanly, so the build it replaced was put back. Nothing of yours was touched.';
   }

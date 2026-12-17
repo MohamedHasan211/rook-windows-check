@@ -1421,14 +1421,18 @@ ipcMain.handle('update:apply', async function (evt, payload) {
   const res = await updater.apply({
     resourcesDir: path.join(process.resourcesPath || ''),
     exePath: app.getPath('exe'),
-    newAppDir: (payload && payload.appDir) || ''
+    newAppDir: (payload && payload.appDir) || '',
+    appPid: process.pid
   });
   /* the helper waits for this process to end before it replaces the files: closing to the
-     tray would leave it waiting for an app that never goes away */
+     tray would leave it waiting for an app that never goes away.
+     app.exit, not app.quit: quit asks the window and tray handlers first, and anything of ours
+     that holds on keeps Rook.exe alive, which is the helper waiting again. exit ends this process
+     and nothing else, and the helper restarts Rook when the files are in place. */
   if (res && res.ok) {
-    log('update: the swap helper started; Rook is quitting so the files can be replaced');
+    log('update: the swap helper started; Rook is ending so the files can be replaced');
     isQuitting = true;
-    setTimeout(function () { app.quit(); }, 600);
+    setTimeout(function () { app.exit(0); }, 600);
   }
   return res;
 });

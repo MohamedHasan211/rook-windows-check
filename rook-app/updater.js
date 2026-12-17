@@ -325,9 +325,12 @@ function swapPending(resourcesDir) {
 /* The swap helper. Three things it must not do, each of them a fault he lived through on 17
    December: wait for ever, need a console to be seen, and finish without leaving a word he can read.
 
-   - The wait has a ceiling. The loop asked tasklist for Rook.exe every second and had no end, so an
-     app that never closed left the helper waiting for ever with an empty window on his screen. After
-     two minutes it stops, writes `stillopen` and says so in its log, and it touches no file.
+   - It waits on one process, not on the name. The app hands in its own pid, so a second copy of Rook
+     opened while the helper waits is not something it waits for: every other Rook.exe is closed
+     before the files are touched, and the word it leaves says so.
+   - The wait has a ceiling, and the ceiling is not the end of the job. Two minutes is longer than an
+     ordinary close takes; past it, the only thing still holding the old files is the app itself, so
+     it is closed and the swap goes ahead. `stillopen` is kept for the case where even that fails.
    - It does not need a console: the pause is `ping`, not `timeout`, because `timeout` wants console
      input and fails when there is none.
    - Every way out writes one word and the version it put in, and clears the pending mark, so the
@@ -339,24 +342,45 @@ function helperScript() {
     'set RES=%~1',
     'set EXE=%~2',
     'set VER=%~3',
+    'set APPPID=%~4',
     'set STATUS=%RES%\\..\\rook-update-status.txt',
     'set PEND=%RES%\\..\\rook-update-pending.txt',
     'set LOG=%~dp0update.log',
     'echo start %DATE% %TIME% >> "%LOG%"',
+    /* the ceiling, in checks of about two seconds each. The test shortens it through the
+       environment; nothing in the app sets that. */
+    'set TRIES_MAX=120',
+    'if not "%ROOK_SWAP_TRIES%"=="" set TRIES_MAX=%ROOK_SWAP_TRIES%',
     'set /a TRIES=0',
+    'set CLOSED=',
     ':wait',
-    'tasklist /FI "IMAGENAME eq ' + EXE_NAME + '" 2>nul | find /I "' + EXE_NAME + '" >nul',
+    'tasklist /FI "PID eq %APPPID%" 2>nul | find /I "%APPPID%" >nul',
     'if errorlevel 1 goto swap',
     'set /a TRIES+=1',
-    'if %TRIES% GEQ 120 goto stillopen',
+    'if %TRIES% GEQ %TRIES_MAX% goto forceclose',
     'ping -n 2 127.0.0.1 >nul',
     'goto wait',
+    ':forceclose',
+    'echo the app (pid %APPPID%) was still running after %TRIES_MAX% checks; closing it so the update can finish >> "%LOG%"',
+    'taskkill /PID %APPPID% /F >> "%LOG%" 2>&1',
+    'ping -n 3 127.0.0.1 >nul',
+    'tasklist /FI "PID eq %APPPID%" 2>nul | find /I "%APPPID%" >nul',
+    'if errorlevel 1 goto closed',
+    'goto stillopen',
     ':stillopen',
-    'echo Rook was still running after two minutes, so nothing was changed. >> "%LOG%"',
+    'echo Rook could not be closed, so nothing was changed. >> "%LOG%"',
     '>"%STATUS%" echo stillopen',
     'del "%PEND%" >nul 2>&1',
     'exit /b 3',
+    ':closed',
+    'set CLOSED=1',
     ':swap',
+    'if "%APPPID%"=="" goto files',
+    "for /f \"tokens=2 delims=,\" %%p in ('tasklist /FI \"IMAGENAME eq " + EXE_NAME + "\" /FO CSV /NH 2^>nul') do call :stopone %%~p",
+    'if not defined CLOSED goto files',
+    /* a closed copy has to let go of its files before they can be moved */
+    'ping -n 3 127.0.0.1 >nul',
+    ':files',
     'echo app exited >> "%LOG%"',
     'cd /d "%RES%"',
     'if errorlevel 1 goto fail',
@@ -365,7 +389,12 @@ function helperScript() {
     'if errorlevel 1 goto fail',
     'move "%~dp0app" app >> "%LOG%" 2>&1',
     'if errorlevel 1 goto rollback',
+    'if defined CLOSED goto okclosed',
     '>"%STATUS%" echo ok %VER%',
+    'goto done',
+    ':okclosed',
+    '>"%STATUS%" echo closed %VER%',
+    ':done',
     'del "%PEND%" >nul 2>&1',
     'start "" "%EXE%"',
     'exit /b 0',
@@ -381,6 +410,15 @@ function helperScript() {
     'del "%PEND%" >nul 2>&1',
     'start "" "%EXE%"',
     'exit /b 1',
+    /* one Rook.exe that is not the app this helper is replacing: it was started while the swap was
+       waiting, so it is closed and the log says which pid it was */
+    ':stopone',
+    'if "%~1"=="" goto :eof',
+    'if "%~1"=="%APPPID%" goto :eof',
+    'echo a second copy of Rook (pid %~1) was closed so the files could be replaced >> "%LOG%"',
+    'set CLOSED=1',
+    'taskkill /PID %~1 /F >> "%LOG%" 2>&1',
+    'goto :eof',
     ''
   ].join('\r\n');
 }
@@ -389,6 +427,9 @@ async function apply(opts) {
   const resourcesDir = opts.resourcesDir;
   const exePath = opts.exePath;
   const newAppDir = opts.newAppDir;
+  /* the helper waits for this pid to end, not for the name Rook.exe: a second copy he opens while it
+     waits is then not something it waits for */
+  const appPid = opts.appPid || process.pid;
   if (!resourcesDir || path.basename(resourcesDir) !== 'resources') {
     return { ok: false, error: 'This copy of Rook is not running from an installed folder, so the swap is not available.' };
   }
@@ -459,7 +500,7 @@ async function apply(opts) {
          reliably hide it, which is the empty cmd window he was left staring at. Without it the helper
          still outlives this process, because Windows does not end a child when its parent ends, and
          windowsHide gives it no window at all. */
-      child = spawn('cmd.exe', ['/c', bat, resourcesDir, exePath, newVersion],
+      child = spawn('cmd.exe', ['/c', bat, resourcesDir, exePath, newVersion, String(appPid)],
                     { stdio: 'ignore', windowsHide: true, cwd: helperDir });
     } catch (e) {
       try { fs.rmSync(pendingFile(resourcesDir), { force: true }); } catch (e2) {}
