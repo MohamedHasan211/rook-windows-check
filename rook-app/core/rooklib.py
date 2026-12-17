@@ -478,8 +478,9 @@ def add_claim(title, url, date, quote, claim, test=None):
 # come from; the app never speaks Arabic, and these ten are printed on all nine screens. 17 Dec, on
 # his report of an Arabic section label on Today. tools/screen_language.py holds the rule.
 ORGANS = [
-    ('eye', 'Eye', 'not built',
-     'reads the platforms: the numbers and the comments. The numbers here are typed in by hand'),
+    ('eye', 'Eye', 'half built',
+     'reads his own platforms inside the window he signs in to: the post lists and the numbers on '
+     'their analytics pages. The comments and anything behind a second check are not read'),
     ('mind', 'Mind', 'built', 'Burhan judges the number'),
     ('memory', 'Memory', 'built', "his own record, on this machine"),
     ('hand', 'Hand', 'half built', 'the piece and the prompt'),
@@ -3369,12 +3370,13 @@ def do_read(force=False):
     for r in on:
         cur = saved.get(r['id']) or {}
         cur['last_read'] = when
-        cur['last_result'] = 'not read: no signed-in session in this build'
+        cur['last_result'] = ('not read: the reader reads inside the window you open and sign in to, '
+                              'and this run had no window')
         saved[r['id']] = cur
         results.append({'id': r['id'], 'result': cur['last_result']})
     cfg['platforms'] = saved
-    cfg['read_last'] = ('%s · %d on, none read: this build has no signed-in session'
-                        % (when, len(on)))
+    cfg['read_last'] = ('%s · %d on, none read: the reader reads only inside the window you open, and '
+                        'this run had no window' % (when, len(on)))
     cfg['next_read'] = pick_read_time(cfg, 1)
     save_config(cfg)
     log_event(kind='read', result='not readable', platforms=[x['id'] for x in on])
@@ -4682,13 +4684,30 @@ def dispatch(path, payload):
             for _c in strategy_doc.state(_kit)['chapters']:
                 if _c['status'] != 'empty':
                     _chapters.setdefault(_c.get('base') or _c['id'], _c['current'])
+        _brand = _loaded.get('brand') if _loaded.get('ok') else {}
+        _lim = int(payload.get('limit') or 20)
         if action in ('state', 'dry-run'):
-            return _json_passthrough(brand_police.dry_run(_loaded.get('brand') if _loaded.get('ok') else {},
-                                                          _chapters,
-                                                          int(payload.get('limit') or 20)))
+            return _json_passthrough(brand_police.dry_run(_brand, _chapters, _lim))
         if action == 'accept':
             return _json_passthrough(brand_police.accept(payload.get('rule'),
                                                          payload.get('yes', True) is not False))
+        # the card opens on this: what Rook sees now, every line with its source
+        if action == 'seen':
+            return _json_passthrough(brand_police.seen(_brand, _chapters, limit=_lim))
+        # the run behind the card: the alerts the caps allow, and why the rest wait
+        if action == 'monitor':
+            return _json_passthrough(brand_police.monitor(_brand, _chapters, limit=_lim))
+        if action == 'deliver':
+            return _json_passthrough(brand_police.deliver(payload.get('ids')))
+        # the days he publishes on, and the days that passed with nothing published
+        if action == 'cadence':
+            return _json_passthrough(brand_police.cadence())
+        if action == 'set-cadence':
+            return _json_passthrough(brand_police.set_cadence(payload.get('days'), payload.get('at')))
+        if action == 'missed':
+            return _json_passthrough(brand_police.missed())
+        if action == 'told-missed':
+            return _json_passthrough(brand_police.told_missed(payload.get('dates')))
         return _json_passthrough({'ok': False,
                                   'why': 'The brand police has no action called %r.' % action})
 

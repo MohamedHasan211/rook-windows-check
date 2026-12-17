@@ -58,6 +58,21 @@ check("Nothing yet: nothing has been written from a chapter" in APP and 'needs.w
 check("needs.count + ' of ' + (needs.written" in APP,
       'the needs card does not say how many things were written when some are stale')
 
+# the eye is not "not built" above a card that reads his platforms, and the unattended read says why
+CORE = open(os.path.join(ROOT, 'core', 'rooklib.py'), encoding='utf-8').read()
+check("('eye', 'Eye', 'half built'," in CORE,
+      'the eye is still marked not built, above a card that reads his platforms')
+check('reads the platforms: the numbers and the comments' not in CORE,
+      'the eye still says the numbers are typed in by hand, while the reader reads them')
+check('this build has no signed-in session' not in CORE,
+      'the unattended read still says this build has no signed-in session')
+check('the reader reads inside the window you open' in CORE,
+      'the unattended read does not say that reading happens only in a window he opens')
+check('only while that window is open and you are signed in there' in APP,
+      'the monitor line does not say the reader window has to be open')
+check("' with no body yet \u00b7 '" in APP,
+      'the import line does not say how many chapters have no body')
+
 # Setup told him the tool could not read a platform, which is false in this build: the reader reads six
 check('this build cannot read a platform yet' not in APP,
       'the platforms card still says this build cannot read a platform')

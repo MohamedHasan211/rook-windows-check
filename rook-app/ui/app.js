@@ -382,9 +382,11 @@ function readerCard() {
   /* the monitor is on all day and goes in at times that vary; he asked not to know when, so the card
      says it read and when it last read, and never when it will next go in */
   c.appendChild(el('p', { class: 'hint', id: 'readerMonitor',
-    text: 'The monitor is on while Rook is in the tray. It goes into a platform at times that change ' +
-      'each time, never more than once an hour, and it does not say when. A read that fails waits ' +
-      'for the next one instead of trying again.' }));
+    text: 'The monitor is on while Rook is in the tray. It reads only inside the reader window, and ' +
+      'only while that window is open and you are signed in there: a slot that comes while it is ' +
+      'closed is recorded as a slot with no window, not read. It goes in at times that change each ' +
+      'time, never more than once an hour, and it does not say when. A read that fails waits for the ' +
+      'next one instead of trying again.' }));
   (r.platforms || []).forEach(function (p) {
     c.appendChild(el('div', { class: 'trow', id: 'reader-' + p.platform }, [
       el('div', { class: 'role' + (p.state === 'stale' ? ' bad' : ''), text: p.state }),
@@ -2895,6 +2897,7 @@ function screenStrategy() {
     ? 'Reading the document\u2026'
     : (st.loaded ? ('Brand: ' + (S.kitLoaded && S.kitLoaded.name ? S.kitLoaded.name : 'loaded') +
                   ' · ' + (st.chapters || []).length + ' chapters inside Rook · ' +
+                  ((st.counts || {}).empty || 0) + ' with no body yet · ' +
                   (st.open_questions || 0) + ' questions still open, counted from the chapters')
                : 'No brand kit is loaded yet, so nothing can be imported into a brand.') }));
   /* what the manifest says about the chapters, in one line: a strategy that carries none says so
