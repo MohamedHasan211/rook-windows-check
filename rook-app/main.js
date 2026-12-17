@@ -2,7 +2,7 @@
 /* Rook — the window. Everything is local: no server, no address, no telemetry.
    The logic lives in the core behind a pipe (see bridge.js); this file opens the
    window, starts the core, and says plainly when either of them is not right. */
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, Notification, Tray, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, Notification, Tray, nativeImage, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -709,7 +709,7 @@ function readerGuard(tries) {
   }
 }
 
-ipcMain.handle('reader:open', async function (evt, payload) {
+async function openReaderWindow(payload) {
   payload = payload || {};
   /* the door has no handle: opening the window loads no platform page. The contract is asked first,
      and a navigation is the only thing that ever puts a platform page in it. The window itself is
@@ -796,7 +796,9 @@ ipcMain.handle('reader:open', async function (evt, payload) {
   log('the reader window opened on its own start page \u00b7 partition ' + readerPartition());
   setTimeout(function () { readerGuard(1); }, 5000);
   return { ok: true, reused: false };
-});
+}
+
+ipcMain.handle('reader:open', function (evt, payload) { return openReaderWindow(payload); });
 
 ipcMain.handle('reader:navigate', async function (evt, payload) {
   payload = payload || {};
@@ -846,6 +848,104 @@ async function readerReadInner(chosenPlatform) {
   return { ok: true, read: rec && rec.read, numbers: parsed.numbers || [], gaps: parsed.gaps || [],
     platform: target.platform, view: target.view, says: target.says };
 }
+
+
+/* --------------------------------------------------------------- the material, read in his browser
+   He looks something up in the browser Rook already has, and what it read goes into the store with
+   its source. Three steps and no more: the site's robots.txt is asked first, the reader window is
+   opened or reused and pointed at the page, and the page's own text is read out of it and sent to the
+   core, which stores it with the address and the date. Nothing is typed into the page and nothing is
+   signed in with this path: it reads, and that is all it does. */
+ipcMain.handle('sources:read-page', async function (evt, payload) {
+  const p = payload || {};
+  const url = String(p.url || '').trim();
+  if (!/^https?:\/\//i.test(url)) return { ok: false, why: 'A page to read is an http or https address.' };
+  let robots = '';
+  try {
+    robots = await robotsAllows(url);
+    if (robots !== 'allowed') {
+      return { ok: false, why: 'robots.txt says this page may not be read: ' + robots };
+    }
+  } catch (e) {
+    return { ok: false, why: 'robots.txt could not be read, so the page was not read: ' +
+      ((e && e.message) || e) };
+  }
+  const opened = await openReaderWindow({ do: 'read a page' });
+  if (!opened || !opened.ok) return { ok: false, why: (opened && opened.why) || 'the reader window is not open' };
+  const went = await readerGo(url, 'goto');
+  if (!went || went.ok === false) return { ok: false, why: (went && went.why) || 'the page did not open' };
+  let text = '';
+  let title = '';
+  try {
+    title = String(await readerWin.webContents.executeJavaScript('document.title || ""'));
+    text = String(await readerWin.webContents.executeJavaScript(
+      'document.body ? document.body.innerText : ""'));
+  } catch (e) {
+    return { ok: false, why: 'the page was open but its text could not be read: ' + ((e && e.message) || e) };
+  }
+  try {
+    const got = await bridge.call('api', { route: 'sources', body: {
+      action: 'from-reader', url: url, title: title, text: text, robots: 'allowed' } }, 60000);
+    return got || { ok: false, why: 'the core did not answer' };
+  } catch (e) {
+    return { ok: false, why: 'the core did not answer, so nothing was stored: ' + ((e && e.message) || e) };
+  }
+});
+
+/* The site's own rule, asked before the page is read: one request for robots.txt and nothing else. */
+function robotsAllows(url) {
+  return new Promise(function (resolve, reject) {
+    const u = new URL(url);
+    const req = net.request({ method: 'GET', url: u.origin + '/robots.txt' });
+    let body = '';
+    let code = 0;
+    req.on('response', function (res) {
+      code = res.statusCode;
+      res.on('data', function (chunk) { body += chunk.toString(); });
+      res.on('end', function () {
+        if (code >= 400) return resolve('allowed');
+        let agent = null;
+        let disallowed = false;
+        body.split('\n').forEach(function (line) {
+          const l = line.split('#')[0].trim();
+          if (!l || l.indexOf(':') < 0) return;
+          const k = l.slice(0, l.indexOf(':')).trim().toLowerCase();
+          const v = l.slice(l.indexOf(':') + 1).trim();
+          if (k === 'user-agent') agent = v.toLowerCase();
+          else if (k === 'disallow' && (agent === '*' || agent === 'rook') && v &&
+                   (u.pathname || '/').indexOf(v) === 0) disallowed = true;
+        });
+        resolve(disallowed ? 'Disallow: ' + u.pathname : 'allowed');
+      });
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+/* The model path, ready and not on a screen: it costs his money, so it needs a key from the vault, a
+   model he named and an explicit yes. Nothing calls it today. */
+ipcMain.handle('model:run', async function (evt, payload) {
+  const p = payload || {};
+  if (!p.model) return { ok: false, why: 'No model was named, so nothing was sent and nothing billed.' };
+  if (!p.spend) return { ok: false, why: 'Nothing was sent: a run needs an explicit yes, and it states '
+    + 'its cost before it bills.' };
+  let key = '';
+  try {
+    const held = await vault.get('model');
+    if (held && held.ok) key = held.password;
+  } catch (e) {
+    return { ok: false, why: 'the vault could not be read: ' + ((e && e.message) || e) };
+  }
+  if (!key) return { ok: false, why: 'No key is in the Windows vault under Rook:model, so no model was '
+    + 'reached and nothing was checked.' };
+  if (!bridge) startCore();
+  try {
+    return { ok: true, result: await bridge.call('model-run', Object.assign({}, p, { key: key }), 300000) };
+  } catch (e) {
+    return { ok: false, why: 'the core did not answer: ' + ((e && e.message) || e) };
+  }
+});
 
 ipcMain.handle('reader:read', async function (evt, payload) {
   return readerRead((payload || {}).platform || '');

@@ -114,7 +114,7 @@ jobs:
           $code = $LASTEXITCODE
           Pop-Location
           if ($code -ne 0) { throw "the real Windows vault failed with $code - the lines above are what it said" }
-      - name: 1b the python tests, all 36 files
+      - name: 1b the python tests, all 37 files
         shell: bash
         run: |
           # كل ملف في tests/py بيتشغّل لوحده وبيقول نتيجته؛ أي ملف بيفشل بيفشّل الخطوة بالاسم.
@@ -127,7 +127,7 @@ jobs:
             if ! python "$f"; then echo "FAILED: $f"; fail=$((fail+1)); fi
           done
           echo "python test files: $n, failed: $fail"
-          if [ "$n" -ne 36 ]; then echo "expected 36 python test files, found $n"; exit 1; fi
+          if [ "$n" -ne 37 ]; then echo "expected 37 python test files, found $n"; exit 1; fi
           if [ "$fail" -ne 0 ]; then exit 1; fi
 
       - name: every local require in the packaged app resolves

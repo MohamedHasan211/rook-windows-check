@@ -98,6 +98,21 @@ check(row['title'] == 'How pillars work', 'the page title was not read: %r' % (r
 check(row['read_on'], 'the date the page was read was not kept')
 check('bad()' not in json.dumps(sources.search('pillars')), 'a script from the page is in the store')
 
+
+# ---- what his browser read goes in through the same store, with its source and how it was read
+before = sources.state()['count']
+br = sources.from_reader('https://example.org/read-in-browser',
+                         'A long enough passage about one subject per piece, read in his own browser '
+                         'session so the page is the page he sees.', 'A page', 'A Writer')
+check(br.get('ok') is True and br.get('via') == 'his browser session',
+      'a page read in the browser was not stored: %r' % (br.get('why'),))
+check(sources.state()['count'] == before + 1, 'the browser read is not in the store')
+row = [x for x in sources.state()['sources'] if 'read-in-browser' in str(x.get('url'))][0]
+check(row['kind'] == 'browser' and row['read_on'], 'the browser read kept no kind or no date')
+check(sources.from_reader('', 'text')['ok'] is False, 'a browser read with no address was stored')
+check(sources.from_reader('https://example.org/x', 'short')['ok'] is False,
+      'a browser read with almost no text was stored')
+
 if fails:
     print('\n'.join(fails[:20]))
     if len(fails) > 20:

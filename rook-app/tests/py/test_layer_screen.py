@@ -25,6 +25,14 @@ check("pid: (S.layerPiece && S.layerPiece.pid) || ''" in APP,
 check("if (S.layers && S.layers.piece) S.layerPiece = S.layers.piece;" in APP,
       'the answer does not put the open piece back into the screen\u2019s state')
 
+# ---- the aim is a picker he searches, not a sentence he has to invent, and an aim he adds is kept
+for need in ("id: 'startAimSearch'", "id: 'startAimList'", "id: 'startAimAdd'", "id: 'startAim'"):
+    check(need in APP, 'the aim picker is missing %s' % need)
+check("action: 'add-aim'" in APP, 'the screen has no way to keep an aim that is not in the list')
+check("aimStep.aims" in APP or "step('aim').aims" in APP,
+      'the aim picker does not paint the list the core sent with the question')
+check("aim: sAim.value" in APP, 'the aim he picked is not what the piece is opened with')
+
 # ---- a piece is opened and an answer saved, through the routes that already exist
 check("route('piece-state', { action: 'open'" in APP, 'the screen never opens a piece')
 check("route('piece-state', { action: 'answer'" in APP, 'the screen never records an answer')
@@ -41,7 +49,9 @@ check("id: 'layerSave-' + wh.id" in APP, 'no save button per layer')
 m = re.search(r"navigator\.clipboard\.writeText\((\w+)\)", APP)
 check(bool(m) and m.group(1) == 'text',
       'the copy button does not copy the prompt the card shows: %r' % (m.group(1) if m else None,))
-check("el('pre', { class: 'layerPrompt', text: text })" in APP,
+# the prompt is drawn run by run so an Arabic run gets its own line and its own direction; the same
+# variable is what the copy button copies, so the card still shows exactly what it copies
+check("el('pre', { class: 'layerPrompt' })" in APP and "promptInto(pre, text)" in APP,
       'the card does not show the prompt it copies')
 
 # ---- with no piece open the screen says so instead of pretending the prompt is about something
@@ -57,12 +67,19 @@ check("if (S.layerPiece && S.layerPiece.piece_type !== S.layerType) S.layerPiece
 # ---- nothing on this screen spends money: the behavioral run lives behind the window's own handler
 check('behavior' not in APP.lower().replace('layerbehavior', ''),
       'the layer screen reaches the behavioral runner, which spends his money')
+check('model.run' not in APP and 'model:run' not in APP,
+      'the layer screen reaches the model path, which spends his money')
+check("window.rook.sources.readPage" in APP and "id: 'lookRead'" in APP,
+      'the screen has no way to read a page into the store')
+check("api('sources', {})" in APP, 'the screen never reads what is in the source store')
 
 
 # ---- the way in is on the same screen: four plain questions, an ideas button, and a start that opens
 # the piece. Nothing on it spends.
-for need in ("api('start', { action: 'steps' })", "api('start', { action: 'begin'",
-             "api('start', { action: 'ideas' })", "id: 'startPlatform'", "id: 'startType'",
+# route(), not api(): "start" is a route on the core, and api('start') is a command that does not
+# exist - the window run of 17 December drew the card with every pick empty because of it
+for need in ("route('start', { action: 'steps' })", "route('start', { action: 'begin'",
+             "route('start', { action: 'ideas' })", "id: 'startPlatform'", "id: 'startType'",
              "id: 'startAim'", "id: 'startTopic'", "id: 'startIdeas'", "id: 'startGo'"):
     check(need in APP, 'the way in is missing from the screen: %r' % (need,))
 check("S.layerPiece = r.piece;" in APP and "S.layerType = r.type;" in APP,

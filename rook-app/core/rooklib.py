@@ -4534,15 +4534,23 @@ def dispatch(path, payload):
         # The way in: four plain questions in order, the picks in English, ideas when he has none, and
         # a piece opened only when all four are answered. Nothing here touches the network: the only
         # step that needs one is pasting the prompt into a model, and that is his.
-        import start_flow, topics as topic_ideas
+        import start_flow, topics as topic_ideas, aims as aim_list
         action = str(payload.get('action') or 'steps').strip()
         _pil = pillars_data().get('pillars') or []
         _rend = read_json(RENDERINGS_PATH, {}) or {}
         if action == 'steps':
             _cfg = load_config() or {}
             _kit = brand_kit.summary(brand_kit.load(_cfg.get('brand_kit'))) if _cfg.get('brand_kit') else []
-            return _json_passthrough({'ok': True, 'steps': start_flow.steps(PLATFORMS, _pil, _rend),
+            return _json_passthrough({'ok': True,
+                                      'steps': start_flow.steps(PLATFORMS, _pil, _rend,
+                                                                aim_list.all_aims()),
                                       'brand': _kit})
+        if action == 'aims':
+            # the aims are a list he picks from and searches, not a sentence he has to invent
+            return _json_passthrough(aim_list.state())
+        if action == 'add-aim':
+            # an aim that is not in the list is kept for next time, and the same aim twice is one aim
+            return _json_passthrough(aim_list.add(payload.get('aim')))
         if action == 'ideas':
             _theme = str(payload.get('theme') or (load_config() or {}).get('month_theme') or '').strip()
             return _json_passthrough({'ok': True,
@@ -4566,6 +4574,28 @@ def dispatch(path, payload):
         kit = brand_kit.load(_folder) if _folder else {'ok': False, 'why': 'No brand folder is loaded yet.'}
         return _json_passthrough({'ok': bool(kit.get('ok')), 'folder': _folder,
                                   'summary': brand_kit.summary(kit)})
+
+    if path == '/api/model-run':
+        # The model path, ready and not wired to a button. It costs his money, so it does nothing until
+        # he names the model and puts a key in the vault: the key comes from the window, a named model
+        # is required, and the run states its cost before it bills. Nothing here is on a screen.
+        import layer_behavior
+        action = str(payload.get('action') or 'state').strip()
+        if action == 'state':
+            return _json_passthrough({'ok': True, 'results': layer_behavior.recent(20),
+                                      'model': (load_config() or {}).get('model_name') or '',
+                                      'prices_read': layer_behavior.PRICES_READ,
+                                      'why': 'No screen reaches this. It is here so the path exists '
+                                             'when he answers on the key.'})
+        _model = str(payload.get('model') or (load_config() or {}).get('model_name') or '').strip()
+        if _model:
+            save_config({'model_name': _model})
+        return _json_passthrough(layer_behavior.run(
+            piece_type=(payload.get('piece_type') or '').strip() or None,
+            model=_model, key=str(payload.get('key') or ''),
+            max_calls=int(payload.get('max_calls') or 24),
+            spend=bool(payload.get('spend')), all_types=bool(payload.get('all')),
+            only=payload.get('layers') or None))
 
     if path == '/api/paste-check':
         # the whole paste at once: which layer each part belongs to, what each part breaks, and the
@@ -4594,6 +4624,13 @@ def dispatch(path, payload):
                                                    payload.get('author')))
         if action == 'search':
             return _json_passthrough({'ok': True, 'passages': sources.search(payload.get('query') or '')})
+        if action == 'from-reader':
+            # what his browser read: the window fetched and read the page, this stores it with its
+            # source. Nothing here reaches the network on its own.
+            return _json_passthrough(sources.from_reader(payload.get('url'), payload.get('text'),
+                                                         payload.get('title'), payload.get('author'),
+                                                         payload.get('read_on'),
+                                                         payload.get('robots') or ''))
         return _json_passthrough(dict(sources.state(), ok=True))
 
     if path == '/api/growth':
