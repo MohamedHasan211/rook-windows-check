@@ -2789,7 +2789,12 @@ async function decideRule(rule, yes) {
   if (!r.ok) { toast(r.why || 'That decision was not kept.'); return; }
   S.police = await route('police', { action: 'dry-run' });
   render();
-  toast(yes ? ('You will hear about ' + rule + '.') : ('You will not hear about ' + rule + '.'));
+  /* the promise carries its condition: an alert can only come from a post the reader has read, so a
+     rule accepted today says nothing about a post that has not been read */
+  toast(yes
+    ? ('You will hear about ' + rule + ' on the posts Rook reads from now on. A post it has not read '
+       + 'cannot be checked.')
+    : ('You will not hear about ' + rule + '.'));
 }
 
 async function saveChapter(cid) {

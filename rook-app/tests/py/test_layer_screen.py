@@ -94,6 +94,16 @@ check('not counted' in APP and 'String(row[1] == null ? 0 : row[1])' not in APP,
 check('pickers above do not open one' in APP,
       'the layer card does not say that the pickers do not open a piece')
 
+# the platform steps do not deny the session the same row says the reader has
+CORE = open(os.path.join(ROOT, 'core', 'rooklib.py'), encoding='utf-8').read()
+check('and this build has none' not in CORE,
+      'a platform step still says this build has no session, on a row that says Rook reads it')
+check('Rook reads this one inside its own window' in CORE,
+      'the platform steps do not say where the read actually happens')
+# accepting a rule promises alerts with their condition
+check('on the posts Rook reads from now on' in APP and 'cannot be checked' in APP,
+      'accepting a rule promises alerts without saying they can only come from a post that was read')
+
 # a card that has not been answered yet says so: no count and no "nothing" before the answer arrives
 check('function loadingLine(' in APP, 'there is no shared line for a card that is still loading')
 for need, label in (("!S.bank", 'the material bank'), ("!S.phrases", 'the words bank'),

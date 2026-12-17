@@ -3266,20 +3266,20 @@ PLATFORMS = (
      'needs': 'a signed-in browser session',
      'steps': ['Pick the account the pieces go out from.',
                'It has to be a professional account: the counts only exist there.',
-               'Keep the login ready. The read needs a session Rook is signed into, '
-               'and this build has none.']},
+               'Keep the login ready: Rook reads this one inside its own window, after you sign '
+               'in there.']},
     {'id': 'facebook', 'name': 'Facebook page',
      'needs': 'a signed-in browser session',
      'steps': ['The pieces go out from a Page, not a personal profile.',
                'The counts live in the Page insights.',
-               'Keep the login ready. The read needs a session Rook is signed into, '
-               'and this build has none.']},
+               'Keep the login ready: Rook reads this one inside its own window, after you sign '
+               'in there.']},
     {'id': 'tiktok', 'name': 'TikTok',
      'needs': 'a signed-in browser session',
      'steps': ['Pick the account the pieces go out from.',
                'The counts live in the account analytics.',
-               'Keep the login ready. The read needs a session Rook is signed into, '
-               'and this build has none.']},
+               'Keep the login ready: Rook reads this one inside its own window, after you sign '
+               'in there.']},
 )
 READ_SCOPE = ('It reads two things and nothing else: the counts that move the stage, and '
               'whether each published piece got any response at all.')
