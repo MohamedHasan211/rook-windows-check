@@ -632,33 +632,29 @@ function screenReadings() {
 /* ------------------------------------------------------------------ piece */
 
 /* A prompt is English with his own Arabic quoted inside it (the kit's banned words, the tagline).
-   Left in one left-to-right run, the Arabic breaks into fragments that cannot be read. Each Arabic
-   run is put on its own line with its own direction; the text itself is not touched, and the copy
-   button still copies the prompt exactly as it is. */
-/* a letter, not a digit: his ids carry Arabic-Indic numerals, and putting a bare numeral run on its
-   own line would break a subject line into unreadable pieces */
+   Left in one left-to-right run, the Arabic breaks into fragments that cannot be read. The Arabic
+   part of a line is moved onto its own line, right to left, as one paragraph - not word by word,
+   which is what a run-by-run split did when the words were separated by a plain comma. The text is
+   not touched and the copy button still copies the prompt exactly as it is. */
 const ARABIC = /[\u0621-\u064a]/;
-const ARABIC_RUN = /[\u0621-\u064a][\u0600-\u06ff\s\u060c\u061b\u061f\u0640\u200c\u200d]*/;
 function promptInto(pre, text) {
   String(text || '').split('\n').forEach(function (line, i) {
     if (i) pre.appendChild(document.createTextNode('\n'));
     if (!ARABIC.test(line)) { pre.appendChild(document.createTextNode(line)); return; }
-    let rest = line;
-    while (rest) {
-      const m = rest.match(ARABIC_RUN);
-      if (!m) { pre.appendChild(document.createTextNode(rest)); break; }
-      const before = rest.slice(0, m.index);
-      if (before) pre.appendChild(document.createTextNode(before.replace(/\s+$/, '') + '\n'));
-      const arabic = m[0].replace(/\s+$/, '');
-      const span = document.createElement('span');
-      span.setAttribute('dir', 'rtl');
-      span.setAttribute('lang', 'ar');
-      span.style.cssText = 'display:block;direction:rtl;text-align:right;unicode-bidi:isolate';
-      span.textContent = arabic;
-      pre.appendChild(span);
-      pre.appendChild(document.createTextNode('\n'));
-      rest = rest.slice(m.index + m[0].length).replace(/^\s+/, '');
+    const at = line.search(ARABIC);
+    const head = line.slice(0, at);
+    const tail = line.slice(at);
+    if (head.trim()) {
+      pre.appendChild(document.createTextNode(head.replace(/\s+$/, '') + '\n'));
     }
+    const span = document.createElement('span');
+    span.setAttribute('dir', 'rtl');
+    span.setAttribute('lang', 'ar');
+    span.style.cssText = 'display:block;direction:rtl;text-align:right;unicode-bidi:isolate;' +
+      'white-space:pre-wrap';
+    span.textContent = tail;
+    pre.appendChild(span);
+    pre.appendChild(document.createTextNode('\n'));
   });
 }
 
