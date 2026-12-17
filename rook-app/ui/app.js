@@ -629,6 +629,37 @@ function screenReadings() {
 
 /* ------------------------------------------------------------------ piece */
 
+/* A prompt is English with his own Arabic quoted inside it (the kit's banned words, the tagline).
+   Left in one left-to-right run, the Arabic breaks into fragments that cannot be read. Each Arabic
+   run is put on its own line with its own direction; the text itself is not touched, and the copy
+   button still copies the prompt exactly as it is. */
+/* a letter, not a digit: his ids are Arabic-Indic numbers (٠٠١, ٠١-4) and putting those on their
+   own line would break "Subject: ٠٠١ · …" into three unreadable pieces */
+const ARABIC = /[\u0621-\u064a]/;
+const ARABIC_RUN = /[\u0621-\u064a][\u0600-\u06ff\s\u060c\u061b\u061f\u0640\u200c\u200d]*/;
+function promptInto(pre, text) {
+  String(text || '').split('\n').forEach(function (line, i) {
+    if (i) pre.appendChild(document.createTextNode('\n'));
+    if (!ARABIC.test(line)) { pre.appendChild(document.createTextNode(line)); return; }
+    let rest = line;
+    while (rest) {
+      const m = rest.match(ARABIC_RUN);
+      if (!m) { pre.appendChild(document.createTextNode(rest)); break; }
+      const before = rest.slice(0, m.index);
+      if (before) pre.appendChild(document.createTextNode(before.replace(/\s+$/, '') + '\n'));
+      const arabic = m[0].replace(/\s+$/, '');
+      const span = document.createElement('span');
+      span.setAttribute('dir', 'rtl');
+      span.setAttribute('lang', 'ar');
+      span.style.cssText = 'display:block;direction:rtl;text-align:right;unicode-bidi:isolate';
+      span.textContent = arabic;
+      pre.appendChild(span);
+      pre.appendChild(document.createTextNode('\n'));
+      rest = rest.slice(m.index + m[0].length).replace(/^\s+/, '');
+    }
+  });
+}
+
 function screenPiece() {
   const st = S.state || {};
   const pillars = ((st.pillars || {}).pillars) || [];
@@ -799,16 +830,18 @@ function screenPiece() {
   } else {
     body.appendChild(el('p', { class: 'hint', id: 'layerCount', text: S.layers.layers + ' layers, in the order the table gives, then the assembly.' }));
     const me = types.filter(function (t) { return t.name === (S.layers.piece_type || S.layerType); })[0] || {};
+    /* what it means for him, not how the table is built: "the table states no platform" is our
+       reasoning and it was on his screen */
     let where;
     if (me.platform_from === 'table') {
-      where = 'The table states its platform: ' + (me.platform_stated || 'any') + '.';
+      where = 'This kind of post goes on ' + (me.platform_stated || 'any platform') + '.';
     } else if (me.platform_from === 'name') {
-      where = 'The table states no platform. It sits under ' + me.platform + ' because its name starts ' +
-        'with that word: that is a way to find it in the list, not the table\u2019s own word.';
+      where = 'This kind of post can go on any platform. It is listed under ' + me.platform +
+        ' because its name starts with that word, so that you can find it.';
     } else {
-      where = 'The table states no platform, and its name names none: it is under any platform.';
+      where = 'This kind of post can go on any platform.';
     }
-    if ((me.applies_to || []).length > 1) where += ' It runs on ' + me.applies_to.join(', ') + '.';
+    if ((me.applies_to || []).length > 1) where += ' It is used on ' + me.applies_to.join(', ') + '.';
     body.appendChild(el('p', { class: 'hint', id: 'layerPlatformNote', text: where }));
     /* the layers that are not something the tool passes or fails, said before the cards */
     const st = S.layers.states || [];
@@ -849,7 +882,8 @@ function screenPiece() {
         box.appendChild(el('div', { text: 'Who judges the result: ' + (wh.kind || '') + '. ' + one('kind', wh.kind || '') }));
         d.appendChild(box);
       }
-      const pre = el('pre', { class: 'layerPrompt', text: text });
+      const pre = el('pre', { class: 'layerPrompt' });
+      promptInto(pre, text);
       pre.style.cssText = 'white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;direction:ltr;text-align:left;margin:8px 0 0';
       d.appendChild(pre);
       d.appendChild(el('button', { class: 'btn ghost', type: 'button', onclick: function () {
@@ -884,7 +918,8 @@ function screenPiece() {
     if (S.layers.assembly) {
       const d = el('details', { class: 'trace', id: 'layerAssembly' });
       d.appendChild(el('summary', { text: 'The assembly: what to collect and how it goes together' }));
-      const pre = el('pre', { class: 'layerPrompt', text: S.layers.assembly });
+      const pre = el('pre', { class: 'layerPrompt' });
+      promptInto(pre, S.layers.assembly);
       pre.style.cssText = 'white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;direction:ltr;text-align:left;margin:8px 0 0';
       d.appendChild(pre);
       body.appendChild(d);
