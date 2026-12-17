@@ -1743,14 +1743,16 @@ test('Record: a brand kit folder is loaded from the window and the aim list foll
   const app = await boot({ fixture: FIXTURE });
   try {
     await app.waitFor('document.querySelectorAll(".step").length >= 5', 30000);
+    /* with no kit inside Rook the Write a post card is closed and says so, and it says where the kit
+       comes in rather than showing pickers with nothing in them */
     await app.js('(function(){var b=Array.from(document.querySelectorAll(".step")).find(function(x){return /Piece/.test(x.textContent);});b.click();return 1;})()');
-    const gate = await app.waitFor('(function(){var g=document.getElementById("startAimGate");' +
-      'var b=document.getElementById("startAimLoadKit");return (g&&b)?g.textContent:" ";})()', 25000);
-    if (!gate || gate === ' ') {
-      throw new Error('a fresh install does not say there are no aims, or offers no way to load a kit');
+    const closed = await app.waitFor('(function(){var n=document.getElementById("startHint");' +
+      'return (n&&/Closed:/.test(n.textContent))?n.textContent:" ";}()', 25000);
+    if (!closed || closed === ' ') {
+      throw new Error('a fresh install does not say the post card is closed, or does not say why');
     }
-    /* the way to the kit is on the record screen, and the folder is pointed at there */
-    await app.js('(function(){document.getElementById("startAimLoadKit").click();return 1;})()');
+    /* the way to load a kit is on the record screen, and the folder is pointed at there */
+    await app.js('(function(){var b=Array.from(document.querySelectorAll(".step")).find(function(x){return /Record/.test(x.textContent);});b.click();return 1;})()');
     const hasField = await app.waitFor('(function(){var f=document.getElementById("brandKitPath");' +
       'var b=document.getElementById("brandKitLoad");return (f&&b)?"yes":"";})()', 25000);
     if (!hasField) throw new Error('the record screen has no kit folder to point at');
@@ -1766,11 +1768,12 @@ test('Record: a brand kit folder is loaded from the window and the aim list foll
       const now = await app.js('(function(){var n=document.getElementById("brandKitNow");return n?n.textContent:"missing";})()');
       throw new Error('loading the folder did not say it was loaded: ' + JSON.stringify(now));
     }
-    /* and the aims follow the brand: the screen that had none has the list */
+    /* and the card opens on the aims of the brand he loaded */
     await app.js('(function(){var b=Array.from(document.querySelectorAll(".step")).find(function(x){return /Piece/.test(x.textContent);});b.click();return 1;})()');
-    const list = await app.waitFor('(function(){var g=document.getElementById("startAimGate");' +
-      'var l=document.getElementById("startAimList");return (!g&&l&&l.innerText.length>20)?l.innerText.slice(0,120):"";})()', 30000);
-    if (!list) throw new Error('loading a brand kit left the aim list empty');
+    const open = await app.waitFor('(function(){var l=document.getElementById("startAimList");' +
+      'var g=document.getElementById("startGo");var h=document.getElementById("startHint");' +
+      'return (l&&l.innerText.length>20&&g&&!g.disabled&&h&&!/Closed:/.test(h.textContent))?l.innerText.slice(0,120):"";})()', 30000);
+    if (!open) throw new Error('loading a brand kit left the post card closed or the aim list empty');
   } finally { app.close(); }
 });
 

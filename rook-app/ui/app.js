@@ -957,8 +957,8 @@ function screenPiece() {
   const kitIn = !!(S.aims && S.aims.loaded);
   startCard.appendChild(el('p', { class: 'hint', id: 'startHint', text: kitIn
     ? 'Four questions, in order. The steps of this post come after them, and each one is written for it.'
-    : 'Closed: no brand kit is inside Rook, and the aims are generated from it, so there is nothing to ' +
-      'pick from yet. Bring the chapters in on the Strategy screen and this card opens.' }));
+    : 'Closed: no brand kit is inside Rook yet, so there are no aims to pick from. Bring the chapters ' +
+      'in on the Strategy screen and this card opens.' }));
   const sPlat = el('select', { id: 'startPlatform' }, (step('platform').choices || []).map(function (c) {
     return el('option', { value: c.id, text: c.label, selected: c.id === S.platform }); }));
   startCard.appendChild(field(step('platform').ask || 'Where does this post go?', sPlat));
