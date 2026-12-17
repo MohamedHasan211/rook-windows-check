@@ -3167,28 +3167,30 @@ function aimsStateFailed(why) {
 window.rookAimsState = aimsStateFrom;
 
 async function loadLayers() {
-  /* from here until the start answer lands the card is reading, not closed. Only that answer decides
-     the aim state: the layer table failing is not the brand going missing, and it must not turn into
-     a sentence about the folder. */
-  if (!S.start && (!S.aimsState || S.aimsState.phase !== 'reading')) {
+  /* The four questions and the layer table are two different reads, and the card must not wait for
+     the table: a table that never answers left the card saying "reading" for ever, and before that
+     it said there was no brand. The aims are asked for first, and the card settles on their answer
+     before the table is asked for at all. */
+  if (!S.start) {
     S.aimsState = { phase: 'reading', why: '', hint: aimsHint('reading', ''), tree: [], aims: [], earlier: [] };
+    try {
+      S.start = await route('start', { action: 'steps' });
+      S.aimsState = aimsStateFrom(S.start);
+      /* the picker is rebuilt from the answer that just arrived, never from the empty start a
+         mid-load draw saw */
+      S.aims = null;
+    } catch (e) {
+      S.aimsState = aimsStateFailed(e && e.message);
+    }
+    render();
   }
   try {
     S.layers = await api('layers', { piece_type: S.layerType || 'design post',
                                      pid: (S.layerPiece && S.layerPiece.pid) || '' });
     if (S.layers && S.layers.piece) S.layerPiece = S.layers.piece;
-  } catch (e) { /* the table is not the brand: the card keeps whatever it knew */ }
-  try {
-    /* the four questions and their picks, in English, asked once and kept */
-    if (!S.start) S.start = await route('start', { action: 'steps' });
-    S.aimsState = aimsStateFrom(S.start);
-    /* the picker is rebuilt from the answer that just arrived, never from the empty start a
-       mid-load draw saw */
-    S.aims = null;
-  } catch (e) {
-    S.aimsState = aimsStateFailed(e && e.message);
-  }
+  } catch (e) { /* the table is not the brand: the card keeps what it knows */ }
   try { S.sources = await api('sources', {}); } catch (e) { /* the sources card says its own gap */ }
+  render();
 }
 
 /* what the swap helper left behind, in his words. The helper writes one word and, when it put a
