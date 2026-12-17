@@ -805,11 +805,20 @@ function screenPiece() {
     pieceRow.appendChild(field('The topic', topSel));
     pieceRow.appendChild(el('p', { class: 'hint', id: 'layerPiecePlatform', text:
       'The platform is the one picked for the piece above: ' + (S.platform || 'none') + '.' }));
-    pieceRow.appendChild(el('button', { class: 'btn', type: 'button', id: 'layerOpenPiece',
+    /* the button is only there when there is a type to open the piece against: a control that cannot
+       work is worse than a card that says why it is not ready */
+    if (types.length) pieceRow.appendChild(el('button', { class: 'btn', type: 'button', id: 'layerOpenPiece',
       onclick: async function () {
-        /* the same default the type pick above uses: a piece opened with no type was recorded
-           without one while its prompts came from the default table */
-        const r = await route('piece-state', { action: 'open', piece_type: (S.layerType || sel.value),
+        /* a piece is opened against a type, because its prompts come from that type's table. The type
+           is what the pick is showing; when no table has been read yet there is no type to open one
+           against, and a piece recorded with none would carry prompts from a table its record does not
+           name - so it says that instead of opening one */
+        const typeNow = S.layerType || (sel && sel.value) || (types[0] && types[0].name) || '';
+        if (!typeNow) {
+          toast('No type table is read yet, so a piece cannot be opened: its prompts come from a type.');
+          return;
+        }
+        const r = await route('piece-state', { action: 'open', piece_type: typeNow,
                                                platform: S.platform, pillar: pickPillar,
                                                topic: topSel.value });
         if (r && r.piece) {

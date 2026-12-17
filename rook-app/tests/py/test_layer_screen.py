@@ -156,6 +156,15 @@ for need in ("route('start', { action: 'steps' })", "route('start', { action: 'b
     check(need in APP, 'the way in is missing from the screen: %r' % (need,))
 check("S.layerPiece = r.piece;" in APP and "S.layerType = r.type;" in APP,
       'starting a post does not open its piece on the screen')
+# ---- a piece is opened against a type, because its prompts come from that type's table. The window
+# run of 17 December opened one with no type: the type list is the table's and was empty at that
+# moment, so the record named no type while the cards printed the default table's prompts
+check('const typeNow = S.layerType || (sel && sel.value) || (types[0] && types[0].name)' in APP,
+      'the piece is opened with whatever type happened to be picked, which can be nothing')
+check("action: 'open', piece_type: typeNow" in APP,
+      'the open call does not carry the type it resolved')
+check('a piece cannot be opened: its prompts come from a type' in APP,
+      'a piece can still be opened with no type, and then its prompts name a table its record does not')
 
 # ---- the way to load a brand kit from the window. The aims are generated from the brand, so a window
 # that cannot load a folder can answer the four questions and never start a post: the gate refused

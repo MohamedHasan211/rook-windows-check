@@ -68,6 +68,14 @@ function say(line) { console.log(line); }
       "pillars: p ? p.options.length : 0, topics: t ? t.options.length : 0 }; })()");
     say('picks: ' + JSON.stringify(picked));
 
+    /* the button is drawn once a type table is read, because a piece is opened against a type: waiting
+       for it here is waiting for the screen to be ready, not a way round the check below */
+    const ready = await app.waitFor("document.querySelector('#layerOpenPiece') ? 'ready' : ''", 30000);
+    if (!ready) {
+      say('FAIL: no "Open this piece" button was drawn, so no type table was read');
+      say(String(await app.js("(document.querySelector('#layerCard') || {}).innerText || ''")));
+      process.exit(1);
+    }
     const open = await app.js("(() => { const b = document.querySelector('#layerOpenPiece');" +
       "if (!b) return 'no open button'; b.click(); return 'clicked'; })()");
     say('open: ' + open);
