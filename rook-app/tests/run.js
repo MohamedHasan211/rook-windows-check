@@ -1214,8 +1214,18 @@ test('updater.js: the kept build is the one just replaced, named by its version,
     throw new Error('the replaced build was not kept under its version: ' + JSON.stringify(fs.readdirSync(resources)) +
       ' ' + JSON.stringify(first));
   }
-  /* one swap at a time: the helper clears its pending mark on every way out, so the second update
-     starts from a machine that has finished the first one */
+  /* one swap at a time. The mark a running helper leaves behind is written here, because the helper
+     itself is Windows-only and cannot be started on every machine this suite runs on; with it there,
+     the second swap is refused - that is the fix for the two helpers and the two empty windows - and
+     the helper clears the mark on every way out, which is what lets the next update start. */
+  fs.writeFileSync(u.pendingFile(resources), String(Date.now()) + ' 9.9.9');
+  const refused = await u.apply({ resourcesDir: resources, exePath: '/bin/true', newAppDir: newBuild() });
+  if (!refused || refused.ok || refused.code !== 'PENDING') {
+    throw new Error('a second swap started while one was pending: ' + JSON.stringify(refused));
+  }
+  if (!/already being put in place/i.test(String(refused.error))) {
+    throw new Error('the refusal is not a plain sentence: ' + JSON.stringify(refused.error));
+  }
   fs.rmSync(u.pendingFile(resources), { force: true });
   fs.rmSync(appDir, { recursive: true, force: true });
   fs.mkdirSync(appDir);
