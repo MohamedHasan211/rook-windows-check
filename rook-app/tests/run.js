@@ -609,7 +609,16 @@ test('vault: a stored password signs in, and the value is in no log, no record a
     /* and nowhere on the machine: not the log, not a record, not the vault stand-in's own list */
     const files = walk(app.home.home);
     for (const f of files) {
-      const text = fs.readFileSync(f, 'utf8');
+      /* على ويندوز التطبيق ممكن يكون بيكتب الملف في اللحظة اللي إحنا بنقراه فيها، وده
+         EBUSY مش عيب في التطبيق. بنستنى شوية ونجرب تاني قبل ما نحكم. */
+      let text = '';
+      for (let attempt = 0; attempt < 6; attempt++) {
+        try { text = fs.readFileSync(f, 'utf8'); break; }
+        catch (e) {
+          if (e.code !== 'EBUSY' && e.code !== 'EPERM') throw e;
+          await new Promise(function (r) { setTimeout(r, 120); });
+        }
+      }
       if (text.indexOf(SECRET) >= 0 && f.indexOf('vault.json') < 0) {
         throw new Error('the password was written to ' + f);
       }
