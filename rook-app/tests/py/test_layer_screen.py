@@ -33,6 +33,11 @@ for need in ("screenStrategy", "id: 'strategyCard_'", "id: 'strategyQ_'", "id: '
 check("['strategy', 'Strategy']" in APP, 'the strategy screen is not in the way in')
 check('What needs writing again' in APP and 'now need writing again' in APP,
       'the screen does not say what a chapter change left behind')
+for need in ("id: 'strategyImport'", "id: 'importZip'", "id: 'importFolder'", "id: 'importKit'",
+             "action: 'import-strategy'", "action: 'load-kit'", "id: 'trackCard_'",
+             "id: 'importState'"):
+    check(need in APP, 'the import screen is missing %s' % need)
+check('pickFolder' in APP and 'pickFile' in APP, 'the import screen cannot choose a folder or a zip')
 check('earlier versions kept' in APP and "id: 'strategyOlder_'" in APP,
       'the screen does not show that an earlier version is kept when a chapter has more than one')
 

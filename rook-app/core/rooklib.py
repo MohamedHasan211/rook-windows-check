@@ -4641,7 +4641,13 @@ def dispatch(path, payload):
         action = str(payload.get('action') or 'state').strip()
         _kit = aim_list_kit()
         _loaded = brand_kit_mod.load(_kit.get('folder')) if _kit.get('loaded') else {'ok': False}
-        _chapters, _missing = strategy_doc.versions(_kit) if _kit.get('loaded') else ({}, [])
+        # a rule names its chapter by its plain name, and the chapter may have come in from a track, so
+        # the map is keyed by that name: the police finds the rule's chapter however it was imported
+        _chapters = {}
+        if _kit.get('loaded'):
+            for _c in strategy_doc.state(_kit)['chapters']:
+                if _c['status'] != 'empty':
+                    _chapters.setdefault(_c.get('base') or _c['id'], _c['current'])
         if action in ('state', 'dry-run'):
             return _json_passthrough(brand_police.dry_run(_loaded.get('brand') if _loaded.get('ok') else {},
                                                           _chapters,
@@ -4673,6 +4679,17 @@ def dispatch(path, payload):
         if action == 'confirm':
             return _json_passthrough(strategy_doc.confirm(_kit_rec, payload.get('chapter'),
                                                           payload.get('n')))
+        if action == 'import-strategy':
+            # the folder or the zip he chose: every chapter goes in, per track, as the current version
+            import strategy_load
+            return _json_passthrough(strategy_load.load_strategy(payload.get('path'), _kit_rec))
+        if action == 'load-kit':
+            # the same screen closes the kit gate: a kit folder is what the gate has been asking for
+            import strategy_load
+            got = strategy_load.load_kit(payload.get('path'))
+            if got.get('ok'):
+                log_event(kind='brand_kit', folder=got.get('folder'), name=got.get('name'))
+            return _json_passthrough(got)
         if action == 'needs-regenerating':
             # what a chapter change left behind, grouped by the chapter that moved
             return _json_passthrough(strategy_doc.needs_regenerating(_kit_rec))

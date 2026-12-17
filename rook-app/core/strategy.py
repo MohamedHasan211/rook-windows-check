@@ -22,6 +22,7 @@ marks; it never rewrites anything by itself.
 import hashlib
 import json
 import os
+import re
 import time
 
 DATA_DIR = os.environ.get('ROOK_DATA') or os.path.join(os.path.expanduser('~'), 'Rook')
@@ -104,7 +105,7 @@ def _docs():
 
 def _blank(sha):
     return {'kit_sha': sha, 'chapters': {c: {'versions': [], 'confirmed': False} for c in CHAPTERS},
-            'created': _now()}
+            'tracks': {}, 'created': _now()}
 
 
 def _doc(sha, create=False):
@@ -117,17 +118,32 @@ def _doc(sha, create=False):
     return got
 
 
+def base_of(stem):
+    """The plain name of a chapter from its file stem: 08-plan-1-goals is a plan chapter."""
+    last = str(stem or '').split('/')[-1]
+    return re.sub(r'^\d+[-_]?', '', last).split('-')[0].lower()
+
+
 def _chapter_view(cid, raw):
-    versions = list((raw or {}).get('versions') or [])
+    raw = raw or {}
+    versions = list(raw.get('versions') or [])
     cur = versions[-1] if versions else None
-    status = EMPTY if not cur else (CONFIRMED if (raw or {}).get('confirmed') else WRITTEN)
-    out = {'id': cid, 'name': NAMES.get(cid, cid), 'status': status,
+    status = EMPTY if not cur else (CONFIRMED if raw.get('confirmed') else WRITTEN)
+    questions = list(raw.get('questions') or [])
+    out = {'id': cid, 'key': cid, 'base': raw.get('base') or base_of(cid),
+           'track': raw.get('track') or '', 'doc_id': raw.get('doc_id') or '',
+           'name': raw.get('name') or NAMES.get(cid, cid), 'status': status,
            'current': (cur or {}).get('n') or 0, 'at': (cur or {}).get('at') or '',
            'source': (cur or {}).get('source') or '', 'body': (cur or {}).get('body') or '',
            'by': (cur or {}).get('by') or '', 'versions': versions,
-           'question': QUESTIONS.get(cid, '')}
+           'questions': questions, 'open_questions': len(questions),
+           'data': (cur or {}).get('data') or {},
+           'question': (questions[0] if questions else QUESTIONS.get(raw.get('base') or cid, ''))}
     if not cur:
         out['says'] = ('This chapter is empty. It is filled by answering: %s' % out['question'])
+    elif questions:
+        out['says'] = ('%d question%s still open in this chapter.' %
+                       (len(questions), '' if len(questions) == 1 else 's'))
     return out
 
 
@@ -141,12 +157,37 @@ def state(kit=None):
         return {'ok': True, 'kit_sha': '', 'loaded': False, 'chapters': [], 'empty': list(CHAPTERS),
                 'counts': {'empty': len(CHAPTERS), 'written': 0, 'confirmed': 0},
                 'why': 'No brand kit is loaded, so there is no strategy document yet.'}
-    for cid in CHAPTERS:
+    keys = list(CHAPTERS)
+    for k in sorted(((doc or {}).get('chapters') or {})):
+        if k not in keys:
+            keys.append(k)
+    for cid in keys:
         raw = (doc or {}).get('chapters', {}).get(cid)
+        if raw is None and cid not in CHAPTERS:
+            continue
         chapters.append(_chapter_view(cid, raw))
+    # an imported chapter fills its plain name: after the strategy is inside Rook, the empty slot that
+    # asked "who is this brand for" is not shown again beside the chapter that answered it
+    filled = {c.get('base') for c in chapters if c['status'] != EMPTY}
+    chapters = [c for c in chapters
+                if not (c['status'] == EMPTY and c['id'] in CHAPTERS and c['id'] in filled)]
     empty = [c['id'] for c in chapters if c['status'] == EMPTY]
+    tracks = dict((doc or {}).get('tracks') or {})
+    for c in chapters:
+        if c['track']:
+            tracks.setdefault(c['track'], {'state': 'on' if c['track'] == 'b2c' else 'off'})
+    grouped = []
+    for name in sorted(tracks):
+        mine = [c for c in chapters if c['track'] == name]
+        if mine:
+            grouped.append({'track': name, 'state': tracks[name].get('state') or 'off',
+                            'chapters': mine,
+                            'open_questions': sum(c['open_questions'] for c in mine)})
+    loose = [c for c in chapters if not c['track']]
     return {'ok': True, 'kit_sha': sha, 'loaded': bool(sha), 'chapters': chapters,
-            'empty': empty, 'counts': {'empty': len(empty), 'written': sum(
+            'tracks': grouped, 'untracked': loose, 'empty': empty,
+            'open_questions': sum(c['open_questions'] for c in chapters),
+            'counts': {'empty': len(empty), 'written': sum(
                 1 for c in chapters if c['status'] == WRITTEN),
                 'confirmed': sum(1 for c in chapters if c['status'] == CONFIRMED)},
             'why': ('No brand kit is loaded, so there is no strategy document yet.' if not sha else '')}
@@ -155,8 +196,11 @@ def state(kit=None):
 def chapter(kit, cid):
     cid = str(cid or '').strip()
     if cid not in CHAPTERS:
-        return {'ok': False, 'why': 'There is no chapter called %r. The chapters are: %s.'
-                                    % (cid, ', '.join(CHAPTERS))}
+        sha0 = _sha(kit)
+        known = ((_doc(sha0) or {}).get('chapters') or {}) if sha0 else {}
+        if cid not in known:
+            return {'ok': False, 'why': 'There is no chapter called %r. The chapters are: %s.'
+                                        % (cid, ', '.join(list(CHAPTERS) + sorted(known)))}
     sha = _sha(kit)
     if not sha:
         return {'ok': False, 'loaded': False,
@@ -165,12 +209,12 @@ def chapter(kit, cid):
     return {'ok': True, 'kit_sha': sha, 'chapter': _chapter_view(cid, doc['chapters'].get(cid))}
 
 
-def add_version(kit, cid, body, source='he wrote it', by='him'):
+def add_version(kit, cid, body, source='he wrote it', by='him', data=None, name='', track='',
+                questions=None, doc_id='', allow_same=False):
     """A new version of one chapter. The old ones stay: a version is history, not an edit."""
     cid = str(cid or '').strip()
-    if cid not in CHAPTERS:
-        return {'ok': False, 'why': 'There is no chapter called %r. The chapters are: %s.'
-                                    % (cid, ', '.join(CHAPTERS))}
+    if not cid:
+        return {'ok': False, 'why': 'A chapter needs a name to be kept under.'}
     sha = _sha(kit)
     if not sha:
         return {'ok': False, 'loaded': False,
@@ -185,7 +229,18 @@ def add_version(kit, cid, body, source='he wrote it', by='him'):
     n = (raw['versions'][-1]['n'] if raw['versions'] else 0) + 1
     raw['versions'].append({'n': n, 'at': _now(),
                             'source': source if source in SOURCES else 'he wrote it',
-                            'body': text, 'by': str(by or 'him')})
+                            'body': text, 'by': str(by or 'him'), 'data': data or {}})
+    if name:
+        raw['name'] = str(name)
+    if track:
+        raw['track'] = str(track)
+    if questions is not None:
+        raw['questions'] = [str(q) for q in (questions or [])]
+    if doc_id:
+        raw['doc_id'] = str(doc_id)
+    raw['base'] = raw.get('base') or base_of(cid)
+    if track:
+        doc.setdefault('tracks', {}).setdefault(str(track), {'state': 'on' if track == 'b2c' else 'off'})
     # a new version is not confirmed: he confirms the words he has read
     raw['confirmed'] = False
     docs[sha] = doc
@@ -226,6 +281,20 @@ def versions(kit):
     return have, missing
 
 
+def resolve(kit, wanted):
+    """The chapter keys that answer a canonical name, the live track's first."""
+    got = state(kit)
+    live = {t['track'] for t in got.get('tracks') or [] if t.get('state') == 'on'}
+    hits = []
+    for c in got['chapters']:
+        if c['status'] == EMPTY:
+            continue
+        if c['id'] == wanted or c.get('base') == wanted:
+            hits.append(c)
+    hits.sort(key=lambda c: 0 if c.get('track') in live else 1)
+    return hits
+
+
 def require(kit, ids, used_as=None):
     """Whether a derivation may run: every chapter it needs has a version.
 
@@ -237,7 +306,11 @@ def require(kit, ids, used_as=None):
         return {'ok': False, 'loaded': False, 'missing': [],
                 'why': 'No brand kit is loaded, so there is no strategy document to derive from.'}
     have, missing = versions(kit)
-    gone = [m for m in missing if m['chapter'] in ids]
+    for want in list(ids):
+        hits = resolve(kit, want)
+        if hits:
+            have[want] = hits[0]['current']
+    gone = [m for m in missing if m['chapter'] in ids and m['chapter'] not in have]
     if gone:
         return {'ok': False, 'missing': gone, 'have': have,
                 'why': 'The strategy document is not ready: %s. %s'
