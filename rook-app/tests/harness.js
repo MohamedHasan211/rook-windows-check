@@ -9,8 +9,8 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
-/* على ويندوز الملف اسمه electron.exe، وspawn بمسار من غير الامتداد بيرمي ENOENT.
-   عشان كده المسار بيتحدد حسب النظام. */
+/* on Windows the file is called electron.exe, and spawn with a path that has no extension
+   throws ENOENT, so the path is chosen by the system */
 const ELECTRON = path.join(ROOT, 'node_modules', 'electron', 'dist',
   process.platform === 'win32' ? 'electron.exe' : 'electron');
 let nextPort = 9500 + (process.pid % 200);
@@ -27,6 +27,21 @@ function connect(url) {
   const queue = [];
   const waiting = [];
   let seq = 0;
+
+  /* An app that is closed takes its debug port with it, and the reset arrives a moment later. An
+     unhandled 'error' on this socket ends the process and with it the rest of the suite, which is
+     how one closed window came to look like the suite dying at test 20 on Windows. Every caller
+     already treats a lost connection as an answer that never came; this makes it one. */
+  let dead = null;
+  function die(e) {
+    dead = e || new Error('the debug connection closed');
+    for (let i = 0; i < waiting.length; i++) {
+      const w = waiting[i];
+      if (w && typeof w.reject === 'function') { waiting[i] = null; try { w.reject(dead); } catch (e2) {} }
+    }
+  }
+  sock.on('error', die);
+  sock.on('close', function () { die(); });
 
   sock.on('data', function (d) {
     buf = Buffer.concat([buf, d]);
@@ -52,7 +67,11 @@ function connect(url) {
       if (op === 8) { sock.end(); return; }
       let msg = null;
       try { msg = JSON.parse(payload.toString('utf8')); } catch (e) { continue; }
-      if (msg.id && waiting[msg.id]) { waiting[msg.id](msg); delete waiting[msg.id]; }
+      if (msg.id && waiting[msg.id]) {
+        const w = waiting[msg.id];
+        delete waiting[msg.id];
+        w.resolve(msg);
+      }
     }
   });
 
@@ -71,7 +90,11 @@ function connect(url) {
       else { head = Buffer.alloc(10); head[0] = 0x81; head[1] = 0xff; head.writeBigUInt64BE(BigInt(data.length), 2); }
       const masked = Buffer.alloc(data.length);
       for (let i = 0; i < data.length; i++) masked[i] = data[i] ^ mask[i % 4];
-      waiting[id] = resolve;
+      if (dead) return reject(dead);
+      waiting[id] = {
+        resolve: function (m) { delete waiting[id]; resolve(m); },
+        reject: function (e) { delete waiting[id]; reject(e); }
+      };
       const frame = Buffer.concat([head, mask, masked]);
       if (open) sock.write(frame); else queue.push(frame);
       setTimeout(function () { if (waiting[id]) { delete waiting[id]; reject(new Error('no answer to ' + obj.method)); } }, 30000);
@@ -99,10 +122,21 @@ function makeAppDir(mutate) {
   return dir;
 }
 
+/* Where this platform's Electron keeps the app's user data, inside a home folder a test owns.
+   Linux and macOS: ~/.config/Rook. Windows: %APPDATA%\Rook, and HOME is not consulted there at
+   all - which is why a fixture written to ~/.config/Rook never reached the app on Windows, and the
+   year and the month theme came back empty in the run on 17 December. */
+function appDataDir(home) {
+  if (process.platform === 'win32') return path.join(home, 'AppData', 'Roaming', 'Rook');
+  return path.join(home, '.config', 'Rook');
+}
+
 function makeHome(fixture) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'rook-home-'));
-  const data = path.join(home, '.config', 'Rook');
+  const data = appDataDir(home);
   fs.mkdirSync(data, { recursive: true });
+  fs.mkdirSync(path.join(home, 'AppData', 'Roaming'), { recursive: true });
+  fs.mkdirSync(path.join(home, 'AppData', 'Local'), { recursive: true });
   if (fixture) {
     for (const f of fs.readdirSync(fixture)) fs.copyFileSync(path.join(fixture, f), path.join(data, f));
   }
@@ -112,12 +146,36 @@ function makeHome(fixture) {
 /* ---------- start, drive, stop ---------- */
 async function boot(opts) {
   opts = opts || {};
-  const appDir = opts.appDir || makeAppDir(opts.mutate);
-  const home = opts.home || makeHome(opts.fixture);
+  /* a test may hand in the app's own executable - the packaged Rook.exe - instead of this repo's
+     Electron plus a folder: the window the person sees is the one that gets captured */
+  const exe = opts.exe || ELECTRON;
+  const appDir = opts.exe ? (opts.appDir || null) : (opts.appDir || makeAppDir(opts.mutate));
+  /* a test may hand in a home it made earlier, or the path of one: a bare path used to leave every
+     path below it undefined, and the app fell back to the real profile of whoever ran the suite */
+  let home = opts.home;
+  if (typeof home === 'string') {
+    const dir = home;
+    const data = appDataDir(dir);
+    fs.mkdirSync(data, { recursive: true });
+    fs.mkdirSync(path.join(dir, 'AppData', 'Roaming'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'AppData', 'Local'), { recursive: true });
+    home = { home: dir, data: data };
+  }
+  home = home || makeHome(opts.fixture);
   const port = nextPort++;
-  const args = [appDir, '--no-sandbox', '--remote-debugging-port=' + port].concat(opts.args || []);
-  const env = Object.assign({}, process.env, { HOME: home.home, DISPLAY: process.env.ROOK_TEST_DISPLAY || process.env.DISPLAY || ':95' });
-  const proc = spawn(ELECTRON, args, { env: env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  const args = (appDir ? [appDir] : []).concat(['--no-sandbox', '--remote-debugging-port=' + port],
+    opts.args || []);
+  /* every place this platform's Electron and python look for a home points at the test's folder, so
+     a test never reads or writes the real profile of whoever is running the suite */
+  const env = Object.assign({}, process.env, {
+    HOME: home.home,
+    USERPROFILE: home.home,
+    APPDATA: path.join(home.home, 'AppData', 'Roaming'),
+    LOCALAPPDATA: path.join(home.home, 'AppData', 'Local'),
+    XDG_CONFIG_HOME: path.join(home.home, '.config'),
+    DISPLAY: process.env.ROOK_TEST_DISPLAY || process.env.DISPLAY || ':95'
+  });
+  const proc = spawn(exe, args, { env: env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   let out = '';
   proc.stdout.on('data', function (d) { out += d; });
   proc.stderr.on('data', function (d) { out += d; });
@@ -205,7 +263,12 @@ async function boot(opts) {
       await new Promise(function (r) { setTimeout(r, 200); });
     }
   }
-  return { appDir: appDir, home: home, port: port, proc: proc, exited: exited, js: js, waitFor: waitFor,
+  async function shot(params) {
+    const r = await ws.send({ method: 'Page.captureScreenshot', params: Object.assign({ format: 'png' }, params || {}) });
+    return (r.result && r.result.data) || '';
+  }
+  return { appDir: appDir, exe: exe, home: home, port: port, proc: proc, exited: exited, js: js,
+           waitFor: waitFor, shot: shot,
            targets: targets, attach: attach, close: close, output: function () { return out; } };
 }
 
@@ -243,8 +306,9 @@ function pageApi(c, target) {
       await new Promise(function (r) { setTimeout(r, 200); });
     }
   }
-  async function shot() {
-    const r = await c.send({ method: 'Page.captureScreenshot', params: { format: 'png' } });
+  /* the whole window, or one part of the page: params carries the clip and captureBeyondViewport */
+  async function shot(params) {
+    const r = await c.send({ method: 'Page.captureScreenshot', params: Object.assign({ format: 'png' }, params || {}) });
     return (r.result && r.result.data) || '';
   }
   return {
@@ -255,4 +319,4 @@ function pageApi(c, target) {
   };
 }
 
-module.exports = { boot: boot, makeAppDir: makeAppDir, makeHome: makeHome, connect: connect, pageApi: pageApi, ROOT: ROOT };
+module.exports = { boot: boot, makeAppDir: makeAppDir, makeHome: makeHome, appDataDir: appDataDir, connect: connect, pageApi: pageApi, ROOT: ROOT };
