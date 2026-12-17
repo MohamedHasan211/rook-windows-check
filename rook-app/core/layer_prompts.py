@@ -152,6 +152,15 @@ def role_block(table, layer, n, total):
     return L
 
 
+_AR_DIGITS = {ord(a): str(i) for i, a in enumerate('\u0660\u0661\u0662\u0663\u0664\u0665\u0666'
+                                                      '\u0667\u0668\u0669')}
+
+
+def latin(x):
+    """An id as Latin digits: the prompt is English, and an Arabic numeral in it is not."""
+    return str(x).translate(_AR_DIGITS)
+
+
 def _read_ids(layer, table, declared=None):
     """The layer ids this layer may read, resolved the same way the prompt resolves them."""
     out = []
@@ -166,7 +175,7 @@ STANDARD = ('The rule in part 3 and the question in part 1 are the standard: the
             'rewrite, and an answer that only restates them is not an answer.')
 
 
-def piece_block(table, layer, piece, declared=None):
+def piece_block(table, layer, piece, declared=None, brand=None):
     """What this piece is, and what the layers above it already settled.
 
     This is the part that makes a prompt belong to one piece. The table's rule and question are the
@@ -182,6 +191,13 @@ def piece_block(table, layer, piece, declared=None):
                 'with the answers the earlier layers settled.',
                 '   ' + STANDARD]
     L = ['THIS PIECE, AS IT STANDS']
+    # the brand is the first rule of the tool, so every prompt written for a piece carries it: one
+    # line, read from the kit he loaded, never restated from memory
+    if brand:
+        line = 'Brand: %s' % (brand.get('name') or '')
+        if brand.get('tagline'):
+            line += ' · %s' % brand['tagline']
+        L.append('   %s.' % line)
     bits = ['type %s' % (piece.get('piece_type') or table.get('piece_type') or '')]
     if piece.get('platform'):
         bits.append('platform %s' % piece['platform'])
@@ -197,7 +213,7 @@ def piece_block(table, layer, piece, declared=None):
     except Exception:  # noqa: BLE001
         subj = ''
     if subj:
-        L.append('   Subject: %s.' % subj)
+        L.append('   About: %s.' % subj)
     ids = _read_ids(layer, table, declared)
     if ids:
         L.append('   The layers above this one, and what they settled:')
@@ -233,7 +249,7 @@ def _def(field, value):
     return m.group(1).strip() if m else text
 
 
-def layer_prompt(table, layer, declared=None, thin=None, piece=None):
+def layer_prompt(table, layer, declared=None, thin=None, piece=None, brand=None):
     p = layer.get('prompt') or {}
     reads = _reads(layer, table, declared)
     n = [L['id'] for L in table['layers']].index(layer['id']) + 1
@@ -247,7 +263,7 @@ def layer_prompt(table, layer, declared=None, thin=None, piece=None):
     L.append('')
     L.extend(role_block(table, layer, n, len(table['layers'])))
     L.append('')
-    L.extend(piece_block(table, layer, piece, declared))
+    L.extend(piece_block(table, layer, piece, declared, brand))
     L.append('')
     L.append('1. WHAT IT PRODUCES')
     L.append('   The question it answers: %s' % p.get('role'))
@@ -365,7 +381,7 @@ def assembly_prompt(table):
     return '\n'.join(L)
 
 
-def prompts_for(piece_type, directory=None, piece=None):
+def prompts_for(piece_type, directory=None, piece=None, brand=None):
     """Every layer prompt for a type, then the assembly prompt. A refused table gives none."""
     table = layers.table_for(piece_type, directory)
     if table is None:
@@ -383,7 +399,7 @@ def prompts_for(piece_type, directory=None, piece=None):
             states.append({'id': L['id'], 'name': L.get('name'), 'state': st['state'],
                            'blocks': st['blocks'], 'why': st['why']})
     return {'ok': True, 'piece_type': table.get('piece_type'),
-            'prompts': [layer_prompt(table, L, declared, thin, piece) for L in table['layers']],
+            'prompts': [layer_prompt(table, L, declared, thin, piece, brand) for L in table['layers']],
             'thin': thin,
             'assembly': assembly_prompt(table), 'layers': len(table['layers']),
             'states': states,

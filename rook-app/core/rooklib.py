@@ -1249,7 +1249,15 @@ def brand_sources():
 
 
 def brand():
-    b = read_json(BRAND_PATH, {}) or {}
+    # one brand in one folder: when he has loaded a kit, every reader of the brand reads that folder
+    # and not the copy that came with the app. No kit loaded means the app's own copy, as before.
+    _kit = str((load_config() or {}).get('brand_kit') or '').strip()
+    _path = os.path.join(_kit, 'brand.json') if _kit else BRAND_PATH
+    b = read_json(_path, {}) or {}
+    if _kit and (b.get('identity') or b.get('name')):
+        # a kit he loaded is his brand: it does not need the app's own lock flag to be read
+        b['ok'] = True
+        return b
     if not b.get('locked'):
         return {'ok': False, 'why': 'seed/brand.json is missing or empty. Run tools/seed_brand.py.'}
     src = read_json(BRAND_SRC_JSON, {}) or {}
@@ -2608,6 +2616,23 @@ def brief_set(count=1, platform=None, lang=None, shape=None):
                    'is' if len(out) == 1 else 'are'))
     return {'ok': True, 'asked': count, 'count': len(out), 'briefs': out, 'short': short,
             'short_note': note, 'why': '', 'mix_is_default': mix_is_default}
+
+
+def _brand_line():
+    """The brand as a prompt reads it: its name and its line, or nothing when there is no brand."""
+    b = brand()
+    if not b.get('ok'):
+        return None
+    ident = b.get('identity') or {}
+    name = str(ident.get('name_latin') or ident.get('name_ar') or '').strip()
+    if not name:
+        return None
+    tag = str((b.get('tagline') or {}).get('text') or '').strip()
+    if not tag.isascii():
+        # the prompt is English: his brand's own line is Arabic, and it is not pasted into an English
+        # prompt. The name is enough for the model to know whose brand it is following.
+        tag = ''
+    return {'name': name.title() if name.isascii() else name, 'tagline': tag}
 
 
 def _rendered(v):
@@ -4363,7 +4388,7 @@ def dispatch(path, payload):
         # answers the layers above settled; with none they carry the layer's rule and say so
         _pid = (payload.get('pid') or '').strip()
         _piece = piece_state.load(_pid) if _pid else None
-        res = layer_prompts.prompts_for(want, piece=_piece)
+        res = layer_prompts.prompts_for(want, piece=_piece, brand=_brand_line())
         res['piece'] = _piece
         # the pick, with the platform and the layer count, so a list of 45 can be grouped by
         # where the piece goes rather than read as one long alphabet
@@ -4456,7 +4481,7 @@ def dispatch(path, payload):
         if pid and not piece:
             return _json_passthrough({'ok': False, 'why': 'No piece %r is open.' % pid})
         want_type = (payload.get('piece_type') or (piece or {}).get('piece_type') or '').strip()
-        r = layer_prompts.prompts_for(want_type, piece=piece)
+        r = layer_prompts.prompts_for(want_type, piece=piece, brand=_brand_line())
         if not r.get('ok'):
             return _json_passthrough(r)
         ids = [L['id'] for L in (layer_prompts.layers.table_for(want_type) or {}).get('layers') or []]
@@ -4470,6 +4495,43 @@ def dispatch(path, payload):
         return _json_passthrough({'ok': True, 'piece': piece, 'layer': want, 'position': i + 1,
                                   'of': len(ids), 'prompt': r['prompts'][i],
                                   'unanswered_above': gaps})
+
+    if path == '/api/start':
+        # The way in: four plain questions in order, the picks in English, ideas when he has none, and
+        # a piece opened only when all four are answered. Nothing here touches the network: the only
+        # step that needs one is pasting the prompt into a model, and that is his.
+        import start_flow, topics as topic_ideas
+        action = str(payload.get('action') or 'steps').strip()
+        _pil = pillars_data().get('pillars') or []
+        _rend = read_json(RENDERINGS_PATH, {}) or {}
+        if action == 'steps':
+            _cfg = load_config() or {}
+            _kit = brand_kit.summary(brand_kit.load(_cfg.get('brand_kit'))) if _cfg.get('brand_kit') else []
+            return _json_passthrough({'ok': True, 'steps': start_flow.steps(PLATFORMS, _pil, _rend),
+                                      'brand': _kit})
+        if action == 'ideas':
+            _theme = str(payload.get('theme') or (load_config() or {}).get('month_theme') or '').strip()
+            return _json_passthrough({'ok': True,
+                                      'ideas': topic_ideas.from_month({'theme': _theme}, _pil, _rend)})
+        return _json_passthrough(start_flow.begin(payload, PLATFORMS, _pil, _rend))
+
+    if path == '/api/brand-kit':
+        # One brand in one folder. Loading a kit points every reader of the brand at that folder; a
+        # folder with no brand.json in it is refused with the reason rather than half-loaded.
+        import brand_kit
+        action = str(payload.get('action') or 'state').strip()
+        if action == 'load':
+            kit = brand_kit.load(payload.get('folder'))
+            if kit.get('ok'):
+                save_config({'brand_kit': kit['folder']})
+                log_event(kind='brand_kit', folder=kit['folder'], name=kit['name'])
+            return _json_passthrough({'ok': bool(kit.get('ok')), 'why': kit.get('why') or '',
+                                      'folder': kit.get('folder') or '',
+                                      'summary': brand_kit.summary(kit)})
+        _folder = (load_config() or {}).get('brand_kit') or ''
+        kit = brand_kit.load(_folder) if _folder else {'ok': False, 'why': 'No brand folder is loaded yet.'}
+        return _json_passthrough({'ok': bool(kit.get('ok')), 'folder': _folder,
+                                  'summary': brand_kit.summary(kit)})
 
     if path == '/api/layer-behavior':
         # the behavioral half: the prompt as generated, put to a model, and the reply read. The key
