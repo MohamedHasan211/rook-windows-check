@@ -60,23 +60,30 @@ public static class RookCred {
 }
 '@
 function Say($o) { [Console]::Out.WriteLine(($o | ConvertTo-Json -Compress -Depth 4)) }
+$step = 'start'
+# the operation is read before anything is compiled: if the compile is what fails, the catch still
+# has to know whether a secret was in scope before it decides what it may quote
+$op = [string]$env:ROOK_VAULT_OP
 try {
+  $step = 'add-type'
   Add-Type -TypeDefinition $sig -ErrorAction Stop
-  $op = [string]$env:ROOK_VAULT_OP
   $target = [string]$env:ROOK_VAULT_TARGET
   $user = [string]$env:ROOK_VAULT_USER
   if ($op -eq 'selftest') {
     # the script parsed, the C# compiled and the types resolve. Nothing is read and nothing is
-    # written: this is what a machine without Credential Manager can still prove, and what the
-    # Windows runner proves on every run.
+    # written, and no secret is in scope, so this is the one operation that may quote the error:
+    # a run that fails here has to name the call that failed, not just say 'could not be reached'.
+    $step = 'new-object'
     $probe = New-Object -TypeName 'RookCred+CREDENTIAL'
-    $probe.TargetName = 'Rook:__selftest__'
+    $step = 'type-literal'
     $t = [RookCred+CREDENTIAL]
+    $step = 'say'
     Say @{ ok = $true; api = 'Windows Credential Manager (advapi32 CredRead/CredWrite), DPAPI per user';
-           type = [string]$t.FullName; target = [string]$probe.TargetName }
+           type = [string]$t.FullName; instance = [string]$probe.GetType().Name }
     exit 0
   }
   if ($op -eq 'status') {
+    $step = 'status'
     $ptr = [IntPtr]::Zero
     $found = [RookCred]::CredRead('Rook:__probe__', 1, 0, [ref]$ptr)
     if ($ptr -ne [IntPtr]::Zero) { [RookCred]::CredFree($ptr) }
@@ -84,6 +91,7 @@ try {
     exit 0
   }
   if ($op -eq 'put') {
+    $step = 'put:read-stdin'
     $raw = [Console]::In.ReadToEnd()
     $body = $raw | ConvertFrom-Json
     $secret = [string]$body.password
@@ -106,6 +114,7 @@ try {
     exit 0
   }
   if ($op -eq 'get') {
+    $step = 'get'
     $ptr = [IntPtr]::Zero
     $ok = [RookCred]::CredRead($target, 1, 0, [ref]$ptr)
     if (-not $ok) { Say @{ ok = $false; why = 'nothing stored for this platform' }; exit 0 }
@@ -119,12 +128,14 @@ try {
     exit 0
   }
   if ($op -eq 'remove') {
+    $step = 'remove'
     $ok = [RookCred]::CredDelete($target, 1, 0)
     if (-not $ok) { Say @{ ok = $false; why = 'nothing stored for this platform' }; exit 0 }
     Say @{ ok = $true }
     exit 0
   }
   if ($op -eq 'list') {
+    $step = 'list'
     $count = 0
     $ptr = [IntPtr]::Zero
     $ok = [RookCred]::CredEnumerate('Rook:*', 0, [ref]$count, [ref]$ptr)
@@ -141,7 +152,16 @@ try {
   }
   Say @{ ok = $false; why = 'unknown operation' }
 } catch {
-  Say @{ ok = $false; why = 'the vault could not be reached'; step = [string]$_.Exception.GetType().Name }
+  # the step is always reported. The message is reported only where no secret is in scope, because a
+  # parser error can quote its input and its input may be a password.
+  $safe = @('selftest', 'status', 'list')
+  $out = @{ ok = $false; why = 'the vault could not be reached'; step = $step;
+            error = [string]$_.Exception.GetType().Name }
+  if ($safe -contains $op) {
+    $out.message = [string]$_.Exception.Message
+    $out.line = [int]$_.InvocationInfo.ScriptLineNumber
+  }
+  Say $out
 }
 `;
 
@@ -249,9 +269,16 @@ module.exports = {
      no Credential Manager can still prove this much, and the Windows runner proves it every run. */
   selfTest: async function () {
     const r = await run('selftest', {});
-    return r && r.ok
-      ? { ok: true, api: r.api || 'Windows Credential Manager', type: r.type || '', target: r.target || '' }
-      : { ok: false, why: (r && (r.why || r.step)) || 'the script did not run' };
+    if (r && r.ok) return { ok: true, api: r.api || 'Windows Credential Manager', type: r.type || '' };
+    /* everything the script said, so the run names the call that failed instead of swallowing it */
+    const parts = [];
+    if (r && r.step) parts.push('step: ' + r.step);
+    if (r && r.error) parts.push('error: ' + r.error);
+    if (r && r.message) parts.push('message: ' + r.message);
+    if (r && r.line) parts.push('line: ' + r.line);
+    return { ok: false, why: ((r && r.why) || 'the script did not run') +
+      (parts.length ? ' · ' + parts.join(' · ') : ' · the script said nothing at all'),
+      detail: r || null };
   },
 
   /* is there a vault on this machine, and which one */

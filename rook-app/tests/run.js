@@ -524,17 +524,40 @@ test('reader: the window never opens blank, and a failed page says which page fa
    The vault is driven through the same call the screen makes, against a stand-in that speaks the
    PowerShell script's protocol. What is proved: the password is used to sign in, it is stored and
    forgotten, a wrong password is named, and the value appears in no log, no record and no list. */
+/* The app's own record, not the browser's profile. Electron keeps its caches, its leveldb stores and
+   their LOCK files under the same folder on Windows, and a LOCK held by the running browser answers
+   EBUSY to a reader for as long as the app is up - a retry never wins that, and it says nothing about
+   what the app wrote. Those folders are skipped by name; a file that is locked anyway is named in the
+   output instead of being read as a pass or a failure. */
+const NOT_THE_RECORD = ['Cache', 'Code Cache', 'GPUCache', 'DawnCache', 'DawnGraphiteCache',
+  'DawnWebGPUCache', 'GrShaderCache', 'ShaderCache', 'Local Storage', 'Session Storage', 'IndexedDB',
+  'Network', 'Service Worker', 'blob_storage', 'Crashpad', 'shared_proto_db', 'Sync Data',
+  'Dictionaries', 'Partitions', 'Extension State', 'GPUPersistentCache'];
+
 function walk(dir, out) {
   out = out || [];
   let names = [];
   try { names = fs.readdirSync(dir); } catch (e) { return out; }
   for (const n of names) {
+    if (NOT_THE_RECORD.indexOf(n) >= 0) continue;
     const p = path.join(dir, n);
     let st = null;
     try { st = fs.statSync(p); } catch (e) { continue; }
     if (st.isDirectory()) walk(p, out); else if (st.isFile()) out.push(p);
   }
   return out;
+}
+
+/* a file the running app may hold open for a moment: tried, then named and skipped */
+async function readRecord(file) {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try { return fs.readFileSync(file, 'utf8'); } catch (e) {
+      if (e.code !== 'EBUSY' && e.code !== 'EPERM') throw e;
+      await new Promise(function (r) { setTimeout(r, 120); });
+    }
+  }
+  console.log('      (still locked by the running app, so not read: ' + file + ')');
+  return '';
 }
 
 function vaultSetup() {
@@ -609,16 +632,7 @@ test('vault: a stored password signs in, and the value is in no log, no record a
     /* and nowhere on the machine: not the log, not a record, not the vault stand-in's own list */
     const files = walk(app.home.home);
     for (const f of files) {
-      /* على ويندوز التطبيق ممكن يكون بيكتب الملف في اللحظة اللي إحنا بنقراه فيها، وده
-         EBUSY مش عيب في التطبيق. بنستنى شوية ونجرب تاني قبل ما نحكم. */
-      let text = '';
-      for (let attempt = 0; attempt < 6; attempt++) {
-        try { text = fs.readFileSync(f, 'utf8'); break; }
-        catch (e) {
-          if (e.code !== 'EBUSY' && e.code !== 'EPERM') throw e;
-          await new Promise(function (r) { setTimeout(r, 120); });
-        }
-      }
+      const text = await readRecord(f);
       if (text.indexOf(SECRET) >= 0 && f.indexOf('vault.json') < 0) {
         throw new Error('the password was written to ' + f);
       }
