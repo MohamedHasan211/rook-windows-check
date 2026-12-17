@@ -913,7 +913,11 @@ function screenPiece() {
      so instead of passing for a new one. An aim that is not in the list can be added, under the main
      aim he is in, and it is kept for next time. */
   const aimStep = step('aim');
-  if (!S.aims) S.aims = { tree: (aimStep.aim_groups || []), aims: (aimStep.aims || []) };
+  if (!S.aims) {
+    S.aims = { tree: (aimStep.aim_groups || []), aims: (aimStep.aims || []),
+               earlier: (aimStep.aim_earlier || []), loaded: !!aimStep.aim_loaded,
+               why: aimStep.aim_gate || '' };
+  }
   const sAim = el('input', { type: 'hidden', id: 'startAim' });
   const sAimId = el('input', { type: 'hidden', id: 'startAimId' });
   const sAimParent = el('input', { type: 'hidden', id: 'startAimParent' });
@@ -932,7 +936,9 @@ function screenPiece() {
       const r = await api('start', { action: 'add-aim', aim: text, parent: addParent() });
       if (!r.ok) { toast(r.why || 'That aim was not kept.'); return; }
       S.aims = { tree: r.tree || (S.aims && S.aims.tree) || [],
-                 aims: r.aims || (S.aims && S.aims.aims) || [] };
+                 aims: r.aims || (S.aims && S.aims.aims) || [],
+                 earlier: (S.aims && S.aims.earlier) || [], loaded: true,
+                 why: (S.aims && S.aims.why) || '' };
       aimSearch.value = '';
       const got = (r.aims || []).filter(function (a) { return a.aim === r.aim; })[0];
       pickAim(got || { aim: r.aim, id: r.entry && r.entry.id, parent: (r.entry && r.entry.parent) });
@@ -973,6 +979,14 @@ function screenPiece() {
       if (e) pickAim(e);
     };
     aimList.innerHTML = '';
+    /* no kit, nothing: the working set is generated from the brand, so the screen says that instead
+       of showing a list that is not his brand's */
+    if (!(S.aims && S.aims.loaded)) {
+      aimList.appendChild(el('div', { class: 'src', id: 'startAimGate',
+        text: (S.aims && S.aims.why) || 'No brand kit is loaded, so there are no aims yet.' }));
+      aimAdd.style.display = 'none';
+      return;
+    }
     let groups = 0;
     tree.forEach(function (g) {
       const kids = (g.children || []).filter(hits);
@@ -994,6 +1008,23 @@ function screenPiece() {
       aimList.appendChild(el('div', { class: 'src',
         text: 'No aim in the list matches that. Add it and it is kept for next time.' }));
     }
+    /* what was generated from an earlier brand on this machine: kept, never deleted, and shown apart
+       so it is never taken for the loaded brand's */
+    const old = (S.aims && S.aims.earlier) || [];
+    if (old.length) {
+      aimList.appendChild(el('div', { class: 'aimgroup', id: 'startAimEarlier',
+        text: 'From an earlier brand' }));
+      old.forEach(function (g) {
+        aimList.appendChild(chips([{ id: g.id, label: label(g), title: g.from_older_brand }],
+                                  S.aimId, take, false));
+        if ((g.children || []).length) {
+          aimList.appendChild(el('div', { class: 'aimkids' }, [
+            chips(g.children.map(function (c) {
+              return { id: c.id, label: label(c), title: c.from_older_brand };
+            }), S.aimId, take, false)]));
+        }
+      });
+    }
     const exact = all.some(function (a) {
       return String(a.aim || '').toLowerCase() === String(q || '').trim().toLowerCase();
     });
@@ -1009,8 +1040,10 @@ function screenPiece() {
   aimList.style.overflowY = 'auto';
   startCard.appendChild(field(aimStep.ask || 'What should this post do?', aimBox));
   startCard.appendChild(el('p', { class: 'hint', id: 'startAimHint', text:
-    ((aimStep.help) || '') + ' ' + (((S.aims && S.aims.tree) || []).length) + ' main aims, ' +
-    (((S.aims && S.aims.aims) || []).length) + ' aims in all.' }));
+    (S.aims && !S.aims.loaded)
+      ? ((S.aims.why) || 'No brand kit is loaded, so there are no aims yet.')
+      : (((aimStep.help) || '') + ' ' + (((S.aims && S.aims.tree) || []).length) + ' main aims, ' +
+         (((S.aims && S.aims.aims) || []).length) + ' aims in all.') }));
   pickAim(S.aimEntry || null);
   const sTopic = el('select', { id: 'startTopic' }, (step('topic').choices || []).map(function (c) {
     return el('option', { value: c.id, text: c.label }); }));

@@ -4538,26 +4538,25 @@ def dispatch(path, payload):
         action = str(payload.get('action') or 'steps').strip()
         _pil = pillars_data().get('pillars') or []
         _rend = read_json(RENDERINGS_PATH, {}) or {}
-        # which brand kit is loaded now: a generated aim from an earlier kit is marked as belonging
-        # to that brand rather than mixed in with the new one
-        _kit_sha = aim_list.kit_id((load_config() or {}).get('brand_kit')).get('kit_sha') or ''
+        # which brand kit is loaded now: the aims are generated from it, and nothing from another
+        # brand's kit is mixed into the list
+        _kit = aim_list.kit_state((load_config() or {}).get('brand_kit'))
         if action == 'steps':
             _cfg = load_config() or {}
             _kit = brand_kit.summary(brand_kit.load(_cfg.get('brand_kit'))) if _cfg.get('brand_kit') else []
             return _json_passthrough({'ok': True,
                                       'steps': start_flow.steps(PLATFORMS, _pil, _rend,
-                                                                aim_list.all_aims(_kit_sha),
-                                                                aim_list.tree(_kit_sha)),
+                                                                aim_list.state(_kit)),
                                       'brand': _kit})
         if action == 'aims':
             # the aims are a list he picks from and searches, not a sentence he has to invent: main
             # aims with the sub-aims under them, and each one saying where it came from
-            return _json_passthrough(aim_list.state(_kit_sha))
+            return _json_passthrough(aim_list.state(_kit))
         if action == 'add-aim':
             # an aim that is not in the list is kept for next time, under the main aim he is in, and
             # the same aim twice is one aim
             return _json_passthrough(aim_list.add(payload.get('aim'), payload.get('parent') or '',
-                                                  _kit_sha))
+                                                  _kit))
         if action == 'ideas':
             _theme = str(payload.get('theme') or (load_config() or {}).get('month_theme') or '').strip()
             return _json_passthrough({'ok': True,
@@ -4565,11 +4564,14 @@ def dispatch(path, payload):
         # the aim he picked is stamped as picked, and the piece keeps its place in the list: a
         # generated aim stays linked to the main aim it came under, and to the kit it came from
         _picked = aim_list.pick(ident=str(payload.get('aim_id') or '').strip(),
-                                aim=str(payload.get('aim') or '').strip(), current_sha=_kit_sha)
+                                aim=str(payload.get('aim') or '').strip(), kit=_kit)
         if _picked.get('ok'):
             _e = _picked['entry']
             payload = dict(payload, aim=_e['aim'], aim_id=_e['id'], aim_parent=_e['parent'])
-        return _json_passthrough(start_flow.begin(payload, PLATFORMS, _pil, _rend))
+        # the piece carries the brand it was written under, like the aims it was chosen from
+        payload = dict(payload, kit=_kit.get('kit') or '', kit_sha=_kit.get('kit_sha') or '')
+        return _json_passthrough(start_flow.begin(payload, PLATFORMS, _pil, _rend,
+                                                  aim_list.state(_kit)))
 
     if path == '/api/brand-kit':
         # One brand in one folder. Loading a kit points every reader of the brand at that folder; a
