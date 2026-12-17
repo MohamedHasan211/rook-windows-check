@@ -124,6 +124,12 @@ function card(title, hint, kids) {
   (kids || []).forEach(function (k) { if (k) c.appendChild(k); });
   return c;
 }
+/* A card that has not been answered yet says so. "Nothing yet" and "0 items" are claims about his own
+   data, and a card that makes one before the answer arrives is the defect that told him his brand kit
+   was not loaded when it was. So null means loading, and only a real answer may say "nothing". */
+function loadingLine(what, id) {
+  return el('p', { class: 'hint', id: 'loading-' + (id || what), text: 'Reading ' + what + '\u2026' });
+}
 function field(label, input) { return el('div', { class: 'field' }, [el('label', { text: label }), input]); }
 /* a box he has not filled holds nothing: a number input draws a spinner and can be read as a
    zero already in the box, which is the one thing this screen must never imply */
@@ -397,8 +403,14 @@ function readerCard() {
   });
   platSel.onchange = function () { S.readerPlatform = platSel.value; };
   S.readerPlatform = platSel.value;
-  c.appendChild(field('Which account this page is', platSel));
-  c.appendChild(el('p', { class: 'hint', text: 'It takes the platform from the page itself and says which one it chose. If the page is not the one you picked, it reads nothing and files nothing.' }));
+  if (plats.length) {
+    c.appendChild(field('Which account this page is', platSel));
+    c.appendChild(el('p', { class: 'hint', text: 'It takes the platform from the page itself and says which one it chose. If the page is not the one you picked, it reads nothing and files nothing.' }));
+  } else {
+    /* no platform is taught to the reader, so there is nothing to pick: the card says that instead of
+       drawing an empty list */
+    c.appendChild(el('p', { class: 'hint', id: 'readerNoPlatforms', text: 'No platform is set up for the reader yet, so there is no account to pick. Open the window and sign in to one; it is added to the list the moment it is read.' }));
+  }
   if (S.readerSays) c.appendChild(el('p', { class: 'hint', id: 'readerSays', text: S.readerSays }));
   const ctl = el('div', { class: 'row', id: 'readerControls' }, [
     el('button', { class: 'btn', type: 'button', id: 'readerOpen', onclick: function () { return openReader(); } },
@@ -912,11 +924,27 @@ function screenPiece() {
   startCard.appendChild(el('h2', { text: 'Write a post' }));
   const steps = (S.start && S.start.steps) || [];
   const step = function (id) { return steps.filter(function (x) { return x.id === id; })[0] || {}; };
-  const kitIn = !!(S.aims && S.aims.loaded);
-  startCard.appendChild(el('p', { class: 'hint', id: 'startHint', text: kitIn
-    ? 'Four questions, in order. The steps of this post come after them, and each one is written for it.'
-    : 'Closed: no brand kit is inside Rook, and the aims are generated from it, so there is nothing to ' +
-      'pick from yet. Bring the chapters in on the Strategy screen and this card opens.' }));
+  /* The aims are built before anything reads them, and they are rebuilt when the answer that carries
+     them arrives: the first draw of this card happens before the four questions are in, and a state
+     kept from that draw would say "no brand kit" for the rest of the session. Four states, not one
+     boolean: the questions are still being read, no kit is loaded, the aims are in, or the call
+     failed. */
+  const aimStep = step('aim');
+  const fromSteps = { tree: (aimStep.aim_groups || []), aims: (aimStep.aims || []),
+                      earlier: (aimStep.aim_earlier || []), loaded: !!aimStep.aim_loaded,
+                      why: aimStep.aim_gate || '' };
+  if (!S.aims || (!S.aims.loaded && fromSteps.loaded)) S.aims = fromSteps;
+  const aimsState = !S.start ? 'loading'
+    : (S.aims.loaded ? 'loaded' : (S.aims.failed ? 'failed' : 'no-kit'));
+  const kitIn = aimsState === 'loaded';
+  startCard.appendChild(el('p', { class: 'hint', id: 'startHint', text: aimsState === 'loading'
+    ? 'Reading the four questions\u2026'
+    : (aimsState === 'loaded'
+      ? 'Four questions, in order. The steps of this post come after them, and each one is written for it.'
+      : (aimsState === 'failed'
+        ? 'The aims could not be read, so this card stays closed. ' + (S.aims.why || '')
+        : 'Closed: no brand kit is inside Rook, and the aims are generated from it, so there is ' +
+          'nothing to pick from yet. Bring the chapters in on the Strategy screen and this card opens.')) }));
   const sPlat = el('select', { id: 'startPlatform' }, (step('platform').choices || []).map(function (c) {
     return el('option', { value: c.id, text: c.label, selected: c.id === S.platform }); }));
   startCard.appendChild(field(step('platform').ask || 'Where does this post go?', sPlat));
@@ -930,12 +958,6 @@ function screenPiece() {
      uses, an aim he added, or one generated from the brand - and an entry from an earlier brand says
      so instead of passing for a new one. An aim that is not in the list can be added, under the main
      aim he is in, and it is kept for next time. */
-  const aimStep = step('aim');
-  if (!S.aims) {
-    S.aims = { tree: (aimStep.aim_groups || []), aims: (aimStep.aims || []),
-               earlier: (aimStep.aim_earlier || []), loaded: !!aimStep.aim_loaded,
-               why: aimStep.aim_gate || '' };
-  }
   const sAim = el('input', { type: 'hidden', id: 'startAim' });
   const sAimId = el('input', { type: 'hidden', id: 'startAimId' });
   const sAimParent = el('input', { type: 'hidden', id: 'startAimParent' });
@@ -1054,14 +1076,25 @@ function screenPiece() {
     aimList,
     el('div', { class: 'row' }, [aimChosen, aimAdd]),
     sAim, sAimId, sAimParent]);
-  aimList.style.maxHeight = '240px';
+  /* tall enough for the aims the count line names: a box that shows three of four while the line says
+     four makes him hunt for the one he cannot see, and he reads the box as the list */
+  aimList.style.maxHeight = '60vh';
   aimList.style.overflowY = 'auto';
   startCard.appendChild(field(aimStep.ask || 'What should this post do?', aimBox));
+  /* the count is the number of aims the box is about to draw, not the number the core sent: a line
+     that says four over a box showing three sends him looking for the one he cannot see */
+  const drawn = (S.aims && S.aims.tree || []).reduce(function (n, g) {
+    return n + 1 + ((g.children || []).length);
+  }, 0);
+  const shownAims = drawn || ((S.aims && S.aims.aims) || []).length;
   startCard.appendChild(el('p', { class: 'hint', id: 'startAimHint', text:
     (S.aims && !S.aims.loaded)
       ? ((S.aims.why) || 'No brand kit is loaded, so there are no aims yet.')
       : (((aimStep.help) || '') + ' ' + (((S.aims && S.aims.tree) || []).length) + ' main aims, ' +
-         (((S.aims && S.aims.aims) || []).length) + ' aims in all.') }));
+         shownAims + ' aims in all' +
+         (drawn && drawn < (((S.aims && S.aims.aims) || []).length)
+           ? ' (' + (((S.aims.aims || []).length) - drawn) + ' more kept and not shown here)'
+           : '') + '.') }));
   pickAim(S.aimEntry || null);
   const sTopic = el('select', { id: 'startTopic' }, (step('topic').choices || []).map(function (c) {
     return el('option', { value: c.id, text: c.label }); }));
@@ -1515,7 +1548,12 @@ function screenPlan() {
     });
   };
   mc.appendChild(el('h3', { text: 'Topics this month' }));
-  mc.appendChild(chips(topicOpts.slice(0, 24), picked, function (id, opt) {
+  if (!topicOpts.length) {
+    mc.appendChild(el('p', { class: 'hint', id: 'planNoTopics', text: 'No topic is in your pillars yet, so there is nothing to pick for the month. The pillars come from the strategy chapters.' }));
+  }
+  /* every topic is offered, in a box that scrolls: a list cut at twenty-four would leave a topic he
+     cannot pick and would not say so */
+  if (topicOpts.length) mc.appendChild(chips(topicOpts, picked, function (id, opt) {
     const i = picked.indexOf(id);
     if (i >= 0) picked.splice(i, 1); else picked.push(id);
     route('month', { key: m.key, anchor: val('mAnchor'), theme: val('mTheme'),
@@ -1925,9 +1963,14 @@ function screenGate() {
    in a piece only with a licence, the day it was read or granted, and where it came from; the card
    shows what each one is missing rather than hiding it. */
 function bankCard() {
-  const b = S.bank || { items: [] };
-  const c = card('The material bank', (b.rule || 'Every item with a licence, a date and where it came from. Nothing is usable in a piece without those three.') +
-    ' A file from here is refused at the piece gate until those three are written, and the refusal names what is missing.');
+  const c = card('The material bank', 'Every item with a licence, a date and where it came from. Nothing is usable in a piece without those three. A file from here is refused at the piece gate until those three are written, and the refusal names what is missing.');
+  if (!S.bank) {
+    /* no count is printed before the list is in: "0 items" over a bank he has filled is the same lie
+       in a quieter voice */
+    c.appendChild(loadingLine('the bank', 'bank'));
+    return c;
+  }
+  const b = S.bank;
   c.appendChild(el('div', { class: 'row' }, [
     txt('bankQ', 'search the bank'),
     el('button', { class: 'btn', type: 'button', id: 'bankSearch', onclick: function () { return loadBank(val('bankQ')); } }, ['Search']),
@@ -2016,8 +2059,13 @@ async function saveBankItem() {
    never client copy, an unverified one is never a hook, and where he has no phrase the tool says
    so and offers nothing. */
 function phrasesCard() {
-  const b = S.phrases || {};
   const c = card('The words bank', 'The phrases he actually uses, each with its source and the day it was read. The tool picks from these and never invents one.');
+  if (!S.phrases) {
+    /* not loaded is an answer; still loading is not. The red line is for the answer. */
+    c.appendChild(loadingLine('the words bank', 'phrases'));
+    return c;
+  }
+  const b = S.phrases;
   if (!b.loaded) {
     c.appendChild(el('p', { class: 'hint bad', id: 'phrasesEmpty',
       text: b.why || 'The words bank has not been loaded yet.' }));
@@ -2092,6 +2140,12 @@ function screenRecord() {
 
   s.appendChild(bankCard());
   s.appendChild(phrasesCard());
+  if (!S.state) {
+    /* the shelf and the memory are read out of the record: with no record yet, saying "nothing on the
+       shelf" would be a claim about his data that has not been read */
+    s.appendChild(card('The record', '', [loadingLine('your record', 'record')]));
+    return s;
+  }
   const sh = st.shelf || {};
   const sc = card('The shelf', sh.note || 'What Rook checks before it states a number.');
   const entries = sh.entries || [];
@@ -2735,8 +2789,12 @@ function screenStrategy() {
                    onclick: function () { return importStrategy('folder'); } }, ['Choose the strategy folder']),
     el('button', { class: 'btn ghost', type: 'button', id: 'importKit',
                    onclick: function () { return loadKitFolder(); } }, ['Choose the brand kit folder'])]));
-  imp.appendChild(el('p', { class: 'src', id: 'importState', text:
-    (st.loaded ? ('Brand: ' + (S.kitLoaded && S.kitLoaded.name ? S.kitLoaded.name : 'loaded') +
+  /* three states, not two: the document is being read, no kit is loaded, or the chapters are in. A
+     line that says "no brand kit is loaded yet" while the answer is still coming is the same false
+     statement the Piece card made. */
+  imp.appendChild(el('p', { class: 'src', id: 'importState', text: !S.strategy
+    ? 'Reading the document\u2026'
+    : (st.loaded ? ('Brand: ' + (S.kitLoaded && S.kitLoaded.name ? S.kitLoaded.name : 'loaded') +
                   ' · ' + (st.chapters || []).length + ' chapters inside Rook · ' +
                   (st.open_questions || 0) + ' questions still open, counted from the chapters')
                : 'No brand kit is loaded yet, so nothing can be imported into a brand.') }));
@@ -2761,6 +2819,10 @@ function screenStrategy() {
       text: S.import.why + (tr ? ' Tracks: ' + tr + '.' : '') }));
   }
   s.appendChild(imp);
+  if (!S.strategy) {
+    s.appendChild(card('The document', '', [loadingLine('the strategy document', 'strategy')]));
+    return s;
+  }
   if (!st.loaded) {
     s.appendChild(el('p', { class: 'hint', text: st.why || 'No brand kit is loaded, so there is no document yet.' }));
     return s;
@@ -2866,12 +2928,17 @@ function screenStrategy() {
 
   /* The brand police, as a dry run: what the checks would have said about the posts already read, with
      the evidence, and a yes or no per rule. Nothing alerts until he says yes to that rule. */
-  const pol = S.police || { posts: [], rules: [], violations: 0, accepted: [] };
+  const pol = S.police || null;
   const checkable = (pol.rules || []).filter(function (r) { return r.status === 'checkable'; });
   const notCheckable = (pol.rules || []).length - checkable.length;
-  const seen = S.policeSeen || {};
+  const seen = S.policeSeen || null;
   const pc = el('div', { class: 'card', id: 'policeCard' });
   pc.appendChild(el('h2', { text: 'What Rook sees about your brand' }));
+  if (!pol || !seen) {
+    pc.appendChild(loadingLine('the posts Rook has read', 'police'));
+    s.appendChild(pc);
+    return s;
+  }
   /* the opening line is a count with its source, not a score: it is true on its own, and every line
      under it says where it came from so a wrong one can be argued with */
   pc.appendChild(el('p', { class: 'hint', id: 'policeSeenLine', text: seen.why ||

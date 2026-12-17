@@ -57,6 +57,36 @@ check("Nothing yet: nothing has been written from a chapter" in APP and 'needs.w
 check("needs.count + ' of ' + (needs.written" in APP,
       'the needs card does not say how many things were written when some are stale')
 
+# a card that has not been answered yet says so: no count and no "nothing" before the answer arrives
+check('function loadingLine(' in APP, 'there is no shared line for a card that is still loading')
+for need, label in (("!S.bank", 'the material bank'), ("!S.phrases", 'the words bank'),
+                    ("!S.strategy", 'the strategy document'),
+                    ("!pol || !seen", 'the brand police'), ("!S.state", 'the record')):
+    check(need in APP, '%s can be drawn before its answer arrives' % label)
+check("? 'Reading the document" in APP,
+      'the import line does not say it is still reading while the document loads')
+for gone, label in (("S.bank || { items: [] }", 'the bank prints zero items before the list is in'),
+
+                    ("S.police || { posts: []", 'the police card says no post was read while it loads')):
+    check(gone not in APP, label)
+
+# a picker with nothing in it is a control that cannot work
+check("id: 'readerNoPlatforms'" in APP and 'if (plats.length) {' in APP,
+      'the reader draws an empty platform picker instead of saying none is set up')
+check("id: 'planNoTopics'" in APP, 'the month shows an empty topic list with no explanation')
+check('topicOpts.slice(0, 24)' not in APP,
+      'the month silently offers only the first twenty-four topics')
+
+# the aim count is the number the box draws, and any it does not draw are said in the same line
+check('const drawn = (S.aims && S.aims.tree || []).reduce' in APP,
+      'the aim count is not counted from the list the box draws')
+check('more kept and not shown here' in APP,
+      'aims the box does not draw are not said in the count line')
+
+# the aim box shows the aims the count line names
+check("aimList.style.maxHeight = '60vh'" in APP,
+      'the aim box is shorter than the list it says it holds')
+
 # the manifest: the screen says what shape each chapter has, and names what the manifest does not map
 for need in ("id: 'manifestLine'", "id: 'manifestUnmapped_'", "st.manifest.line",
              "shape: ' + shapes[c.id].shape", 'section(s) not mapped'):
@@ -83,7 +113,11 @@ check('cannot be checked yet, and they are listed below' in APP,
       'a clean post reads as fully checked while some rules cannot be checked')
 
 # the aim card: with no brand kit the first line says the card is closed, and the button says so too
-check("const kitIn = !!(S.aims && S.aims.loaded)" in APP, 'the aim card does not read the gate')
+check("const kitIn = aimsState === 'loaded'" in APP, 'the aim card does not read the gate')
+check("aimsState === 'loading'" in APP and "aimsState === 'failed'" in APP and "'no-kit'" in APP,
+      'the aim card does not tell loading, failed and no-kit apart')
+check("if (!S.aims || (!S.aims.loaded && fromSteps.loaded)) S.aims = fromSteps;" in APP,
+      'the aim card keeps a state built before the answer arrived and never rebuilds it')
 check('Closed: no brand kit is inside Rook' in APP,
       'the aim card promises four questions while no brand kit is loaded')
 check('startGo.disabled = !kitIn' in APP, 'the aim card lets him start a post with no aims to pick')
