@@ -100,7 +100,21 @@ jobs:
           node tests/run.js 2>&1 | Tee-Object -FilePath js-tests.log
           if ($LASTEXITCODE -ne 0) { throw "the JS tests failed with $LASTEXITCODE - the lines above are what they printed" }
 
-      - name: 1b the python tests, all 36 files
+      - name: 1a-2 the real Windows vault, through the app's own vault.js
+        shell: pwsh
+        run: |
+          # The suite drives a stand-in that speaks the vault script's protocol, so the part that
+          # actually touches Windows - Credential Manager, DPAPI, the P/Invoke - is never exercised
+          # there. This runs it for real on the runner: one throwaway credential named Rook:ci-test,
+          # written, listed, read back, checked against every file the app wrote, then deleted.
+          $app = Join-Path $env:GITHUB_WORKSPACE "rook-app"
+          Push-Location $app
+          Write-Host "--- node tests/vault-windows.js ---"
+          node tests/vault-windows.js 2>&1 | ForEach-Object { Write-Host $_ }
+          $code = $LASTEXITCODE
+          Pop-Location
+          if ($code -ne 0) { throw "the real Windows vault failed with $code - the lines above are what it said" }
+      - name: 1b the python tests, all 41 files
         shell: bash
         run: |
           # كل ملف في tests/py بيتشغّل لوحده وبيقول نتيجته؛ أي ملف بيفشل بيفشّل الخطوة بالاسم.
@@ -113,7 +127,7 @@ jobs:
             if ! python "$f"; then echo "FAILED: $f"; fail=$((fail+1)); fi
           done
           echo "python test files: $n, failed: $fail"
-          if [ "$n" -ne 36 ]; then echo "expected 36 python test files, found $n"; exit 1; fi
+          if [ "$n" -ne 41 ]; then echo "expected 41 python test files, found $n"; exit 1; fi
           if [ "$fail" -ne 0 ]; then exit 1; fi
 
       - name: every local require in the packaged app resolves
@@ -224,6 +238,31 @@ jobs:
           if (-not (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { throw "Rook.exe died within five seconds of showing its window" }
           Write-Host "RESULT: the process stayed up and owns a window. What is drawn on it is not asserted here."
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+      - name: 3a the Piece screen, seen - a piece opened, the first card and the Write a post card photographed
+        working-directory: rook-app
+        shell: pwsh
+        run: |
+          # الشاشة دي مفيش حد شافها شغالة: اللي كتب الباتش ماعندوش Electron ولا شاشة،
+          # والتيست بتاعه بيقرا نص ui/app.js. فالصورة من نافذة حقيقية هي الإثبات الوحيد.
+          $exe = Join-Path $env:ROOK_STAGE "Rook.exe"
+          $png = Join-Path $env:GITHUB_WORKSPACE "window-piece.png"
+          if (Test-Path $png) { Remove-Item $png -Force }
+          node tests/window-piece.js $exe $png 2>&1 | ForEach-Object { Write-Host $_ }
+          $code = $LASTEXITCODE
+          "ROOK_PIECE_SHOT=$png" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          if ($code -ne 0) { throw "the Piece screen did not open a piece with its prompts (exit $code) - the lines above say where it stopped" }
+          if (-not (Test-Path $png)) { throw "no screenshot at $png" }
+          Write-Host "screenshot: $png $((Get-Item $png).Length) bytes"
+      - name: the screenshot of the Piece screen, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rook-piece-screen
+          path: |
+            window-piece.png
+            window-start.png
+            window-start-ideas.png
+          if-no-files-found: warn
       - name: 4 the login item, through the app's own toggle
         shell: pwsh
         run: |

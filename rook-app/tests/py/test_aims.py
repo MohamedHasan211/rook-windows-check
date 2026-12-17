@@ -129,6 +129,16 @@ check(picked['entry']['parent'] == aims.find('be known', kit=KIT)['id'] and
 check(picked['entry']['used_on'], 'the aim he picked was not stamped as picked')
 check(aims.pick(aim='an aim that is not in the list', kit=KIT)['ok'] is False,
       'picking an aim that is not in the list succeeded')
+# ---- an aim kept from an earlier brand is drawn as a choice, so picking it is not refused: it is his
+# aim, the piece keeps the brand it came from, and the loaded brand's list is not touched
+with_other = aims.pick(aim='be the one they think of first', kit=OTHER)
+check(with_other.get('ok') is True,
+      'an aim shown as a choice was refused when it was picked: %r' % (with_other.get('why'),))
+check((with_other.get('entry') or {}).get('kit') == KIT['kit'] and
+      (with_other.get('entry') or {}).get('kit_sha') == KIT['kit_sha'],
+      'an aim picked from an earlier brand lost the brand it came from: %r' % (with_other.get('entry'),))
+check('be the one they think of first' not in [a['aim'] for a in aims.all_aims(OTHER)],
+      'picking an aim from an earlier brand moved it into the loaded brand\u2019s list')
 
 # ---- an aim file written before aims had ids still loads (his own file is put back afterwards)
 store = os.path.join(data, 'aims.json')
@@ -220,6 +230,32 @@ check(b['piece']['aim_parent'], 'the begin route did not keep the aim under its 
 check([a for a in rooklib.dispatch('/api/start', {'action': 'aims'})['aims']
        if a['aim'] == 'one clear ask at the end'][0]['used_on'],
       'the begin route did not stamp the aim as picked')
+# ---- the four questions with a real kit folder loaded: the screen paints, the list is that brand's,
+# and an aim generated from the same brand is in the list rather than filed under an earlier brand.
+# The route read the kit into one name and then read the summary into it, so the list was built from a
+# summary - a list of strings is not a kit - and with a kit in settings.json the questions did not
+# answer at all.
+real = aims.kit_state(kitdir)
+gen = aims.add_generated([{'aim': 'one aim generated from this brand'}], real)
+check(gen.get('count') == 1, 'an aim generated from the loaded brand was not kept: %r' % (gen.get('why'),))
+steps_r = rooklib.dispatch('/api/start', {'action': 'steps'})
+check(steps_r.get('ok') is True,
+      'the four questions do not answer with a kit loaded: %r' % (steps_r.get('why'),))
+aim_step = [x for x in (steps_r.get('steps') or []) if x['id'] == 'aim'][0]
+check(aim_step['aim_loaded'] is True, 'the aim question does not say a kit is loaded')
+check('one aim generated from this brand' in [a['aim'] for a in aim_step['aims']],
+      'an aim generated from the loaded brand is missing from the list it belongs to: %d aims, %d apart'
+      % (len(aim_step['aims']), len(aim_step['aim_earlier'])))
+apart_names = [e['aim'] for e in aim_step['aim_earlier']] + \
+              [c['aim'] for e in aim_step['aim_earlier'] for c in (e.get('children') or [])]
+check('one aim generated from this brand' not in apart_names,
+      'an aim generated from the loaded brand is shown as another brand\u2019s: %r' % (apart_names,))
+check(all(a['kit_sha'] in ('', real['kit_sha'])
+          for a in aim_step['aims'] if a['source'] == aims.GENERATED),
+      'an aim from another brand is in the loaded brand\u2019s list: %r'
+      % ([a['aim'] for a in aim_step['aims'] if a['source'] == aims.GENERATED],))
+check((steps_r.get('brand') or []) and isinstance(steps_r['brand'][0], str),
+      'the questions do not carry the lines the screen prints about the kit: %r' % (steps_r.get('brand'),))
 # and with the kit taken away, the list is empty again and nothing can be opened
 rooklib.save_config({'brand_kit': ''})
 gone = rooklib.dispatch('/api/start', {'action': 'aims'})

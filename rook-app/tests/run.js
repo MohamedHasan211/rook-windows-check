@@ -26,6 +26,35 @@ test('main.js: a renderer that draws nothing gets a sentence, not a blank window
   } finally { app.close(); }
 });
 
+/* 0b — the test home is the home the app uses, on whatever platform this runs.
+   This is the check the Windows run of 17 December was missing. The harness redirected HOME only,
+   and on Windows Electron keeps the app's record in %APPDATA%\\Rook and never looks at HOME, so
+   every fixture a test wrote went somewhere the app never read: the year and the month theme test
+   failed on Windows with an empty field while passing on Linux, and no test said why. */
+test('harness: the app reads the record from the test home, on this platform', async function () {
+  const seed = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rook-seed-'));
+  for (const f of fs.readdirSync(FIXTURE)) fs.copyFileSync(path.join(FIXTURE, f), path.join(seed, f));
+  const cfgFile = path.join(seed, 'settings.json');
+  const cfg = fs.existsSync(cfgFile) ? JSON.parse(fs.readFileSync(cfgFile, 'utf8')) : {};
+  cfg.anchor = 'the year the test wrote here';
+  fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2));
+  const app = await boot({ fixture: seed });
+  try {
+    const st = await app.waitFor('window.rook.call("state",{}).then(function(r){return JSON.stringify({data:((r.result||{}).app||{}).data||"",anchor:(r.result||{}).anchor||""});})', 30000);
+    const got = JSON.parse(st);
+    const home = path.resolve(app.home.home).toLowerCase();
+    const data = path.resolve(got.data || '').toLowerCase();
+    if (!data || data.indexOf(home) !== 0) {
+      throw new Error('the app is reading its record from ' + JSON.stringify(got.data) +
+        ', which is outside the test home ' + app.home.home + ' (platform ' + process.platform + ')');
+    }
+    if (got.anchor !== 'the year the test wrote here') {
+      throw new Error('the settings the test wrote did not reach the app: the year came back as ' +
+        JSON.stringify(got.anchor));
+    }
+  } finally { app.close(); }
+});
+
 /* 1b — a start gated on a slow core must not read as a dead window, and must never be replaced by a
    failure page: this is the fault that shipped in 2.1.0, reproduced with a core that answers late */
 test('main.js: a slow core shows the start line and its step, and never a failure page', async function () {
@@ -495,17 +524,40 @@ test('reader: the window never opens blank, and a failed page says which page fa
    The vault is driven through the same call the screen makes, against a stand-in that speaks the
    PowerShell script's protocol. What is proved: the password is used to sign in, it is stored and
    forgotten, a wrong password is named, and the value appears in no log, no record and no list. */
+/* The app's own record, not the browser's profile. Electron keeps its caches, its leveldb stores and
+   their LOCK files under the same folder on Windows, and a LOCK held by the running browser answers
+   EBUSY to a reader for as long as the app is up - a retry never wins that, and it says nothing about
+   what the app wrote. Those folders are skipped by name; a file that is locked anyway is named in the
+   output instead of being read as a pass or a failure. */
+const NOT_THE_RECORD = ['Cache', 'Code Cache', 'GPUCache', 'DawnCache', 'DawnGraphiteCache',
+  'DawnWebGPUCache', 'GrShaderCache', 'ShaderCache', 'Local Storage', 'Session Storage', 'IndexedDB',
+  'Network', 'Service Worker', 'blob_storage', 'Crashpad', 'shared_proto_db', 'Sync Data',
+  'Dictionaries', 'Partitions', 'Extension State', 'GPUPersistentCache'];
+
 function walk(dir, out) {
   out = out || [];
   let names = [];
   try { names = fs.readdirSync(dir); } catch (e) { return out; }
   for (const n of names) {
+    if (NOT_THE_RECORD.indexOf(n) >= 0) continue;
     const p = path.join(dir, n);
     let st = null;
     try { st = fs.statSync(p); } catch (e) { continue; }
     if (st.isDirectory()) walk(p, out); else if (st.isFile()) out.push(p);
   }
   return out;
+}
+
+/* a file the running app may hold open for a moment: tried, then named and skipped */
+async function readRecord(file) {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try { return fs.readFileSync(file, 'utf8'); } catch (e) {
+      if (e.code !== 'EBUSY' && e.code !== 'EPERM') throw e;
+      await new Promise(function (r) { setTimeout(r, 120); });
+    }
+  }
+  console.log('      (still locked by the running app, so not read: ' + file + ')');
+  return '';
 }
 
 function vaultSetup() {
@@ -580,7 +632,7 @@ test('vault: a stored password signs in, and the value is in no log, no record a
     /* and nowhere on the machine: not the log, not a record, not the vault stand-in's own list */
     const files = walk(app.home.home);
     for (const f of files) {
-      const text = fs.readFileSync(f, 'utf8');
+      const text = await readRecord(f);
       if (text.indexOf(SECRET) >= 0 && f.indexOf('vault.json') < 0) {
         throw new Error('the password was written to ' + f);
       }
@@ -595,6 +647,35 @@ test('vault: a stored password signs in, and the value is in no log, no record a
     delete process.env.ROOK_READER_SIGNIN_BASE;
     try { srv.server.close(); } catch (e) {}
     app.close();
+  }
+});
+
+/* the real script, not the stand-in: it has to parse and its C# types have to resolve. On Windows
+   this runs against powershell.exe in CI; on a machine with no PowerShell it says so and does not
+   pretend to have checked anything. */
+test('vault: the real PowerShell script compiles, and its own types resolve', async function () {
+  const cp = require('child_process');
+  let exe = process.env.ROOK_VAULT_EXE || '';
+  if (!exe) {
+    if (process.platform === 'win32') exe = 'powershell.exe';
+    else {
+      const which = cp.spawnSync('pwsh', ['-NoProfile', '-Command', 'exit 0']);
+      if (which.status === 0) exe = 'pwsh';
+    }
+  }
+  if (!exe) {
+    console.log('      (no PowerShell on this machine: the real script was not run here)');
+    return;
+  }
+  const before = process.env.ROOK_VAULT_EXE;
+  process.env.ROOK_VAULT_EXE = exe;
+  try {
+    const r = await require('../vault').selfTest();
+    if (!r.ok) throw new Error('the vault script did not run: ' + JSON.stringify(r));
+    if (!/Credential Manager/.test(r.api || '')) throw new Error('the script did not say which API it uses: ' + JSON.stringify(r));
+    if (!/CREDENTIAL/.test(r.type || '')) throw new Error('the script did not resolve its own struct: ' + JSON.stringify(r));
+  } finally {
+    if (before === undefined) delete process.env.ROOK_VAULT_EXE; else process.env.ROOK_VAULT_EXE = before;
   }
 });
 
@@ -662,8 +743,16 @@ test('vault: a wrong password is a named failure on the window, not a silent one
 test('updater.js: a swap helper that cannot start says so instead of reporting success', function () {
   /* run in its own process: before the fix the missing helper raised an unhandled error event
      and took the whole process down, so this test would otherwise end the suite */
+  /* What "cannot start" has to mean on both platforms. The first version of this test pointed the
+     helper at a Rook.exe that does not exist, which works on Linux (there is no cmd.exe, so the
+     spawn itself fails) and proves nothing on Windows: cmd.exe exists and starts, the script runs,
+     and the bad exe path only breaks the last line of the swap. The run on 17 December reported
+     "a helper that never started was reported as started" for exactly that reason: the helper had
+     started. The condition the test is about is the spawn failing, so it makes the spawn fail. */
   const script = [
-    'const fs=require("fs"),os=require("os"),path=require("path");',
+    'const fs=require("fs"),os=require("os"),path=require("path"),EE=require("events");',
+    'const cp=require("child_process");',
+    'cp.spawn=function(){var e=new EE();setImmediate(function(){e.emit("error",new Error("spawn cmd.exe ENOENT"));});return e;};',
     'const u=require(' + JSON.stringify(path.join(ROOT, 'updater.js')) + ');',
     'const base=fs.mkdtempSync(path.join(os.tmpdir(),"rook-swap-"));',
     'const res=path.join(base,"resources");',
@@ -1125,6 +1214,19 @@ test('updater.js: the kept build is the one just replaced, named by its version,
     throw new Error('the replaced build was not kept under its version: ' + JSON.stringify(fs.readdirSync(resources)) +
       ' ' + JSON.stringify(first));
   }
+  /* one swap at a time. The mark a running helper leaves behind is written here, because the helper
+     itself is Windows-only and cannot be started on every machine this suite runs on; with it there,
+     the second swap is refused - that is the fix for the two helpers and the two empty windows - and
+     the helper clears the mark on every way out, which is what lets the next update start. */
+  fs.writeFileSync(u.pendingFile(resources), String(Date.now()) + ' 9.9.9');
+  const refused = await u.apply({ resourcesDir: resources, exePath: '/bin/true', newAppDir: newBuild() });
+  if (!refused || refused.ok || refused.code !== 'PENDING') {
+    throw new Error('a second swap started while one was pending: ' + JSON.stringify(refused));
+  }
+  if (!/already being put in place/i.test(String(refused.error))) {
+    throw new Error('the refusal is not a plain sentence: ' + JSON.stringify(refused.error));
+  }
+  fs.rmSync(u.pendingFile(resources), { force: true });
   fs.rmSync(appDir, { recursive: true, force: true });
   fs.mkdirSync(appDir);
   put('2.0.1');
@@ -1281,10 +1383,13 @@ test('Layers: a type walks from the pick to a stamped verdict, and a broken tabl
     if (!/layers/.test(pk.firstLine)) throw new Error('a type line does not carry its layer count: ' + JSON.stringify(pk.firstLine));
     /* the group is a way to find a type, and the screen says which kind of group it is */
     const note = await app.js('(function(){var n=document.getElementById("layerPlatformNote");return n?n.textContent:"";})()');
-    if (note.indexOf('The table states its platform') < 0) {
-      throw new Error('the reel does not print the platform its table states: ' + JSON.stringify(note));
+    /* the note says what it means for him: the old wording ("the table states its platform") was our
+       own reasoning on his screen and he does not know what a table is */
+    /* the reel table states "any short vertical video row", and a row of a table is not a place he
+       posts: the line says what it means for him, and the table's research note stays off his screen */
+    if (note !== 'This kind of post can go on any platform.') {
+      throw new Error('the reel prints its table\u2019s own phrase as where the post goes: ' + JSON.stringify(note));
     }
-    if (note.indexOf('It runs on') < 0) throw new Error('the reel does not say which platforms it runs on: ' + JSON.stringify(note));
     if (a.first.indexOf('reel01') < 0) throw new Error('the first layer is not reel01: ' + JSON.stringify(a.first));
     /* who chooses and who judges are printed on the card, above the rule, in the index's words */
     if (a.first.indexOf('his to decide') < 0) throw new Error('the card does not say who decides: ' + JSON.stringify(a.first));
@@ -1332,7 +1437,7 @@ test('Layers: a type walks from the pick to a stamped verdict, and a broken tabl
     if (!paid) throw new Error('a paid type shows no budget layer on the piece screen');
     /* a type the table gives no platform for says the grouping is only its name */
     const byname = await app.js('(function(){var n=document.getElementById("layerPlatformNote");return n?n.textContent:"";})()');
-    if (byname.indexOf('The table states no platform. It sits under Snapchat') < 0) {
+    if (byname.indexOf('can go on any platform. It is listed under Snapchat') < 0) {
       throw new Error('a name-grouped type does not say so: ' + JSON.stringify(byname));
     }
     const pd = JSON.parse(paid);
@@ -1347,6 +1452,13 @@ test('Layers: a type walks from the pick to a stamped verdict, and a broken tabl
     /* the copy goes in the draft box for the check, and in the words box for the record */
     await pickType('any platform', 'reel');
     await app.waitFor('document.querySelectorAll("[id^=layerCard-]").length===37', 20000);
+    /* the reel table's own words are not a platform he posts on: it states "any short vertical video
+       row", and a row of the table was printed as where the post goes, with the table's research note
+       after it. What it means for him is the plain sentence. */
+    const reelNote = await app.js('(function(){var n=document.getElementById("layerPlatformNote");return n?n.textContent:"";})()');
+    if (reelNote !== 'This kind of post can go on any platform.') {
+      throw new Error('the reel table\u2019s own phrase is on his screen: ' + JSON.stringify(reelNote));
+    }
     await app.js('(function(){var v="الرقم ١٣٠٠ على ٢٠٢٦-١٢-٠٦ كان أوضح. تقدر تبعت كلمة هدف في رسالة؟";' +
       'document.getElementById("pDraft").value=v;document.getElementById("pWords").value=v;return 1;})()');
     await app.js('(function(){var b=Array.from(document.querySelectorAll("button")).find(function(x){return /Check the copy/.test(x.textContent);});b.click();return 1;})()');
@@ -1621,6 +1733,126 @@ test('main.js: the old ~/Rook record is brought in, and never over a newer one',
     if (kept.indexOf('old-3') >= 0) throw new Error('the old folder was written over a record that was already there');
     if (kept.indexOf('r-1') < 0) throw new Error('the record that was already there was lost');
   } finally { app2.close(); }
+});
+
+/* 54b - the brand kit is loaded from the window. The aims are generated from the brand, so a fresh
+   install has an empty list, and until this screen nothing in the window wrote the setting the gate
+   reads: he could answer the four questions and never start a post, with a sentence telling him to
+   load a kit and no way to do it. */
+test('Record: a brand kit folder is loaded from the window and the aim list follows it', async function () {
+  const app = await boot({ fixture: FIXTURE });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 30000);
+    await app.js('(function(){var b=Array.from(document.querySelectorAll(".step")).find(function(x){return /Piece/.test(x.textContent);});b.click();return 1;})()');
+    const gate = await app.waitFor('(function(){var g=document.getElementById("startAimGate");' +
+      'var b=document.getElementById("startAimLoadKit");return (g&&b)?g.textContent:" ";})()', 25000);
+    if (!gate || gate === ' ') {
+      throw new Error('a fresh install does not say there are no aims, or offers no way to load a kit');
+    }
+    /* the way to the kit is on the record screen, and the folder is pointed at there */
+    await app.js('(function(){document.getElementById("startAimLoadKit").click();return 1;})()');
+    const hasField = await app.waitFor('(function(){var f=document.getElementById("brandKitPath");' +
+      'var b=document.getElementById("brandKitLoad");return (f&&b)?"yes":"";})()', 25000);
+    if (!hasField) throw new Error('the record screen has no kit folder to point at');
+    const kit = path.join(app.appDir, 'seed');
+    if (!fs.existsSync(path.join(kit, 'brand.json'))) {
+      throw new Error('the kit folder this test loads has no brand.json in it: ' + kit);
+    }
+    await app.js('(function(){document.getElementById("brandKitPath").value=' + JSON.stringify(kit) + ';' +
+      'document.getElementById("brandKitLoad").click();return 1;})()');
+    const loaded = await app.waitFor('(function(){var n=document.getElementById("brandKitNow");' +
+      'return (n&&/Loaded from/.test(n.textContent))?n.textContent:"";})()', 30000);
+    if (!loaded) {
+      const now = await app.js('(function(){var n=document.getElementById("brandKitNow");return n?n.textContent:"missing";})()');
+      throw new Error('loading the folder did not say it was loaded: ' + JSON.stringify(now));
+    }
+    /* and the aims follow the brand: the screen that had none has the list */
+    await app.js('(function(){var b=Array.from(document.querySelectorAll(".step")).find(function(x){return /Piece/.test(x.textContent);});b.click();return 1;})()');
+    const list = await app.waitFor('(function(){var g=document.getElementById("startAimGate");' +
+      'var l=document.getElementById("startAimList");return (!g&&l&&l.innerText.length>20)?l.innerText.slice(0,120):"";})()', 30000);
+    if (!list) throw new Error('loading a brand kit left the aim list empty');
+  } finally { app.close(); }
+});
+
+/* 54c - the helper that swaps the build must not need a console to be seen, must not wait for ever,
+   and must not be started twice. On 17 December he got two empty cmd windows that stayed open, no
+   word about whether the update went in, and the only place that showed the outcome deleted it as it
+   read it. */
+test('updater.js: the swap helper has no console of its own, an end state, and one at a time', function () {
+  const script = [
+    'const fs=require("fs"),os=require("os"),path=require("path"),EE=require("events");',
+    'const cp=require("child_process");',
+    'let seen=null;',
+    'cp.spawn=function(cmd,args,opts){seen={cmd:cmd,args:args,opts:opts};var e=new EE();e.unref=function(){};',
+    '  setImmediate(function(){e.emit("spawn");});return e;};',
+    'const u=require(' + JSON.stringify(path.join(ROOT, 'updater.js')) + ');',
+    'const base=fs.mkdtempSync(path.join(os.tmpdir(),"rook-swap-"));',
+    'const res=path.join(base,"resources");',
+    'fs.mkdirSync(path.join(res,"app"),{recursive:true});',
+    'fs.writeFileSync(path.join(res,"app","package.json"),JSON.stringify({version:"2.6.4"}));',
+    'const fresh=path.join(base,"new-app");fs.mkdirSync(fresh);',
+    'fs.writeFileSync(path.join(fresh,"package.json"),JSON.stringify({version:"2.6.5"}));',
+    'fs.writeFileSync(path.join(fresh,"main.js"),"// new build");',
+    'u.apply({resourcesDir:res,exePath:"C:/Rook/Rook.exe",newAppDir:fresh}).then(function(out){',
+    '  if(!out||!out.ok){console.error("the helper was not started: "+JSON.stringify(out));process.exit(1);}',
+    '  if(!seen){console.error("no helper was started");process.exit(1);}',
+    '  if(seen.opts && seen.opts.detached){console.error("the helper is detached, which is the console window he saw: "+JSON.stringify(seen.opts));process.exit(1);}',
+    '  if(!seen.opts || seen.opts.windowsHide!==true){console.error("the helper is not hidden: "+JSON.stringify(seen.opts));process.exit(1);}',
+    '  if(seen.args.indexOf("2.6.5")<0){console.error("the helper was not told which version it is putting in: "+JSON.stringify(seen.args));process.exit(1);}',
+    '  if(!fs.existsSync(u.pendingFile(res))){console.error("no pending mark, so a second Install starts a second helper");process.exit(1);}',
+    '  return u.apply({resourcesDir:res,exePath:"C:/Rook/Rook.exe",newAppDir:fresh});',
+    '}).then(function(second){',
+    '  if(!second||second.ok||second.code!=="PENDING"){console.error("a second swap started while one was pending: "+JSON.stringify(second));process.exit(1);}',
+    '  if(!/already being put in place/i.test(String(second.error))){console.error("the refusal is not a plain sentence: "+JSON.stringify(second.error));process.exit(1);}',
+    '  console.log("hidden, bounded, one at a time");',
+    '}).catch(function(e){console.error("apply threw: "+e.message);process.exit(1);});'
+  ].join('\n');
+  const r = spawnSync('node', ['-e', script], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error('the swap helper check failed: ' + (r.stdout || '') + (r.stderr || ''));
+});
+
+test('updater.js: the outcome survives being read, and the helper cannot wait for ever', function () {
+  const script = [
+    'const fs=require("fs"),os=require("os"),path=require("path");',
+    'const u=require(' + JSON.stringify(path.join(ROOT, 'updater.js')) + ');',
+    'const base=fs.mkdtempSync(path.join(os.tmpdir(),"rook-status-"));',
+    'const res=path.join(base,"resources");fs.mkdirSync(res);',
+    'fs.writeFileSync(u.statusFile(res),"ok 2.6.5");',
+    'const a=u.readStatus(res),b=u.readStatus(res);',
+    'if(a!=="ok 2.6.5"||b!=="ok 2.6.5"){console.error("reading the outcome ate it: "+JSON.stringify([a,b]));process.exit(1);}',
+    'u.clearStatus(res);',
+    'if(u.readStatus(res)!==null){console.error("dismissing it did not clear it");process.exit(1);}',
+    'const h=u.helperScript();',
+    'if(h.indexOf("GEQ 120")<0||h.indexOf(":stillopen")<0){console.error("the wait has no ceiling or no end state: "+h.slice(0,300));process.exit(1);}',
+    'if(h.indexOf("timeout /t")>=0){console.error("the helper pauses with timeout, which wants a console");process.exit(1);}',
+    'if(h.indexOf("echo ok %VER%")<0){console.error("success is written without the version it put in");process.exit(1);}',
+    'if((h.match(/del "%PEND%"/g)||[]).length<4){console.error("a way out of the helper leaves the pending mark behind");process.exit(1);}',
+    'console.log("status kept, helper bounded");'
+  ].join('\n');
+  const r = spawnSync('node', ['-e', script], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error('the status/helper check failed: ' + (r.stdout || '') + (r.stderr || ''));
+});
+
+test('the launch after an update says what it did, in one line he can dismiss', async function () {
+  const app = await boot({ fixture: FIXTURE });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 30000);
+    const quiet = await app.js('(function(){var n=document.getElementById("updateReport");return n?(n.style.display||"none"):"missing";})()');
+    if (quiet === 'missing') throw new Error('the window has nowhere to say what the last update did');
+    if (quiet !== 'none') throw new Error('a launch with no update behind it shows an update line: ' + JSON.stringify(quiet));
+    const done = JSON.parse(await app.js('(function(){window.rookUpdateReport("ok 2.6.5");var n=document.getElementById("updateReport");' +
+      'return JSON.stringify({shown:n.style.display,text:n.textContent,dismiss:!!document.getElementById("updateReportDone")});})()'));
+    if (done.shown !== 'flex' || done.text.indexOf('Rook is on version 2.6.5 now') < 0 || !done.dismiss) {
+      throw new Error('a finished update is not said in plain words: ' + JSON.stringify(done));
+    }
+    const stuck = await app.js('(function(){window.rookUpdateReport("stillopen");var n=document.getElementById("updateReport");return n.textContent;})()');
+    if (String(stuck).indexOf('Rook was still running') < 0) {
+      throw new Error('a helper that gave up does not say why: ' + JSON.stringify(stuck));
+    }
+    const gone = await app.js('(async function(){document.getElementById("updateReportDone").click();' +
+      'await new Promise(function(r){setTimeout(r,300);});var n=document.getElementById("updateReport");return n.style.display;})()');
+    if (gone !== 'none') throw new Error('dismissing the line did not put it away: ' + JSON.stringify(gone));
+  } finally { app.close(); }
 });
 
 /* ---------- runner ---------- */

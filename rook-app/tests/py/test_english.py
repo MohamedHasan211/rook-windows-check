@@ -22,7 +22,7 @@ labels = inv['files']
 
 # ---- the chrome is English, with no exception
 for rel in chrome:
-    path = os.path.join(ROOT, rel)
+    path = os.path.join(ROOT, rel.replace('/', os.sep))
     if not os.path.isfile(path):
         check(False, 'the inventory lists a chrome file that is not there: %s' % rel)
         continue
@@ -36,8 +36,10 @@ for root, dirs, files in os.walk(ROOT):
     dirs[:] = [d for d in dirs if d not in SKIP]
     for f in files:
         path = os.path.join(root, f)
-        rel = os.path.relpath(path, ROOT)
-        if rel in chrome or rel == os.path.join('tools', 'english-inventory.json'):
+        # the inventory's keys are written with forward slashes, and Windows answers with backslashes:
+        # without this every labelled file looked unlabelled there and every entry looked stale
+        rel = os.path.relpath(path, ROOT).replace(os.sep, '/')
+        if rel in chrome or rel == 'tools/english-inventory.json':
             continue
         try:
             if os.path.getsize(path) > 3_000_000:

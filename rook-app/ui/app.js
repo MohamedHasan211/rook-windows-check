@@ -631,6 +631,33 @@ function screenReadings() {
 
 /* ------------------------------------------------------------------ piece */
 
+/* A prompt is English with his own Arabic quoted inside it (the kit's banned words, the tagline).
+   Left in one left-to-right run, the Arabic breaks into fragments that cannot be read. The Arabic
+   part of a line is moved onto its own line, right to left, as one paragraph - not word by word,
+   which is what a run-by-run split did when the words were separated by a plain comma. The text is
+   not touched and the copy button still copies the prompt exactly as it is. */
+const ARABIC = /[\u0621-\u064a]/;
+function promptInto(pre, text) {
+  String(text || '').split('\n').forEach(function (line, i) {
+    if (i) pre.appendChild(document.createTextNode('\n'));
+    if (!ARABIC.test(line)) { pre.appendChild(document.createTextNode(line)); return; }
+    const at = line.search(ARABIC);
+    const head = line.slice(0, at);
+    const tail = line.slice(at);
+    if (head.trim()) {
+      pre.appendChild(document.createTextNode(head.replace(/\s+$/, '') + '\n'));
+    }
+    const span = document.createElement('span');
+    span.setAttribute('dir', 'rtl');
+    span.setAttribute('lang', 'ar');
+    span.style.cssText = 'display:block;direction:rtl;text-align:right;unicode-bidi:isolate;' +
+      'white-space:pre-wrap';
+    span.textContent = tail;
+    pre.appendChild(span);
+    pre.appendChild(document.createTextNode('\n'));
+  });
+}
+
 function screenPiece() {
   const st = S.state || {};
   const pillars = ((st.pillars || {}).pillars) || [];
@@ -766,7 +793,9 @@ function screenPiece() {
       'The platform is the one picked for the piece above: ' + (S.platform || 'none') + '.' }));
     pieceRow.appendChild(el('button', { class: 'btn', type: 'button', id: 'layerOpenPiece',
       onclick: async function () {
-        const r = await route('piece-state', { action: 'open', piece_type: S.layerType,
+        /* the same default the type pick above uses: a piece opened with no type was recorded
+           without one while its prompts came from the default table */
+        const r = await route('piece-state', { action: 'open', piece_type: (S.layerType || sel.value),
                                                platform: S.platform, pillar: pickPillar,
                                                topic: topSel.value });
         if (r && r.piece) {
@@ -799,16 +828,27 @@ function screenPiece() {
   } else {
     body.appendChild(el('p', { class: 'hint', id: 'layerCount', text: S.layers.layers + ' layers, in the order the table gives, then the assembly.' }));
     const me = types.filter(function (t) { return t.name === (S.layers.piece_type || S.layerType); })[0] || {};
+    /* what it means for him, not how the table is built: "the table states no platform" is our
+       reasoning and it was on his screen */
     let where;
     if (me.platform_from === 'table') {
-      where = 'The table states its platform: ' + (me.platform_stated || 'any') + '.';
+      /* the table's own value can carry a note to whoever reads the table - "any (the app's piece
+         type, not a platform entry)" - and that note is not for his screen. Nor is a row of the
+         table a place he posts: the reel table says "any short vertical video row", so a value is
+         read as a platform only when it is the name of one, and otherwise the plain sentence. */
+      const stated = String(me.platform_stated || '').replace(/\([^)]*\)/g, '').trim();
+      const named = (me.applies_to || []).filter(function (n) {
+        return String(n).toLowerCase() === stated.toLowerCase();
+      })[0] || '';
+      where = named
+        ? 'This kind of post goes on ' + named + '.'
+        : 'This kind of post can go on any platform.';
     } else if (me.platform_from === 'name') {
-      where = 'The table states no platform. It sits under ' + me.platform + ' because its name starts ' +
-        'with that word: that is a way to find it in the list, not the table\u2019s own word.';
+      where = 'This kind of post can go on any platform. It is listed under ' + me.platform +
+        ' because its name starts with that word, so that you can find it.';
     } else {
-      where = 'The table states no platform, and its name names none: it is under any platform.';
+      where = 'This kind of post can go on any platform.';
     }
-    if ((me.applies_to || []).length > 1) where += ' It runs on ' + me.applies_to.join(', ') + '.';
     body.appendChild(el('p', { class: 'hint', id: 'layerPlatformNote', text: where }));
     /* the layers that are not something the tool passes or fails, said before the cards */
     const st = S.layers.states || [];
@@ -849,7 +889,8 @@ function screenPiece() {
         box.appendChild(el('div', { text: 'Who judges the result: ' + (wh.kind || '') + '. ' + one('kind', wh.kind || '') }));
         d.appendChild(box);
       }
-      const pre = el('pre', { class: 'layerPrompt', text: text });
+      const pre = el('pre', { class: 'layerPrompt' });
+      promptInto(pre, text);
       pre.style.cssText = 'white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;direction:ltr;text-align:left;margin:8px 0 0';
       d.appendChild(pre);
       d.appendChild(el('button', { class: 'btn ghost', type: 'button', onclick: function () {
@@ -884,7 +925,8 @@ function screenPiece() {
     if (S.layers.assembly) {
       const d = el('details', { class: 'trace', id: 'layerAssembly' });
       d.appendChild(el('summary', { text: 'The assembly: what to collect and how it goes together' }));
-      const pre = el('pre', { class: 'layerPrompt', text: S.layers.assembly });
+      const pre = el('pre', { class: 'layerPrompt' });
+      promptInto(pre, S.layers.assembly);
       pre.style.cssText = 'white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;direction:ltr;text-align:left;margin:8px 0 0';
       d.appendChild(pre);
       body.appendChild(d);
@@ -933,7 +975,7 @@ function screenPiece() {
   const aimAdd = el('button', { class: 'btn ghost', type: 'button', id: 'startAimAdd',
     onclick: async function () {
       const text = String(aimSearch.value || '').trim();
-      const r = await api('start', { action: 'add-aim', aim: text, parent: addParent() });
+      const r = await route('start', { action: 'add-aim', aim: text, parent: addParent() });
       if (!r.ok) { toast(r.why || 'That aim was not kept.'); return; }
       S.aims = { tree: r.tree || (S.aims && S.aims.tree) || [],
                  aims: r.aims || (S.aims && S.aims.aims) || [],
@@ -984,6 +1026,9 @@ function screenPiece() {
     if (!(S.aims && S.aims.loaded)) {
       aimList.appendChild(el('div', { class: 'src', id: 'startAimGate',
         text: (S.aims && S.aims.why) || 'No brand kit is loaded, so there are no aims yet.' }));
+      aimList.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'startAimLoadKit',
+        style: 'margin-top:8px', onclick: function () { go('record'); } },
+        ['Load the brand folder']));
       aimAdd.style.display = 'none';
       return;
     }
@@ -1039,9 +1084,11 @@ function screenPiece() {
   aimList.style.maxHeight = '240px';
   aimList.style.overflowY = 'auto';
   startCard.appendChild(field(aimStep.ask || 'What should this post do?', aimBox));
+  /* the count, and only when there is a list to count: with no kit the line in the list's place
+     already says why, and the same sentence twice is one time too many */
   startCard.appendChild(el('p', { class: 'hint', id: 'startAimHint', text:
     (S.aims && !S.aims.loaded)
-      ? ((S.aims.why) || 'No brand kit is loaded, so there are no aims yet.')
+      ? ''
       : (((aimStep.help) || '') + ' ' + (((S.aims && S.aims.tree) || []).length) + ' main aims, ' +
          (((S.aims && S.aims.aims) || []).length) + ' aims in all.') }));
   pickAim(S.aimEntry || null);
@@ -1050,7 +1097,9 @@ function screenPiece() {
   startCard.appendChild(field(step('topic').ask || 'What is it about?', sTopic));
   startCard.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'startIdeas',
     onclick: async function () {
-      const r = await api('start', { action: 'ideas' });
+      /* the four questions live on the core's own route, not as a command: api('start') has no
+         handler, which is why the picks came up empty in the window run */
+      const r = await route('start', { action: 'ideas' });
       (r.ideas || []).forEach(function (idea) {
         sTopic.appendChild(el('option', { value: idea.topic, text: idea.text }));
       });
@@ -1063,7 +1112,7 @@ function screenPiece() {
     } }, ['Give me ideas']));
   startCard.appendChild(el('button', { class: 'btn', type: 'button', id: 'startGo',
     onclick: async function () {
-      const r = await api('start', { action: 'begin', platform: sPlat.value, type: sType.value,
+      const r = await route('start', { action: 'begin', platform: sPlat.value, type: sType.value,
                                      aim: sAim.value, aim_id: sAimId.value,
                                      aim_parent: sAimParent.value, topic: sTopic.value });
       if (!r.ok) { toast(r.why || 'One answer is missing.'); return; }
@@ -1086,7 +1135,8 @@ function screenPiece() {
   pasteCard.appendChild(pasteBox);
   pasteCard.appendChild(el('button', { class: 'btn', type: 'button', id: 'pasteCheck',
     onclick: async function () {
-      S.paste = await api('paste-check', { piece_type: S.layerType, platform: S.platform,
+      /* the check is a route on the core, like the piece state: api('paste-check') has no handler */
+      S.paste = await route('paste-check', { piece_type: (S.layerType || sel.value), platform: S.platform,
                                            pid: (S.layerPiece && S.layerPiece.pid) || '',
                                            text: pasteBox.value });
       render();
@@ -2097,6 +2147,37 @@ function screenRecord() {
   if (!(mem.lines || []).length) mc.appendChild(el('p', { class: 'hint', text: 'Nothing yet. ' + (mem.thin ? 'The record is too thin to call anything a pattern.' : '') }));
   s.appendChild(mc);
 
+  /* the kit is one folder, and this is the one place in the window that writes it. The aims are read
+     from the brand, so a window that cannot load a folder can answer the four questions and never
+     start a post: the folder he picks here is what the piece screen's aim list is generated from. */
+  const bk = S.brandKit || {};
+  const kc = card('The brand kit', 'One folder with brand.json in it. The aims and the prompts are read from the brand in that folder.');
+  kc.appendChild(el('p', { class: 'hint', id: 'brandKitNow', text: (bk.ok && bk.folder)
+    ? ('Loaded from ' + bk.folder)
+    : 'No brand folder is loaded yet, so there are no aims to pick from.' }));
+  const kitInput = el('input', { type: 'text', id: 'brandKitPath',
+                                 placeholder: 'the folder that has brand.json in it' });
+  kitInput.value = bk.folder || '';
+  kc.appendChild(field('The folder', kitInput));
+  const kitRow = el('div', { style: 'display:flex;gap:8px;margin-top:10px;flex-wrap:wrap' });
+  kitRow.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'brandKitPick',
+    onclick: async function () {
+      const dir = await window.rook.pickFolder();
+      if (!dir || !dir.ok) return;
+      const f = document.getElementById('brandKitPath');
+      if (f) f.value = dir.path;
+    } }, ['Choose a folder']));
+  kitRow.appendChild(el('button', { class: 'btn', type: 'button', id: 'brandKitLoad',
+    onclick: function () {
+      const f = document.getElementById('brandKitPath');
+      return loadKitFolder(f ? String(f.value || '').trim() : '');
+    } }, ['Load this folder']));
+  kc.appendChild(kitRow);
+  if ((bk.summary || []).length) {
+    kc.appendChild(el('p', { class: 'note', id: 'brandKitSummary', text: (bk.summary || []).join(' · ') }));
+  }
+  s.appendChild(kc);
+
   const b = st.brand || {};
   const bc = card('The brand rules', 'Read from brand.json, not retyped. The gate and the audit read the same file.');
   bc.appendChild(el('p', { class: 'hint', text: 'brand.json ' + (b.version || '?') + ' · imported ' + (b.imported_at || '?') + ' · source ' + (b.source_sha || '?') }));
@@ -2855,6 +2936,9 @@ function go(screen) {
   if (screen === 'readings' && !S.vault) {
     loadVault().catch(function () {});
   }
+  if (screen === 'record' && S.brandKit === undefined) {
+    loadBrandKit().catch(function () {});
+  }
   if (screen === 'record' && !S.bank) {
     loadBank('').catch(function () {});
     route('phrases', { action: 'search', q: '' }).then(function (r) { S.phrases = r; render(); })
@@ -2908,6 +2992,21 @@ function render() {
     if (n && keep[id]) n.value = keep[id];
   });
   document.getElementById('ver').textContent = (S.version ? ('Version ' + S.version.version) : '…');
+  const report = document.getElementById('updateReport');
+  if (report) {
+    const said = updateReportLine(S.updateReport);
+    report.textContent = '';
+    report.style.display = said ? 'flex' : 'none';
+    if (said) {
+      report.appendChild(el('span', { id: 'updateReportLine', text: said }));
+      report.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'updateReportDone',
+        style: 'margin-left:10px', onclick: async function () {
+          await window.rook.update.clearStatus();
+          S.updateReport = '';
+          render();
+        } }, ['Dismiss']));
+    }
+  }
   if (S.screen === 'judgment') wireCalcClicks();
 }
 
@@ -2968,8 +3067,56 @@ async function loadLayers() {
                                    pid: (S.layerPiece && S.layerPiece.pid) || '' });
   if (S.layers && S.layers.piece) S.layerPiece = S.layers.piece;
   /* the four questions and their picks, in English, asked once and kept */
-  if (!S.start) S.start = await api('start', { action: 'steps' });
+  if (!S.start) S.start = await route('start', { action: 'steps' });
   S.sources = await api('sources', {});
+}
+
+/* what the swap helper left behind, in his words. The helper writes one word and, when it put a
+   build in, the version it put in: "ok 2.6.5". */
+function updateReportLine(txt) {
+  const t = String(txt || '').trim();
+  if (!t) return '';
+  const bits = t.split(/\s+/);
+  const code = String(bits[0] || '').toLowerCase();
+  const ver = bits.slice(1).join(' ');
+  if (code === 'ok') {
+    return 'The update finished. Rook is on version ' + (ver || 'the new build') + ' now.';
+  }
+  if (code === 'rollback') {
+    return 'The update did not go in cleanly, so the build it replaced was put back. Nothing of yours was touched.';
+  }
+  if (code === 'fail') {
+    return 'The update did not go in. The build that was here is still here, and nothing of yours was touched.';
+  }
+  if (code === 'stillopen') {
+    return 'The update did not start: Rook was still running. Quit Rook from the tray, then try again.';
+  }
+  if (code === 'pending') {
+    return 'An update was started and did not finish. The build that was here is still here; try again.';
+  }
+  return 'The last update said: ' + t + '.';
+}
+
+async function loadBrandKit() {
+  try { S.brandKit = await route('brand-kit', {}); } catch (e) { S.brandKit = { ok: false }; }
+}
+
+/* Load one kit folder. The aims come with the four questions and the layer table is read once, so
+   both are dropped and read again: the list and the prompts follow the brand he just loaded. */
+async function loadKitFolder(folder) {
+  const r = await route('brand-kit', { action: 'load', folder: String(folder || '') });
+  if (!r || !r.ok) {
+    toast((r && r.why) || 'That folder has no brand.json in it, so nothing was loaded.');
+    return r;
+  }
+  S.brandKit = r;
+  S.start = null;
+  S.aims = null;
+  S.layers = null;
+  toast('The brand is loaded from that folder. The aims are read from it now.');
+  if (S.screen === 'piece') await loadLayers();
+  render();
+  return r;
 }
 
 async function loadBrief() {
@@ -2978,6 +3125,9 @@ async function loadBrief() {
 }
 
 window.rookToast = function (msg) { toast(msg); };
+/* the suite drives the line the last update left, so the test proves the same code path the launch
+   uses instead of a copy of it */
+window.rookUpdateReport = function (txt) { S.updateReport = String(txt || ''); render(); };
 
 /* the line inside #main that is painted before this script runs. Every step of the start writes
    what it is doing, so a slow start reads as a slow start instead of a blank window, and a start
@@ -3030,6 +3180,11 @@ async function boot() {
   const us = await window.rook.update.status();
   S.update = Object.assign(S.update || {}, { folder: (us && us.folder) || '',
     feed: (us && us.feed) || '', last_check: (us && us.last_check) || null });
+  /* the word the swap helper left on its way out: said here, once, on the launch after it ran,
+     rather than behind a button on Setup that he has to know about */
+  /* a swap that was started and never finished leaves its mark and no word: said too, so a helper
+     that died on the way leaves a sentence instead of silence */
+  S.updateReport = (us && us.status) || ((us && us.pending) ? 'pending' : '');
   step = 'the briefs';
   startLine('Reading the briefs.');
   await loadBriefSet();

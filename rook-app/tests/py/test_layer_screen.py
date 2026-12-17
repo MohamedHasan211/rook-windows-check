@@ -11,6 +11,7 @@ import os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 APP = open(os.path.join(ROOT, 'ui', 'app.js'), encoding='utf-8').read()
+HTML = open(os.path.join(ROOT, 'ui', 'index.html'), encoding='utf-8').read()
 
 fails = []
 def check(ok, msg):
@@ -77,7 +78,7 @@ check("id: 'layerSave-' + wh.id" in APP, 'no save button per layer')
 m = re.search(r"navigator\.clipboard\.writeText\((\w+)\)", APP)
 check(bool(m) and m.group(1) == 'text',
       'the copy button does not copy the prompt the card shows: %r' % (m.group(1) if m else None,))
-check("el('pre', { class: 'layerPrompt', text: text })" in APP,
+check("el('pre', { class: 'layerPrompt' })" in APP and "promptInto(pre, text)" in APP,
       'the card does not show the prompt it copies')
 
 # ---- with no piece open the screen says so instead of pretending the prompt is about something
@@ -102,12 +103,48 @@ check("api('sources', {})" in APP, 'the screen never reads what is in the source
 
 # ---- the way in is on the same screen: four plain questions, an ideas button, and a start that opens
 # the piece. Nothing on it spends.
-for need in ("api('start', { action: 'steps' })", "api('start', { action: 'begin'",
-             "api('start', { action: 'ideas' })", "id: 'startPlatform'", "id: 'startType'",
+for need in ("route('start', { action: 'steps' })", "route('start', { action: 'begin'",
+             "route('start', { action: 'ideas' })", "id: 'startPlatform'", "id: 'startType'",
              "id: 'startAim'", "id: 'startTopic'", "id: 'startIdeas'", "id: 'startGo'"):
     check(need in APP, 'the way in is missing from the screen: %r' % (need,))
 check("S.layerPiece = r.piece;" in APP and "S.layerType = r.type;" in APP,
       'starting a post does not open its piece on the screen')
+
+# ---- the way to load a brand kit from the window. The aims are generated from the brand, so a window
+# that cannot load a folder can answer the four questions and never start a post: the gate refused
+# and nothing on any screen wrote the setting the gate reads.
+check("route('brand-kit', { action: 'load'" in APP,
+      'the window never loads a brand kit folder, so a fresh install cannot start a post')
+check("id: 'brandKitPath'" in APP and "id: 'brandKitLoad'" in APP,
+      'the kit folder is not something he can point at on a screen')
+check("id: 'brandKitPick'" in APP and 'window.rook.pickFolder' in APP,
+      'the kit screen has no way to choose a folder')
+check("id: 'startAimLoadKit'" in APP,
+      'the piece screen says there are no aims and gives him no way to load the brand')
+check(APP.count('No brand kit is loaded, so there are no aims yet.') == 1,
+      'the reason there are no aims is printed twice on the same screen')
+check("S.brandKit === undefined" in APP and 'loadBrandKit' in APP,
+      'the record screen never reads which kit is loaded')
+
+# ---- a row of the table is not a place he posts: the value is read as a platform only when it is the
+# name of one. The reel table says "any short vertical video row", and that was printed as where his
+# post goes, with the table's own research note after it.
+check("where = named" in APP and "'This kind of post goes on ' + named" in APP,
+      'a stated platform is printed without checking it is the name of a platform')
+check('It is used on ' not in APP,
+      'the table note about where a format is used is printed on his screen')
+
+# ---- what the last update did is said once on the launch after it ran. It used to live behind a
+# button on Setup, and the one place that showed it deleted the file it read: a silent update he
+# cannot verify is the same defect as one that fails silently.
+check('id="updateReport"' in HTML, 'the window has nowhere to say what the last update did')
+check("S.updateReport = (us && us.status) ||" in APP and "us.pending" in APP,
+      'the launch does not read the word the swap helper left behind')
+check('updateReportLine' in APP and 'Rook is on version ' in APP and 'Rook was still running' in APP,
+      'the update line does not say, in plain words, whether it finished or never started')
+check("id: 'updateReportDone'" in APP and 'window.rook.update.clearStatus' in APP,
+      'the line about the last update cannot be dismissed, so it would sit there for ever')
+check('window.rookUpdateReport' in APP, 'the update line cannot be driven by the suite')
 
 if fails:
     print('\n'.join(fails))

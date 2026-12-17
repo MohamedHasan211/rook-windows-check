@@ -1,7 +1,7 @@
 {
   "name": "rook",
   "productName": "Rook",
-  "version": "2.6.4",
+  "version": "2.6.5",
   "description": "Rook — one decision a day, from numbers. A local Windows application.",
   "main": "main.js",
   "author": "Rook",
