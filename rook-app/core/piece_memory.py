@@ -22,7 +22,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 # The measures a reading can carry, in the order a person would read them.
 MEASURES = ('reach', 'engagement', 'likes', 'comments', 'shares', 'saves')
-CAUSE_WORDS = re.compile(r'\b(because|caused|causes|due to|led to|leads to|made it|drives|drove)\b', re.I)
+# The words that turn an association into a claim of cause. Each one is here because it cannot be
+# read as ordinary prose: "therefore", "resulted in", "thanks to", "proves", "means that", and a bare
+# "so" that is not "so far" or "so that". A sentence of his own may use any of them - the guard is for
+# what this module writes, never for what he said.
+CAUSE_WORDS = re.compile(
+    r'\b(because|caused|causes|due to|led to|leads to|made it|drives|drove)\b'
+    r'|\btherefore\b|\bresult(ed|s)? in\b|\bthanks to\b|\bprove[sd]?\b|\bmeans that\b'
+    r'|\bso\b(?!\s+(far|that))', re.I)
 
 
 def _events():
@@ -126,6 +133,32 @@ def said_lines(briefing, width=160):
 
 
 def safe(text):
-    """True when a sentence about the numbers does not claim cause. Used by the test on every line
-    this module writes."""
+    """True when a sentence does not claim cause.
+
+    **This is for sentences this module writes, never for his words.** The note and the comparison
+    lines are the tool's own claim about the numbers, so they are held to it. What he wrote is quoted
+    in the prompt exactly as he wrote it, cause words and all: a guard on his sentences would either
+    reject the way he talks or make the memory lie about what he said.
+    """
     return not CAUSE_WORDS.search(str(text or ''))
+
+
+def module_lines(briefing):
+    """Every sentence this module writes about the numbers, so the guard has one list to hold.
+
+    What is not in here is his: `said_lines` returns his words, and nothing checks them.
+    """
+    b = briefing or {}
+    out = []
+    if b.get('note'):
+        out.append(b['note'])
+    if b.get('best') and b.get('weakest'):
+        out.append('Did better: %s (%s), %s %s.' % (b['best']['pid'], b['best'].get('ts') or 'no date',
+                                                    b.get('measure') or '', b['best']['rate']))
+        out.append('Did weakest: %s (%s), %s %s.' % (b['weakest']['pid'],
+                                                      b['weakest'].get('ts') or 'no date',
+                                                      b.get('measure') or '', b['weakest']['rate']))
+        out.append('Do not write that one did better for any reason: nothing here says why.')
+    elif b.get('why'):
+        out.append(b['why'])
+    return out
