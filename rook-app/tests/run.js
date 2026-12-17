@@ -598,6 +598,35 @@ test('vault: a stored password signs in, and the value is in no log, no record a
   }
 });
 
+/* the real script, not the stand-in: it has to parse and its C# types have to resolve. On Windows
+   this runs against powershell.exe in CI; on a machine with no PowerShell it says so and does not
+   pretend to have checked anything. */
+test('vault: the real PowerShell script compiles, and its own types resolve', async function () {
+  const cp = require('child_process');
+  let exe = process.env.ROOK_VAULT_EXE || '';
+  if (!exe) {
+    if (process.platform === 'win32') exe = 'powershell.exe';
+    else {
+      const which = cp.spawnSync('pwsh', ['-NoProfile', '-Command', 'exit 0']);
+      if (which.status === 0) exe = 'pwsh';
+    }
+  }
+  if (!exe) {
+    console.log('      (no PowerShell on this machine: the real script was not run here)');
+    return;
+  }
+  const before = process.env.ROOK_VAULT_EXE;
+  process.env.ROOK_VAULT_EXE = exe;
+  try {
+    const r = await require('../vault').selfTest();
+    if (!r.ok) throw new Error('the vault script did not run: ' + JSON.stringify(r));
+    if (!/Credential Manager/.test(r.api || '')) throw new Error('the script did not say which API it uses: ' + JSON.stringify(r));
+    if (!/CREDENTIAL/.test(r.type || '')) throw new Error('the script did not resolve its own struct: ' + JSON.stringify(r));
+  } finally {
+    if (before === undefined) delete process.env.ROOK_VAULT_EXE; else process.env.ROOK_VAULT_EXE = before;
+  }
+});
+
 test('vault: forgetting a password removes it, and the list says so', async function () {
   const dir = vaultSetup();
   const app = await boot({ fixture: FIXTURE });

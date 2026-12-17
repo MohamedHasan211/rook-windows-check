@@ -65,6 +65,17 @@ try {
   $op = [string]$env:ROOK_VAULT_OP
   $target = [string]$env:ROOK_VAULT_TARGET
   $user = [string]$env:ROOK_VAULT_USER
+  if ($op -eq 'selftest') {
+    # the script parsed, the C# compiled and the types resolve. Nothing is read and nothing is
+    # written: this is what a machine without Credential Manager can still prove, and what the
+    # Windows runner proves on every run.
+    $probe = New-Object -TypeName 'RookCred+CREDENTIAL'
+    $probe.TargetName = 'Rook:__selftest__'
+    $t = [RookCred+CREDENTIAL]
+    Say @{ ok = $true; api = 'Windows Credential Manager (advapi32 CredRead/CredWrite), DPAPI per user';
+           type = [string]$t.FullName; target = [string]$probe.TargetName }
+    exit 0
+  }
   if ($op -eq 'status') {
     $ptr = [IntPtr]::Zero
     $found = [RookCred]::CredRead('Rook:__probe__', 1, 0, [ref]$ptr)
@@ -80,7 +91,7 @@ try {
     $bytes = [Text.Encoding]::Unicode.GetBytes($secret)
     $blob = [Runtime.InteropServices.Marshal]::AllocHGlobal($bytes.Length)
     [Runtime.InteropServices.Marshal]::Copy($bytes, 0, $blob, $bytes.Length)
-    $cred = New-Object RookCred+CREDENTIAL
+    $cred = New-Object -TypeName 'RookCred+CREDENTIAL'
     $cred.Type = 1
     $cred.TargetName = $target
     $cred.UserName = [string]$body.username
@@ -89,7 +100,7 @@ try {
     $cred.Persist = 2
     $ok = [RookCred]::CredWrite([ref]$cred, 0)
     $code = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
-    [Runtime.InteropServices.Marshal]::ZeroFreeGlobalAllocUnicode($blob)
+    [Runtime.InteropServices.Marshal]::FreeHGlobal($blob)
     if (-not $ok) { Say @{ ok = $false; why = 'CredWrite refused'; code = $code }; exit 0 }
     Say @{ ok = $true }
     exit 0
@@ -98,10 +109,10 @@ try {
     $ptr = [IntPtr]::Zero
     $ok = [RookCred]::CredRead($target, 1, 0, [ref]$ptr)
     if (-not $ok) { Say @{ ok = $false; why = 'nothing stored for this platform' }; exit 0 }
-    $cred = [Runtime.InteropServices.Marshal]::PtrToStructure($ptr, [type][RookCred+CREDENTIAL])
+    $cred = [Runtime.InteropServices.Marshal]::PtrToStructure($ptr, [RookCred+CREDENTIAL])
     $secret = ''
     if ($cred.CredentialBlobSize -gt 0) {
-      $secret = [Runtime.InteropServices.Marshal]::PtrToStringUni($cred.CredentialBlob, $cred.CredentialBlobSize / 2)
+      $secret = [Runtime.InteropServices.Marshal]::PtrToStringUni($cred.CredentialBlob, [int]($cred.CredentialBlobSize / 2))
     }
     [RookCred]::CredFree($ptr)
     Say @{ ok = $true; username = [string]$cred.UserName; password = $secret }
@@ -121,11 +132,11 @@ try {
     $items = @()
     for ($i = 0; $i -lt $count; $i++) {
       $one = [Runtime.InteropServices.Marshal]::ReadIntPtr($ptr, $i * [IntPtr]::Size)
-      $cred = [Runtime.InteropServices.Marshal]::PtrToStructure($one, [type][RookCred+CREDENTIAL])
+      $cred = [Runtime.InteropServices.Marshal]::PtrToStructure($one, [RookCred+CREDENTIAL])
       $items += @{ target = [string]$cred.TargetName; username = [string]$cred.UserName }
     }
     [RookCred]::CredFree($ptr)
-    Say @{ ok = $true; items = $items }
+    Say @{ ok = $true; items = @($items) }
     exit 0
   }
   Say @{ ok = $false; why = 'unknown operation' }
@@ -142,17 +153,16 @@ function exe() {
   return process.env.ROOK_VAULT_EXE || 'powershell.exe';
 }
 
-/* الأداة الحقيقية powershell.exe، والبديل اللي الاختبارات بتستخدمه ملف node (.js).
-   على لينكس البديل بيشتغل لوحده لأن فيه shebang، وعلى ويندوز لأ — فلو المسار ملف
-   .js بيتشغّل بـprocess.execPath، وده الفرق الوحيد. */
 function command() {
   const e = exe();
+  /* a stand-in is a .js file. A .js path is not a program on Windows, and process.execPath inside
+     Electron is the Electron binary, not node: spawning it with a script starts a second app, which
+     answers nothing and looks exactly like a vault that hung. ELECTRON_RUN_AS_NODE makes that same
+     binary behave as node, on every platform. */
   if (/\.js$/i.test(e)) {
-    /* process.execPath جوه التطبيق هو electron مش node، فبنستخدم node من الـPATH
-       (أو ROOK_NODE_EXE لو حد حب يحدده). */
-    return { file: process.env.ROOK_NODE_EXE || 'node', before: [e] };
+    return { file: process.execPath, before: [e], env: { ELECTRON_RUN_AS_NODE: '1' } };
   }
-  return { file: e, before: [] };
+  return { file: e, before: [], env: {} };
 }
 
 function run(op, opts) {
@@ -171,7 +181,8 @@ function run(op, opts) {
     let child;
     try {
       const cmd = command();
-      child = spawn(cmd.file, cmd.before.concat(args), { env: env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+      const childEnv = Object.assign({}, env, cmd.env);
+      child = spawn(cmd.file, cmd.before.concat(args), { env: childEnv, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     } catch (e) {
       return resolve({ ok: false, why: 'the vault could not be reached' });
     }
@@ -229,6 +240,15 @@ function clean(platform) {
 }
 
 module.exports = {
+  /* the script compiles and its types resolve, with no secret and no vault access. A machine with
+     no Credential Manager can still prove this much, and the Windows runner proves it every run. */
+  selfTest: async function () {
+    const r = await run('selftest', {});
+    return r && r.ok
+      ? { ok: true, api: r.api || 'Windows Credential Manager', type: r.type || '', target: r.target || '' }
+      : { ok: false, why: (r && (r.why || r.step)) || 'the script did not run' };
+  },
+
   /* is there a vault on this machine, and which one */
   status: async function () {
     const r = await run('status', {});

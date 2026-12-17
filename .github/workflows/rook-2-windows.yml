@@ -100,6 +100,20 @@ jobs:
           node tests/run.js 2>&1 | Tee-Object -FilePath js-tests.log
           if ($LASTEXITCODE -ne 0) { throw "the JS tests failed with $LASTEXITCODE - the lines above are what they printed" }
 
+      - name: 1a-2 the real Windows vault, through the app's own vault.js
+        shell: pwsh
+        run: |
+          # The suite drives a stand-in that speaks the vault script's protocol, so the part that
+          # actually touches Windows - Credential Manager, DPAPI, the P/Invoke - is never exercised
+          # there. This runs it for real on the runner: one throwaway credential named Rook:ci-test,
+          # written, listed, read back, checked against every file the app wrote, then deleted.
+          $app = Join-Path $env:GITHUB_WORKSPACE "rook-app"
+          Push-Location $app
+          Write-Host "--- node tests/vault-windows.js ---"
+          node tests/vault-windows.js 2>&1 | ForEach-Object { Write-Host $_ }
+          $code = $LASTEXITCODE
+          Pop-Location
+          if ($code -ne 0) { throw "the real Windows vault failed with $code - the lines above are what it said" }
       - name: 1b the python tests, all 26 files
         shell: bash
         run: |
