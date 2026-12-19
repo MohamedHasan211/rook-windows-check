@@ -153,13 +153,17 @@ jobs:
           # python312._pth is what tells this interpreter where its own zip is. Without it the copy exits
           # at once, and the guard below then throws before the swap has been exercised at all.
           Copy-Item (Join-Path $app "core\python\python312._pth") (Join-Path $live "core\python\python312._pth") -Force
-          $child = Start-Process -FilePath $py -ArgumentList "-c","import time; time.sleep(600)" -PassThru -WindowStyle Hidden
+          # Start-Process joins its arguments with spaces and quotes nothing, so -c would receive only
+          # import, and the interpreter would exit at once: the payload carries its own quotes.
+          $child = Start-Process -FilePath $py -ArgumentList '-c','"import time; time.sleep(600)"' -PassThru -WindowStyle Hidden
           Start-Sleep -Seconds 2
           if ($child.HasExited) { throw "the test's own core process did not stay alive, so the test proves nothing" }
           Write-Host "a core is running from inside the app folder: pid $($child.Id) at $py"
           # the two pieces the updater writes: the helper that swaps, and the script that closes a core
+          # the script is written outside the app folder: the updater is required by its full path
+          $upd = (Join-Path $app "updater.js").Replace('\', '/')
           $node = @"
-          const u = require('./updater.js');
+          const u = require('$upd');
           const fs = require('fs'), path = require('path');
           const dir = process.argv[2];
           fs.writeFileSync(path.join(dir, 'update.bat'), u.helperScript(), 'utf8');
@@ -212,7 +216,7 @@ jobs:
           Copy-Item (Join-Path $env:GITHUB_WORKSPACE "rook-app\core\python\python312.zip") (Join-Path $app "core\python\python312.zip") -Force
           # the same file the swap step needs: the interpreter finds its zip through this and nothing else
           Copy-Item (Join-Path $env:GITHUB_WORKSPACE "rook-app\core\python\python312._pth") (Join-Path $app "core\python\python312._pth") -Force
-          $child = Start-Process -FilePath (Join-Path $app "core\python\python.exe") -ArgumentList "-c","import time; time.sleep(600)" -PassThru -WindowStyle Hidden
+          $child = Start-Process -FilePath (Join-Path $app "core\python\python.exe") -ArgumentList '-c','"import time; time.sleep(600)"' -PassThru -WindowStyle Hidden
           Start-Sleep -Seconds 2
           if ($child.HasExited) { throw "the core process did not stay alive, so this proves nothing" }
           # the package as it ships: the batch, the helper, and a newapp folder
