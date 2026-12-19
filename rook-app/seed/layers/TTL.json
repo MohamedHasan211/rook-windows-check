@@ -1,0 +1,741 @@
+{
+ "file_version": "v0.4",
+ "built": "2026-12-16",
+ "piece_type": "TikTok LIVE",
+ "platform": "",
+ "platform_name_in_research": "LIVE",
+ "definition": "A layer takes one decision no other layer takes; carries a sourced rule (book, named external source with URL and date, or tool rule with reason); produces an output that can pass or fail.",
+ "function_vocabulary": {
+  "SET": "fix an input the other layers read",
+  "PULL": "stop the viewer and promise something",
+  "BUILD": "confirm and extend what the pull promised",
+  "DRAW": "make the viewer read or watch what matters underneath",
+  "PROVE": "give the evidence for the claim",
+  "PAY OFF": "close the gap the pull opened",
+  "ASK": "ask for the one next step",
+  "FRAME": "hold the elements in the kit's box",
+  "MAKE": "produce the material",
+  "SHIP": "put it out under the right label and time",
+  "MEASURE": "read the result against a pass mark set earlier"
+ },
+ "layers": [
+  {
+   "id": "TTL01",
+   "name": "Pillar",
+   "ingredient": "pillar",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "One pillar fixes what the session shows.",
+   "prompt": {
+    "role": "Which of his pillars does this piece serve?",
+    "may_read": [],
+    "rule": "Exactly one pillar from the strategy statement.",
+    "source": "MFM ch152 s6; ch153 s2",
+    "basis": "book",
+    "output_shape": "Pillar id.",
+    "candidates": "His pillars. Ceiling: all.",
+    "judged_by": {
+     "machine": "Pillar exists in his record; one only.",
+     "human": "None."
+    },
+    "sent_back_by": "Two pillars; not in the record."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "TTL02",
+   "name": "Destination",
+   "ingredient": "destination",
+   "hired_role": "Community manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A TikTok LIVE is shown to strangers on the For You page before it is shown to followers, so the first second is the whole audition.",
+   "prompt": {
+    "role": "For You page, profile grid, or story?",
+    "may_read": [
+     "Pillar"
+    ],
+    "rule": "One surface per piece. The For You page reaches strangers and is decided by the first second; the profile grid is what a visitor checks before following; a story reaches followers only. The surface decides the length and the opening.",
+    "source": "MFM ch235 s4; ch173 s1",
+    "basis": "book",
+    "output_shape": "Destination pick.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Pick made.",
+     "human": "Whether it is the right surface."
+    },
+    "sent_back_by": "No destination named."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "TTL03",
+   "name": "Goal",
+   "ingredient": "goal",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "One action, said at the opening of the TikTok LIVE and again at the close.",
+   "prompt": {
+    "role": "What should the viewer do next?",
+    "may_read": [
+     "Pillar",
+     "Destination"
+    ],
+    "rule": "One action, taken during or after the session.",
+    "source": "MFM ch130 s6; ch173 s8",
+    "basis": "book",
+    "output_shape": "One sentence.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "One action; number traced to his record.",
+     "human": "None."
+    },
+    "sent_back_by": "Two actions; a number with no source."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "TTL04",
+   "name": "Reader",
+   "ingredient": "reader",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A follower told in advance, and a stranger who passes through.",
+   "prompt": {
+    "role": "Who is it for, in what moment, how aware?",
+    "may_read": [
+     "Pillar",
+     "Goal",
+     "Destination"
+    ],
+    "rule": "One reader, by situation not age band, with awareness level. Evidence or 'unknown'.",
+    "source": "MFM ch136 steps 2, 3, 5; ch165 step 2",
+    "basis": "book",
+    "output_shape": "One line.",
+    "candidates": "Up to 3 saved readers. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "One reader; unknowns marked.",
+     "human": "Whether it is the right reader."
+    },
+    "sent_back_by": "Two readers; an unevidenced descriptor."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "TTL05",
+   "name": "Platform",
+   "ingredient": "platform",
+   "hired_role": "Social media manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "No published duration or resolution for LIVE.",
+   "prompt": {
+    "role": "What does TikTok publish about LIVE?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Destination"
+    ],
+    "rule": "LIVE has its own Support section. No duration or resolution spec is published, so those values print 'unknown'.",
+    "source": "MFM ch171 step 2; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "Pick plus spec table; unpublished values print 'unknown'.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Each spec has a source URL and read date, or the word unknown.",
+     "human": "Whether the platform changed since the read date."
+    },
+    "sent_back_by": "A spec with no date; an ad-guide figure used as an organic rule."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "TTL06",
+   "name": "Language",
+   "ingredient": "language",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Spoken throughout; on-screen labels carry the words for anyone with sound off.",
+   "prompt": {
+    "role": "Which language, and which register?",
+    "may_read": [
+     "Reader",
+     "Platform"
+    ],
+    "rule": "One language. Arabic is written or spoken in the target variety, not translated from English; dialect or Modern Standard is named once. Mixed-direction lines are checked on the real output.",
+    "source": "MFM ch140 steps 1, 6; ch142 s6; https://www.w3.org/International/articles/inline-bidi-markup/",
+    "basis": "book + external",
+    "output_shape": "Language pick.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Script per text unit; bidi marks flagged.",
+     "human": "Whether the dialect reads natural. A native reader."
+    },
+    "sent_back_by": "A text unit in another script."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "TTL07",
+   "name": "Tone",
+   "ingredient": "tone",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Spoken and unscripted; the voice chart still governs product phrases.",
+   "prompt": {
+    "role": "Which tone-map row applies?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language"
+    ],
+    "rule": "One row from the kit. Arabic: dialect for warm updates, Modern Standard for formal ones; mixed registers look careless.",
+    "source": "MFM ch83 steps 6, 7; ch140 step 3; ch237 s7",
+    "basis": "book",
+    "output_shape": "Row id with his two sample lines.",
+    "candidates": "Up to 3 rows. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Row exists in the kit; banned words and sentence cap checked.",
+     "human": "Whether the lines sound like the row."
+    },
+    "sent_back_by": "Banned word; over the sentence cap."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "TTL08",
+   "name": "Promise",
+   "ingredient": "promise",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Said at the opening of the TikTok LIVE and restated in every recap.",
+   "prompt": {
+    "role": "What single thing does it promise?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Tone"
+    ],
+    "rule": "One promise, provable from his own evidence and keepable.",
+    "source": "MFM ch130 s3, step 5",
+    "basis": "book",
+    "output_shape": "One sentence plus evidence row.",
+    "candidates": "Up to 6 from his records (book: three to six).",
+    "judged_by": {
+     "machine": "One promise; evidence row present.",
+     "human": "Whether it is the best promise."
+    },
+    "sent_back_by": "Two promises; no evidence row."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "TTL09",
+   "name": "Arc",
+   "ingredient": "arc",
+   "hired_role": "Content strategist",
+   "decided_by": "tool proposes",
+   "kind": "mixed",
+   "function": "SET",
+   "conditional": "Naming functions and mapping them onto this type's parts is mine.",
+   "preparation": "The arc of a TikTok LIVE becomes a timed run sheet, with the offer at a stated minute.",
+   "prompt": {
+    "role": "In what order do the parts do their jobs?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Promise"
+    ],
+    "rule": "The awareness level allows certain skeletons: story, turn, proof; problem, cost, fix; before, after, bridge; question ladder; offer first. His reader's real question order beats a skeleton.",
+    "source": "MFM ch136 Diagram 3; ch138 s4, step 3; ch130 s6",
+    "basis": "book",
+    "output_shape": "Arc id plus a table: each part, its function, its position or 'omitted'.",
+    "candidates": "1 proposal plus 1 alternative. Ceiling 2 (tool rule).",
+    "judged_by": {
+     "machine": "Arc allowed for the awareness level; every part has a function or 'omitted'.",
+     "human": "Whether his reader's questions come in that order."
+    },
+    "sent_back_by": "Finished piece orders its parts differently from the arc."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "TTL10",
+   "name": "Run sheet",
+   "ingredient": "run_sheet",
+   "hired_role": "Producer",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A TikTok LIVE runs in real time with people joining throughout, so the plan is a clock.",
+   "prompt": {
+    "role": "What happens, in what order, at what minute?",
+    "may_read": [
+     "Goal",
+     "Promise",
+     "Arc",
+     "Destination"
+    ],
+    "rule": "Phases with times: announcement and reminder before, an opening that says what is covered and when any offer comes, demonstration blocks, a recap for late arrivals, an offer segment, a close. TikTok publishes no duration or resolution for LIVE.",
+    "source": "MFM ch237 s6, step 2; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "Table of phases with minute marks.",
+    "candidates": "1 run sheet.",
+    "judged_by": {
+     "machine": "Every phase has a minute; offer time stated at the opening.",
+     "human": "Whether the blocks hold."
+    },
+    "sent_back_by": "No recap."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "TTL11",
+   "name": "Hook shape",
+   "ingredient": "hook_shape",
+   "hired_role": "Creative director",
+   "decided_by": "tool decides",
+   "kind": "mixed",
+   "function": "PULL",
+   "conditional": "Using the book's shapes for this type is mine; the tool deciding the hook is his instruction.",
+   "preparation": "The opening of the TikTok LIVE is the pull; the shape names what will be shown and when.",
+   "prompt": {
+    "role": "What shape does the opening take?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language",
+     "Tone",
+     "Promise",
+     "Arc"
+    ],
+    "rule": "One of six shapes, written for the first two minutes. No waiting for a crowd.",
+    "source": "MFM ch173 s2; ch136 Diagram 3; ch237 s3",
+    "basis": "book + tool rule",
+    "output_shape": "Six shapes with reasons; one chosen.",
+    "candidates": "6, one chosen.",
+    "judged_by": {
+     "machine": "A shape is recorded and its reason printed.",
+     "human": "Whether the opening has the shape; stranger test."
+    },
+    "sent_back_by": "The opening fails the stranger test; the pay-off never comes."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "TTL12",
+   "name": "Announcement",
+   "ingredient": "announcement",
+   "hired_role": "Social media manager",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "BUILD",
+   "conditional": null,
+   "preparation": "A TikTok LIVE happens once at a fixed time, and the room starts empty.",
+   "prompt": {
+    "role": "How do people know it is happening?",
+    "may_read": [
+     "Run sheet"
+    ],
+    "rule": "Announce twice before: a video or post, then a reminder close to the start. A LIVE that starts unannounced has nobody in the room.",
+    "source": "MFM ch237 s6 mistakes",
+    "basis": "book",
+    "output_shape": "Announcement text plus the reminder time.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "Two touches before the start.",
+     "human": "Whether it says what will be shown."
+    },
+    "sent_back_by": "One post at the last minute."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "TTL13",
+   "name": "Opening",
+   "ingredient": "opening",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "PULL",
+   "conditional": null,
+   "preparation": "People arrive at the start and keep arriving, so the opening is repeated rather than delivered once.",
+   "prompt": {
+    "role": "What do the first two minutes say?",
+    "may_read": [
+     "Run sheet",
+     "Hook shape"
+    ],
+    "rule": "Say what will be covered, who it is for, and when any offer comes. Restate the topic every ten minutes.",
+    "source": "MFM ch237 s6",
+    "basis": "book",
+    "output_shape": "Opening lines.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "Topic and offer time in the first two minutes.",
+     "human": "Whether it holds the arrivals."
+    },
+    "sent_back_by": "An opening that waits for a crowd."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "TTL14",
+   "name": "Recap",
+   "ingredient": "recap",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "function": "BUILD",
+   "conditional": null,
+   "preparation": "Late arrivals keep joining a LIVE, so anything said once has been missed by most of the room.",
+   "prompt": {
+    "role": "What is restated, and how often?",
+    "may_read": [
+     "Run sheet"
+    ],
+    "rule": "Restate the topic and the offer time every ten minutes, and repeat the answer to any question asked twice.",
+    "source": "MFM ch237 s6",
+    "basis": "book",
+    "output_shape": "Recap lines with minute marks.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "A recap at least every ten minutes.",
+     "human": "Whether the recap is short."
+    },
+    "sent_back_by": "One recap at the start only."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "TTL15",
+   "name": "Moderation",
+   "ingredient": "moderation",
+   "hired_role": "Community manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Comments arrive while the host talks on a TikTok LIVE, so reading them is a second job.",
+   "prompt": {
+    "role": "Who reads the comments, and who answers?",
+    "may_read": [
+     "Run sheet"
+    ],
+    "rule": "One host cannot read and answer alone. A second person sorts questions and pins repeated answers. The backlog is counted.",
+    "source": "MFM ch237 s6",
+    "basis": "book",
+    "output_shape": "Named moderator plus the pinned-answer rule.",
+    "candidates": "1 plan.",
+    "judged_by": {
+     "machine": "Moderator named; rule set.",
+     "human": "Whether the room feels answered."
+    },
+    "sent_back_by": "Host reading alone."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "TTL16",
+   "name": "Offer segment",
+   "ingredient": "offer_segment",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "check",
+   "function": "ASK",
+   "conditional": "only when an offer is made",
+   "preparation": "A LIVE offer is heard by whoever is in the room at that minute.",
+   "prompt": {
+    "role": "What is offered, and is it real?",
+    "may_read": [
+     "Run sheet"
+    ],
+    "rule": "One offer, at the stated minute, at a price that exists. An invented discount is false urgency.",
+    "source": "MFM ch237 s6 mistakes",
+    "basis": "book",
+    "output_shape": "Offer lines with the price and its record.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "Price matches his record.",
+     "human": "Whether it is worth interrupting for."
+    },
+    "sent_back_by": "A discount invented on camera."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "TTL17",
+   "name": "Host",
+   "ingredient": "host",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A LIVE builds a one-sided closeness with a person who leaves when the session ends.",
+   "prompt": {
+    "role": "Who is on camera?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Tone"
+    ],
+    "rule": "The owner gives authority and creates key-person risk. Staff spread the risk. The book records this as argued.",
+    "source": "MFM ch237 s6 disagreement",
+    "basis": "book",
+    "output_shape": "Host named, with the reason and the risk.",
+    "candidates": "3 options.",
+    "judged_by": {
+     "machine": "Host named; risk written down.",
+     "human": "Whether the host can carry it."
+    },
+    "sent_back_by": "A host chosen by habit."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "TTL18",
+   "name": "Equipment test",
+   "ingredient": "equipment",
+   "hired_role": "Producer",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A LIVE cannot be re-recorded, so a failure is public and permanent.",
+   "prompt": {
+    "role": "Will the connection and the battery hold?",
+    "may_read": [
+     "Run sheet"
+    ],
+    "rule": "Test the connection, the battery and the sound before going live.",
+    "source": "MFM ch237 s6 mistakes",
+    "basis": "book",
+    "output_shape": "Test result per item.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "All three tested.",
+     "human": "None."
+    },
+    "sent_back_by": "Going live untested."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "TTL19",
+   "name": "Effort plan",
+   "ingredient": "effort",
+   "hired_role": "Producer",
+   "decided_by": "tool proposes",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Hours for the session plus the same again for preparation, moderation and the replay.",
+   "prompt": {
+    "role": "Can he make it in the hours he has?",
+    "may_read": [
+     "Run sheet"
+    ],
+    "rule": "Three-point estimate (optimistic + 4 x likely + pessimistic) / 6 per piece of work, with a reserve, against his logged hours. Reject the plan if it needs more.",
+    "source": "MFM ch153 s4, s5; ch156 s4",
+    "basis": "book",
+    "output_shape": "Hours estimate and hours available.",
+    "candidates": "1 plan.",
+    "judged_by": {
+     "machine": "Arithmetic against his logged hours.",
+     "human": "None."
+    },
+    "sent_back_by": "Estimate over his hours."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "TTL20",
+   "name": "Slot",
+   "ingredient": "slot",
+   "hired_role": "Social media manager",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "A fixed date and time for the TikTok LIVE, announced twice; the reading is taken on the replay as well.",
+   "prompt": {
+    "role": "When does it go out?",
+    "may_read": [
+     "Platform",
+     "Effort plan"
+    ],
+    "rule": "Exact slot with the time zone named. No same-hour collision. Cadence from capacity. Lunar-calendar events by period name only.",
+    "source": "MFM ch153 s2, s4, s8; ch238 steps 2, 6",
+    "basis": "book",
+    "output_shape": "Date, time, zone.",
+    "candidates": "Up to 3 free slots. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Collision; cadence against capacity.",
+     "human": "None."
+    },
+    "sent_back_by": "Collision."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "TTL21",
+   "name": "Result link",
+   "ingredient": "result_link",
+   "hired_role": "Analyst",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "Codes, message links and the source-of-customer question.",
+   "prompt": {
+    "role": "How will a result be tied to this piece?",
+    "may_read": [
+     "Goal"
+    ],
+    "rule": "One countable link: a code, a message, a tagged address, or the source-of-customer question. Views are not a result.",
+    "source": "MFM ch173 s8; ch435 s3",
+    "basis": "book",
+    "output_shape": "One method.",
+    "candidates": "Up to 3 methods.",
+    "judged_by": {
+     "machine": "A method is chosen and its tag exists.",
+     "human": "None."
+    },
+    "sent_back_by": "No method chosen."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "TTL22",
+   "name": "Test",
+   "ingredient": "test",
+   "hired_role": "Analyst",
+   "decided_by": "tool decides",
+   "kind": "check",
+   "function": "MEASURE",
+   "conditional": null,
+   "preparation": "Compares peak viewers, replies and actions to his median session.",
+   "prompt": {
+    "role": "Which one thing differs from his last piece of this type?",
+    "may_read": [
+     "Goal",
+     "Hook shape",
+     "Slot"
+    ],
+    "rule": "One change at a time: opening, session length or time. Pass mark first.",
+    "source": "MFM ch237 s10; ch173 s7; ch143 s9",
+    "basis": "book",
+    "output_shape": "Variable, pass mark, window.",
+    "candidates": "1 variable.",
+    "judged_by": {
+     "machine": "Exactly one variable differs from the previous record; pass mark stamped before publishing.",
+     "human": "None."
+    },
+    "sent_back_by": "Two variables; pass mark set after the result."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "TTL23",
+   "name": "Disclosure",
+   "ingredient": "disclosure",
+   "hired_role": "Producer",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": "only when paid or generated material appears",
+   "preparation": "A paid partnership label where a partner is paid; a TikTok LIVE carries it in the title, with consent for anyone on camera.",
+   "prompt": {
+    "role": "Does a paid or generated element need a label?",
+    "may_read": [
+     "Platform"
+    ],
+    "rule": "A paid partnership uses the platform's own label. Generated or AI-made material is labelled where the platform asks. Rights to a creator's work are stated in writing.",
+    "source": "MFM ch237 s11; ch156 s9; ch173 s8",
+    "basis": "book",
+    "output_shape": "Yes or no per trigger, with the label used.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "Triggers he declares against labels set.",
+     "human": "Legal clearance is not checked."
+    },
+    "sent_back_by": "A trigger is true and no label is set."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  }
+ ],
+ "steps_not_layers": [
+  "Claim ledger over the run sheet (ch151 s3).",
+  "Proof pass over the offer lines (ch142).",
+  "Rights gate for anyone on camera (ch167 s4)."
+ ],
+ "order_by_goal": {
+  "unaware": "The session shows the situation and the fix, with the offer late.",
+  "problem aware": "The session names the cost in the opening.",
+  "solution aware": "The session shows the after, then how.",
+  "product aware": "The session answers the doubt on camera.",
+  "most aware": "The offer comes early, one proof block after."
+ },
+ "thin": null,
+ "who_decides_counts": {
+  "tool": 2,
+  "him": 19,
+  "both": 2
+ },
+ "counts": {
+  "layers": 23,
+  "conditional": 4,
+  "judgement": 4,
+  "mixed": 6,
+  "check": 13
+ },
+ "book": "The Marketing Field Manual (Drive docx, modified 2026-12-12, 478 chapters). Cited MFM chNNN section.",
+ "note_on_independence": "Authored on its own terms. Compared with other types only by the pair report in index.json, which reports and does not merge."
+}

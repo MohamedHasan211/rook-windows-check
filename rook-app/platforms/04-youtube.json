@@ -1,0 +1,315 @@
+{
+ "id": "youtube",
+ "order": 4,
+ "name": "YouTube",
+ "distribution": "Search and recommendation",
+ "strongest": "Long and short video",
+ "hours": 6,
+ "targeting": "Search interest and viewing context",
+ "first_job": "Explaining and demonstrating",
+ "book": "Ch 235, Diagram 2 (Platform profile matrix)",
+ "ratios": "The book's four defaults: 16 to 9 (1920 by 1080, horizontal), 9 to 16 (1080 by 1920, vertical), 1 to 1 (1080 by 1080, square), 4 to 5 (1080 by 1350, portrait). Ch 171 section 2: each platform publishes its own current specification in its help pages, and those pages override these defaults.",
+ "checked": "2026-12-16",
+ "platform_page": "https://support.google.com/youtube/answer/57407",
+ "book_name": "",
+ "name_note": "",
+ "fields": {
+  "caption_char_limit": {
+   "label": "Caption or post character limit",
+   "value": "Title 100 characters; description 5,000 characters",
+   "source": "https://support.google.com/youtube/answer/57407",
+   "checked": "2026-12-16",
+   "quote": "Video titles have a character limit of 100 characters ... Video descriptions have a character limit of 5,000 characters",
+   "sources": [
+    {
+     "url": "https://support.google.com/youtube/answer/57407",
+     "checked": "2026-12-16",
+     "quote": "Video titles have a character limit of 100 characters ... Video descriptions have a character limit of 5,000 characters"
+    }
+   ],
+   "note": "YouTube has no separate caption: the description is the text field. Both figures are on the official upload page.",
+   "flags": []
+  },
+  "caption_recommended_length": {
+   "label": "Recommended caption length",
+   "value": null,
+   "source": "https://support.google.com/youtube/answer/57407",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://support.google.com/youtube/answer/57407",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "No recommended description length is published.",
+   "flags": []
+  },
+  "image_aspect_ratio": {
+   "label": "Image ratio",
+   "value": null,
+   "source": "https://support.google.com/youtube/answer/6375112",
+   "checked": "2026-12-16",
+   "quote": "The standard aspect ratio for YouTube on a computer is 16:9.",
+   "sources": [
+    {
+     "url": "https://support.google.com/youtube/answer/6375112",
+     "checked": "2026-12-16",
+     "quote": "The standard aspect ratio for YouTube on a computer is 16:9."
+    }
+   ],
+   "note": "YouTube has no feed-image format; thumbnails and channel art have their own guidance that was not read in this pass.",
+   "flags": [
+    "one page only"
+   ]
+  },
+  "image_pixel_dimensions": {
+   "label": "Image pixel size",
+   "value": null,
+   "source": "https://support.google.com/youtube/answer/6375112",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://support.google.com/youtube/answer/6375112",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "Not applicable to a feed image. Video resolutions are published instead.",
+   "flags": []
+  },
+  "video_max_duration": {
+   "label": "Longest run time",
+   "value": "12 hours, or 256 GB, whichever is less; 15 minutes until the account is verified",
+   "source": "https://support.google.com/youtube/answer/71673",
+   "checked": "2026-12-16",
+   "quote": "The maximum file size you can upload is 256 GB or 12 hours, whichever is less. ... By default, you can upload videos that are up to 15 minutes long. Verified accounts can upload videos longer than 15 minutes.",
+   "sources": [
+    {
+     "url": "https://support.google.com/youtube/answer/71673",
+     "checked": "2026-12-16",
+     "quote": "The maximum file size you can upload is 256 GB or 12 hours, whichever is less. ... By default, you can upload videos that are up to 15 minutes long. Verified accounts can upload videos longer than 15 minutes."
+    }
+   ],
+   "note": "Shorts have a separate 3-minute cap.",
+   "flags": []
+  },
+  "video_max_file_size": {
+   "label": "Maximum file size",
+   "value": "256 GB",
+   "source": "https://support.google.com/youtube/answer/71673",
+   "checked": "2026-12-16",
+   "quote": "The maximum file size you can upload is 256 GB or 12 hours, whichever is less.",
+   "sources": [
+    {
+     "url": "https://support.google.com/youtube/answer/71673",
+     "checked": "2026-12-16",
+     "quote": "The maximum file size you can upload is 256 GB or 12 hours, whichever is less."
+    }
+   ],
+   "note": "",
+   "flags": []
+  },
+  "video_aspect_ratio": {
+   "label": "Video ratio",
+   "value": "16:9 standard; Shorts square or vertical",
+   "source": "https://support.google.com/youtube/answer/6375112",
+   "checked": "2026-12-16",
+   "quote": "For the default 16:9 aspect ratio, encode at these resolutions: 4320p (8k): 7680x4320 ... 1080p (HD): 1920x1080",
+   "sources": [
+    {
+     "url": "https://support.google.com/youtube/answer/6375112",
+     "checked": "2026-12-16",
+     "quote": "For the default 16:9 aspect ratio, encode at these resolutions: 4320p (8k): 7680x4320 ... 1080p (HD): 1920x1080"
+    },
+    {
+     "url": "https://support.google.com/youtube/answer/12779649",
+     "checked": "2026-12-16",
+     "quote": "Up to 3 minutes. With a square or vertical aspect ratio."
+    }
+   ],
+   "note": "",
+   "flags": []
+  },
+  "carousel_max_items": {
+   "label": "Most items in one post",
+   "value": null,
+   "source": "https://support.google.com/youtube/answer/57407",
+   "checked": "2026-12-16",
+   "quote": "You can upload up to 15 videos at a time.",
+   "sources": [
+    {
+     "url": "https://support.google.com/youtube/answer/57407",
+     "checked": "2026-12-16",
+     "quote": "You can upload up to 15 videos at a time."
+    }
+   ],
+   "note": "No carousel format. 15 videos per upload batch is a batch limit, not a carousel.",
+   "flags": []
+  },
+  "story_max_duration_per_frame": {
+   "label": "Longest run time per story frame",
+   "value": "Not applicable",
+   "source": "https://support.google.com/youtube/answer/9409631",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://support.google.com/youtube/answer/9409631",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "YouTube has no story or ephemeral format.",
+   "flags": []
+  },
+  "story_frame_count_guidance": {
+   "label": "Story frame count",
+   "value": "Not applicable",
+   "source": "https://support.google.com/youtube/answer/9409631",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://support.google.com/youtube/answer/9409631",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "",
+   "flags": []
+  },
+  "story_link_sticker": {
+   "label": "A link or sticker on a story",
+   "value": "Not applicable",
+   "source": "https://support.google.com/youtube/answer/9409631",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://support.google.com/youtube/answer/9409631",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "",
+   "flags": []
+  },
+  "hashtag_guidance": {
+   "label": "Hashtags",
+   "value": null,
+   "source": "https://support.google.com/youtube/answer/57407",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://support.google.com/youtube/answer/57407",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "No hashtag count or length guidance on the pages read.",
+   "flags": []
+  }
+ },
+ "types": [
+  {
+   "id": "video",
+   "name": "Video",
+   "specs": "Max 256 GB or 12 hours; 15 min until verified; 16:9 recommended at 1920x1080 and above.",
+   "source": "https://support.google.com/youtube/answer/71673",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://support.google.com/youtube/answer/71673",
+     "checked": "2026-12-16",
+     "quote": ""
+    },
+    {
+     "url": "https://support.google.com/youtube/answer/6375112",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "reel",
+   "book_strongest": true,
+   "book_rank": 1,
+   "book_name": "Video"
+  },
+  {
+   "id": "shorts",
+   "name": "Shorts",
+   "specs": "Up to 3 minutes, square or vertical aspect ratio, up to 15 at a time.",
+   "source": "https://support.google.com/youtube/answer/12779649",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://support.google.com/youtube/answer/12779649",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "reel",
+   "book_strongest": true,
+   "book_rank": 2,
+   "book_name": "Shorts"
+  },
+  {
+   "id": "live_stream",
+   "name": "Live stream",
+   "specs": "Mobile, webcam, encoder or console; channel verification and no restrictions in 90 days required. No duration cap published.",
+   "source": "https://support.google.com/youtube/answer/2474026",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://support.google.com/youtube/answer/2474026",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "reel",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "post",
+   "name": "Post",
+   "specs": "Text, polls, quizzes, GIFs, images and video. Not available to supervised accounts or Made for Kids channels. No per-type limits published.",
+   "source": "https://support.google.com/youtube/answer/9409631",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://support.google.com/youtube/answer/9409631",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "podcast",
+   "name": "Podcast",
+   "specs": "Type exists. The podcast help article returned no content in this pass, so specs are unpublished here.",
+   "source": "https://support.google.com/youtube/answer/13506060",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://support.google.com/youtube/answer/13506060",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": false,
+   "book_rank": null
+  }
+ ],
+ "types_checked": "2026-12-16",
+ "types_source": "social-platform-publishing-specs-2026-12-16-0d3f50b9.json",
+ "spec_read": "2026-12-16",
+ "spec_source": "social-platform-publishing-specs-2026-12-16-0d3f50b9.json"
+}

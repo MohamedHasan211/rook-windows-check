@@ -1,0 +1,656 @@
+{
+ "file_version": "v0.4",
+ "built": "2026-12-16",
+ "piece_type": "Snapchat story ad",
+ "platform": "",
+ "platform_name_in_research": "Story Ad",
+ "definition": "A layer takes one decision no other layer takes; carries a sourced rule (book, named external source with URL and date, or tool rule with reason); produces an output that can pass or fail.",
+ "function_vocabulary": {
+  "SET": "fix an input the other layers read",
+  "PULL": "stop the viewer and promise something",
+  "BUILD": "confirm and extend what the pull promised",
+  "DRAW": "make the viewer read or watch what matters underneath",
+  "PROVE": "give the evidence for the claim",
+  "PAY OFF": "close the gap the pull opened",
+  "ASK": "ask for the one next step",
+  "FRAME": "hold the elements in the kit's box",
+  "MAKE": "produce the material",
+  "SHIP": "put it out under the right label and time",
+  "MEASURE": "read the result against a pass mark set earlier"
+ },
+ "layers": [
+  {
+   "id": "SSTA01",
+   "name": "Pillar",
+   "ingredient": "pillar",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "One pillar fixes what the story ad offers.",
+   "prompt": {
+    "role": "Which of his pillars does this piece serve?",
+    "may_read": [],
+    "rule": "Exactly one pillar from the strategy statement.",
+    "source": "MFM ch152 s6; ch153 s2",
+    "basis": "book",
+    "output_shape": "Pillar id.",
+    "candidates": "His pillars. Ceiling: all.",
+    "judged_by": {
+     "machine": "Pillar exists in his record; one only.",
+     "human": "None."
+    },
+    "sent_back_by": "Two pillars; not in the record."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SSTA02",
+   "name": "Destination",
+   "ingredient": "destination",
+   "hired_role": "Community manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A Snapchat story ad on Snapchat is watched once, full screen, by someone holding a thumb down, so the first frame and the timer carry it.",
+   "prompt": {
+    "role": "A story, Spotlight, or a direct snap?",
+    "may_read": [
+     "Pillar"
+    ],
+    "rule": "One surface per snap. A snap sent to friends is seen by them and disappears; a story is seen by whoever watches the story; Spotlight is shown to strangers. The surface decides the framing and the timer.",
+    "source": "MFM ch235 s4; ch237 s5",
+    "basis": "book",
+    "output_shape": "Destination pick.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Pick made.",
+     "human": "Whether it is the right surface."
+    },
+    "sent_back_by": "No destination named."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SSTA03",
+   "name": "Goal",
+   "ingredient": "goal",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "One action: tap through from a card, or nothing.",
+   "prompt": {
+    "role": "What should the viewer do next?",
+    "may_read": [
+     "Pillar",
+     "Destination"
+    ],
+    "rule": "One action: tap through from one of the cards, or nothing.",
+    "source": "MFM ch130 s6; ch173 s8",
+    "basis": "book",
+    "output_shape": "One sentence.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "One action; number traced to his record.",
+     "human": "None."
+    },
+    "sent_back_by": "Two actions; a number with no source."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SSTA04",
+   "name": "Reader",
+   "ingredient": "reader",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A stranger watching a story who is shown the ad between snaps.",
+   "prompt": {
+    "role": "Who is it for, in what moment, how aware?",
+    "may_read": [
+     "Pillar",
+     "Goal",
+     "Destination"
+    ],
+    "rule": "One reader, by situation not age band, with awareness level. Evidence or 'unknown'.",
+    "source": "MFM ch136 steps 2, 3, 5; ch165 step 2",
+    "basis": "book",
+    "output_shape": "One line.",
+    "candidates": "Up to 3 saved readers. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "One reader; unknowns marked.",
+     "human": "Whether it is the right reader."
+    },
+    "sent_back_by": "Two readers; an unevidenced descriptor."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SSTA05",
+   "name": "Platform",
+   "ingredient": "platform",
+   "hired_role": "Social media manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "1 to 10 images or videos; tile 360 x 600; headline 55 characters.",
+   "prompt": {
+    "role": "What does Snapchat publish about story ads?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Destination"
+    ],
+    "rule": "A collection of 1 to 10 images or videos; tile 360 x 600; headline up to 55 characters.",
+    "source": "MFM ch171 step 2; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "Pick plus spec table; unpublished values print 'unknown'.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Each spec has a source URL and read date, or the word unknown.",
+     "human": "Whether the platform changed since the read date."
+    },
+    "sent_back_by": "A spec with no date; an ad-guide figure used as an organic rule."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SSTA06",
+   "name": "Language",
+   "ingredient": "language",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Headline and card text in one language, read at tile size.",
+   "prompt": {
+    "role": "Which language, and which register?",
+    "may_read": [
+     "Reader",
+     "Platform"
+    ],
+    "rule": "One language. Arabic is written or spoken in the target variety, not translated from English; dialect or Modern Standard is named once. Mixed-direction lines are checked on the real output.",
+    "source": "MFM ch140 steps 1, 6; ch142 s6; https://www.w3.org/International/articles/inline-bidi-markup/",
+    "basis": "book + external",
+    "output_shape": "Language pick.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Script per text unit; bidi marks flagged.",
+     "human": "Whether the dialect reads natural. A native reader."
+    },
+    "sent_back_by": "A text unit in another script."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SSTA07",
+   "name": "Tone",
+   "ingredient": "tone",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "The tone of a story ad is the tone of the first card, since the cards are read small and fast.",
+   "prompt": {
+    "role": "Which tone-map row applies?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language"
+    ],
+    "rule": "One row from the kit. Arabic: dialect for warm updates, Modern Standard for formal ones; mixed registers look careless.",
+    "source": "MFM ch83 steps 6, 7; ch140 step 3; ch237 s7",
+    "basis": "book",
+    "output_shape": "Row id with his two sample lines.",
+    "candidates": "Up to 3 rows. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Row exists in the kit; banned words and sentence cap checked.",
+     "human": "Whether the lines sound like the row."
+    },
+    "sent_back_by": "Banned word; over the sentence cap."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SSTA08",
+   "name": "Promise",
+   "ingredient": "promise",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "One promise across the cards, kept by the page behind the tap.",
+   "prompt": {
+    "role": "What single thing does it promise?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Tone"
+    ],
+    "rule": "One promise, provable from his own evidence and keepable.",
+    "source": "MFM ch130 s3, step 5",
+    "basis": "book",
+    "output_shape": "One sentence plus evidence row.",
+    "candidates": "Up to 6 from his records (book: three to six).",
+    "judged_by": {
+     "machine": "One promise; evidence row present.",
+     "human": "Whether it is the best promise."
+    },
+    "sent_back_by": "Two promises; no evidence row."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SSTA09",
+   "name": "Arc",
+   "ingredient": "arc",
+   "hired_role": "Content strategist",
+   "decided_by": "tool proposes",
+   "kind": "mixed",
+   "function": "SET",
+   "conditional": "Naming functions and mapping them onto this type's parts is mine.",
+   "preparation": "The arc is the card order: offer, proof, tap.",
+   "prompt": {
+    "role": "In what order do the parts do their jobs?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Promise"
+    ],
+    "rule": "The awareness level allows certain skeletons: story, turn, proof; problem, cost, fix; before, after, bridge; question ladder; offer first. His reader's real question order beats a skeleton.",
+    "source": "MFM ch136 Diagram 3; ch138 s4, step 3; ch130 s6",
+    "basis": "book",
+    "output_shape": "Arc id plus a table: each part, its function, its position or 'omitted'.",
+    "candidates": "1 proposal plus 1 alternative. Ceiling 2 (tool rule).",
+    "judged_by": {
+     "machine": "Arc allowed for the awareness level; every part has a function or 'omitted'.",
+     "human": "Whether his reader's questions come in that order."
+    },
+    "sent_back_by": "Finished piece orders its parts differently from the arc."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "SSTA10",
+   "name": "Budget note",
+   "ingredient": "budget",
+   "hired_role": "Producer",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "A story ad is bought by the flight, and the flight is his decision; the file records the budget and the daily cap beside it.",
+   "prompt": {
+    "role": "What does this cost to run, and who approved it?",
+    "may_read": [
+     "Goal"
+    ],
+    "rule": "A story ad is paid. The budget, the flight and the daily cap are his decision; the file records them and does not set them.",
+    "source": "MFM ch330 step 6; ch151 s3",
+    "basis": "book",
+    "output_shape": "Budget, flight, cap, approver.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "Budget recorded with an approver.",
+     "human": "Whether the spend is worth it."
+    },
+    "sent_back_by": "A live ad with no recorded approval."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SSTA11",
+   "name": "Cards",
+   "ingredient": "cards",
+   "hired_role": "Designer",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "FRAME",
+   "conditional": null,
+   "preparation": "A story ad plays as a collection of tiles, so each card is read small and in order.",
+   "prompt": {
+    "role": "How many cards, and what does each show?",
+    "may_read": [
+     "Budget note",
+     "Promise",
+     "Arc"
+    ],
+    "rule": "One to ten images or videos, each one idea, each readable as a tile at 360 x 600.",
+    "source": "MFM ch237 s4; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "Card list with the job of each.",
+    "candidates": "1 to 10.",
+    "judged_by": {
+     "machine": "Each card has one job; readable at tile size.",
+     "human": "Whether the order holds."
+    },
+    "sent_back_by": "A card with two ideas."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SSTA12",
+   "name": "Hook shape",
+   "ingredient": "hook_shape",
+   "hired_role": "Creative director",
+   "decided_by": "tool decides",
+   "kind": "mixed",
+   "function": "PULL",
+   "conditional": "Using the book's shapes for this type is mine; the tool deciding the hook is his instruction.",
+   "preparation": "The first card of a story ad is the pull; the shape names the offer across the tiles.",
+   "prompt": {
+    "role": "What shape does the opening take?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language",
+     "Tone",
+     "Promise",
+     "Arc"
+    ],
+    "rule": "One of six shapes, written for the first card and the headline together.",
+    "source": "MFM ch173 s2; ch136 Diagram 3; ch237 s3",
+    "basis": "book + tool rule",
+    "output_shape": "Six shapes with reasons; one chosen.",
+    "candidates": "6, one chosen.",
+    "judged_by": {
+     "machine": "A shape is recorded and its reason printed.",
+     "human": "Whether the opening has the shape; stranger test."
+    },
+    "sent_back_by": "The opening fails the stranger test; the pay-off never comes."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "SSTA13",
+   "name": "Headline",
+   "ingredient": "headline",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "check",
+   "function": "PULL",
+   "conditional": null,
+   "preparation": "The headline sits beside the tiles, at small size, and is the only sentence most people read.",
+   "prompt": {
+    "role": "What does the headline say?",
+    "may_read": [
+     "Cards",
+     "Promise",
+     "Language",
+     "Tone"
+    ],
+    "rule": "Up to 55 characters naming the offer. No claim outside the ledger.",
+    "source": "MFM ch156 step 9; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "His headline.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "Under 55 characters; offer named.",
+     "human": "Whether it earns the tap."
+    },
+    "sent_back_by": "A headline that needs the cards."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SSTA14",
+   "name": "Tile check",
+   "ingredient": "tile_check",
+   "hired_role": "Designer",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "FRAME",
+   "conditional": null,
+   "preparation": "Tiles are shown small in a row, so detail that only works at full size is lost.",
+   "prompt": {
+    "role": "Does each card read at tile size?",
+    "may_read": [
+     "Cards",
+     "Headline"
+    ],
+    "rule": "Each tile checked at 360 x 600 on a phone: one subject, text legible, nothing important at the edges.",
+    "source": "MFM ch176 step 1",
+    "basis": "book",
+    "output_shape": "Screenshot of each tile at size.",
+    "candidates": "1 check.",
+    "judged_by": {
+     "machine": "Each tile legible at 360 x 600.",
+     "human": "Whether the set reads as one offer."
+    },
+    "sent_back_by": "Detail lost at tile size."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SSTA15",
+   "name": "Landing",
+   "ingredient": "landing",
+   "hired_role": "Analyst",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "A tap on a card lands on one page that keeps the promise the cards make, tagged so the visit is counted.",
+   "prompt": {
+    "role": "Where does a tap go?",
+    "may_read": [
+     "Promise",
+     "Headline"
+    ],
+    "rule": "One page that keeps the promise the cards make, with a tag so visits can be counted.",
+    "source": "MFM ch130 s3; ch143 s9",
+    "basis": "book",
+    "output_shape": "Address with tag.",
+    "candidates": "1 address.",
+    "judged_by": {
+     "machine": "Page keeps the promise; tag present.",
+     "human": "Whether the page is worth the tap."
+    },
+    "sent_back_by": "A page that changes the offer."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SSTA16",
+   "name": "Effort plan",
+   "ingredient": "effort",
+   "hired_role": "Producer",
+   "decided_by": "tool proposes",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Hours for the cards and the headline, plus the budget work before it runs.",
+   "prompt": {
+    "role": "Can he make it in the hours he has?",
+    "may_read": [
+     "Cards",
+     "Headline"
+    ],
+    "rule": "Three-point estimate (optimistic + 4 x likely + pessimistic) / 6 per piece of work, with a reserve, against his logged hours. Reject the plan if it needs more.",
+    "source": "MFM ch153 s4, s5; ch156 s4",
+    "basis": "book",
+    "output_shape": "Hours estimate and hours available.",
+    "candidates": "1 plan.",
+    "judged_by": {
+     "machine": "Arithmetic against his logged hours.",
+     "human": "None."
+    },
+    "sent_back_by": "Estimate over his hours."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "SSTA17",
+   "name": "Slot",
+   "ingredient": "slot",
+   "hired_role": "Social media manager",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "The flight dates of a story ad, which are his decision and are recorded with the budget.",
+   "prompt": {
+    "role": "When does it go out?",
+    "may_read": [
+     "Platform",
+     "Effort plan"
+    ],
+    "rule": "Exact slot with the time zone named. No same-hour collision. Cadence from capacity. Lunar-calendar events by period name only.",
+    "source": "MFM ch153 s2, s4, s8; ch238 steps 2, 6",
+    "basis": "book",
+    "output_shape": "Date, time, zone.",
+    "candidates": "Up to 3 free slots. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Collision; cadence against capacity.",
+     "human": "None."
+    },
+    "sent_back_by": "Collision."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SSTA18",
+   "name": "Result link",
+   "ingredient": "result_link",
+   "hired_role": "Analyst",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "Taps and purchases per thousand impressions against the flight, with a tag on each card's address.",
+   "prompt": {
+    "role": "How will a result be tied to this piece?",
+    "may_read": [
+     "Goal"
+    ],
+    "rule": "One countable link: a code, a message, a tagged address, or the source-of-customer question. Views are not a result.",
+    "source": "MFM ch173 s8; ch435 s3",
+    "basis": "book",
+    "output_shape": "One method.",
+    "candidates": "Up to 3 methods.",
+    "judged_by": {
+     "machine": "A method is chosen and its tag exists.",
+     "human": "None."
+    },
+    "sent_back_by": "No method chosen."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SSTA19",
+   "name": "Test",
+   "ingredient": "test",
+   "hired_role": "Analyst",
+   "decided_by": "tool decides",
+   "kind": "check",
+   "function": "MEASURE",
+   "conditional": null,
+   "preparation": "Compares taps and purchases per thousand impressions to his previous story ad.",
+   "prompt": {
+    "role": "Which one thing differs from his last piece of this type?",
+    "may_read": [
+     "Goal",
+     "Hook shape",
+     "Slot"
+    ],
+    "rule": "One change at a time: first card, headline or landing page. Pass mark first.",
+    "source": "MFM ch237 s10; ch173 s7; ch143 s9",
+    "basis": "book",
+    "output_shape": "Variable, pass mark, window.",
+    "candidates": "1 variable.",
+    "judged_by": {
+     "machine": "Exactly one variable differs from the previous record; pass mark stamped before publishing.",
+     "human": "None."
+    },
+    "sent_back_by": "Two variables; pass mark set after the result."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "SSTA20",
+   "name": "Disclosure",
+   "ingredient": "disclosure",
+   "hired_role": "Producer",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": "only when paid or generated material appears",
+   "preparation": "A paid partnership label where a partner is paid; a story ad carries it in the headline and on the cards, and the platform marks it as promoted.",
+   "prompt": {
+    "role": "Does a paid or generated element need a label?",
+    "may_read": [
+     "Platform"
+    ],
+    "rule": "A paid partnership uses the platform's own label. Generated or AI-made material is labelled where the platform asks. Rights to a creator's work are stated in writing.",
+    "source": "MFM ch237 s11; ch156 s9; ch173 s8",
+    "basis": "book",
+    "output_shape": "Yes or no per trigger, with the label used.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "Triggers he declares against labels set.",
+     "human": "Legal clearance is not checked."
+    },
+    "sent_back_by": "A trigger is true and no label is set."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  }
+ ],
+ "steps_not_layers": [
+  "Claim ledger over the headline and cards (ch151 s3).",
+  "Tile check at 360 x 600 (ch176 step 1).",
+  "Budget and flight recorded with an approver (ch330 step 6)."
+ ],
+ "order_by_goal": {
+  "unaware": "The first card shows the situation.",
+  "problem aware": "The first card names the cost.",
+  "solution aware": "The first card shows the after.",
+  "product aware": "The first card answers the doubt.",
+  "most aware": "The first card gives the offer and the price."
+ },
+ "thin": null,
+ "who_decides_counts": {
+  "tool": 2,
+  "him": 16,
+  "both": 2
+ },
+ "counts": {
+  "layers": 20,
+  "conditional": 3,
+  "judgement": 3,
+  "mixed": 3,
+  "check": 14
+ },
+ "book": "The Marketing Field Manual (Drive docx, modified 2026-12-12, 478 chapters). Cited MFM chNNN section.",
+ "note_on_independence": "Authored on its own terms. Compared with other types only by the pair report in index.json, which reports and does not merge."
+}

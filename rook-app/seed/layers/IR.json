@@ -1,0 +1,806 @@
+{
+ "file_version": "v0.4",
+ "built": "2026-12-16",
+ "piece_type": "Instagram reel",
+ "platform": "Instagram",
+ "platform_name_in_research": "Reel",
+ "definition": "A layer takes one decision no other layer takes; carries a sourced rule (book, named external source with URL and date, or tool rule with reason); produces an output that can pass or fail.",
+ "function_vocabulary": {
+  "SET": "fix an input the other layers read",
+  "PULL": "stop the viewer and promise something",
+  "BUILD": "confirm and extend what the pull promised",
+  "DRAW": "make the viewer read or watch what matters underneath",
+  "PROVE": "give the evidence for the claim",
+  "PAY OFF": "close the gap the pull opened",
+  "ASK": "ask for the one next step",
+  "FRAME": "hold the elements in the kit's box",
+  "MAKE": "produce the material",
+  "SHIP": "put it out under the right label and time",
+  "MEASURE": "read the result against a pass mark set earlier"
+ },
+ "layers": [
+  {
+   "id": "IR01",
+   "name": "Pillar",
+   "ingredient": "pillar",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "One pillar fixes the idea the reel carries into the reels tab.",
+   "prompt": {
+    "role": "Which of his pillars does this piece serve?",
+    "may_read": [],
+    "rule": "Exactly one pillar from the strategy statement.",
+    "source": "MFM ch152 s6; ch153 s2",
+    "basis": "book",
+    "output_shape": "Pillar id.",
+    "candidates": "His pillars. Ceiling: all.",
+    "judged_by": {
+     "machine": "Pillar exists in his record; one only.",
+     "human": "None."
+    },
+    "sent_back_by": "Two pillars; not in the record."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR02",
+   "name": "Goal",
+   "ingredient": "goal",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "One action, taken after the loop point: a follow, a save, or a message.",
+   "prompt": {
+    "role": "What should the viewer do next?",
+    "may_read": [
+     "Pillar"
+    ],
+    "rule": "One action, taken after the loop point: a follow, a save or a message.",
+    "source": "MFM ch130 s6; ch173 s8",
+    "basis": "book",
+    "output_shape": "One sentence.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "One action; number traced to his record.",
+     "human": "None."
+    },
+    "sent_back_by": "Two actions; a number with no source."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR03",
+   "name": "Reader",
+   "ingredient": "reader",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A viewer who arrived from Explore and does not know the account.",
+   "prompt": {
+    "role": "Who is it for, in what moment, how aware?",
+    "may_read": [
+     "Pillar",
+     "Goal"
+    ],
+    "rule": "One reader, by situation not age band, with awareness level. Evidence or 'unknown'.",
+    "source": "MFM ch136 steps 2, 3, 5; ch165 step 2",
+    "basis": "book",
+    "output_shape": "One line.",
+    "candidates": "Up to 3 saved readers. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "One reader; unknowns marked.",
+     "human": "Whether it is the right reader."
+    },
+    "sent_back_by": "Two readers; an unevidenced descriptor."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR04",
+   "name": "Platform",
+   "ingredient": "platform",
+   "hired_role": "Social media manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Up to 20 minutes; over 3 minutes not recommended to new audiences; 1.91:1 to 9:16; 720 px and 30 fps minimums.",
+   "prompt": {
+    "role": "What does Instagram publish about reels?",
+    "may_read": [
+     "Goal",
+     "Reader"
+    ],
+    "rule": "Reels: up to 20 minutes, with over 3 minutes not recommended to new audiences. Aspect 1.91:1 to 9:16, minimum 720 px, minimum 30 fps. The Help Center search title still says 3 minutes while the article body says 20; the body is used.",
+    "source": "MFM ch171 step 2; https://help.instagram.com/1631821640426723/; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "Pick plus spec table; unpublished values print 'unknown'.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Each spec has a source URL and read date, or the word unknown.",
+     "human": "Whether the platform changed since the read date."
+    },
+    "sent_back_by": "A spec with no date; an ad-guide figure used as an organic rule."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR05",
+   "name": "Language",
+   "ingredient": "language",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Spoken or on-screen; the caption is read after the frame, so both carry the language.",
+   "prompt": {
+    "role": "Which language, and which register?",
+    "may_read": [
+     "Reader",
+     "Platform"
+    ],
+    "rule": "One language. Arabic is written or spoken in the target variety, not translated from English; dialect or Modern Standard is named once. Mixed-direction lines are checked on the real output.",
+    "source": "MFM ch140 steps 1, 6; ch142 s6; https://www.w3.org/International/articles/inline-bidi-markup/",
+    "basis": "book + external",
+    "output_shape": "Language pick.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Script per text unit; bidi marks flagged.",
+     "human": "Whether the dialect reads natural. A native reader."
+    },
+    "sent_back_by": "A text unit in another script."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR06",
+   "name": "Tone",
+   "ingredient": "tone",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Tone is carried by pace, face and the caption line under the reel.",
+   "prompt": {
+    "role": "Which tone-map row applies?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language"
+    ],
+    "rule": "One row from the kit. Arabic: dialect for warm updates, Modern Standard for formal ones; mixed registers look careless.",
+    "source": "MFM ch83 steps 6, 7; ch140 step 3; ch237 s7",
+    "basis": "book",
+    "output_shape": "Row id with his two sample lines.",
+    "candidates": "Up to 3 rows. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Row exists in the kit; banned words and sentence cap checked.",
+     "human": "Whether the lines sound like the row."
+    },
+    "sent_back_by": "Banned word; over the sentence cap."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR07",
+   "name": "Promise",
+   "ingredient": "promise",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Stated inside the hook and paid off before the loop point, inside a few seconds.",
+   "prompt": {
+    "role": "What single thing does it promise?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Tone"
+    ],
+    "rule": "One promise, provable from his own evidence and keepable.",
+    "source": "MFM ch130 s3, step 5",
+    "basis": "book",
+    "output_shape": "One sentence plus evidence row.",
+    "candidates": "Up to 6 from his records (book: three to six).",
+    "judged_by": {
+     "machine": "One promise; evidence row present.",
+     "human": "Whether it is the best promise."
+    },
+    "sent_back_by": "Two promises; no evidence row."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR08",
+   "name": "Arc",
+   "ingredient": "arc",
+   "hired_role": "Content strategist",
+   "decided_by": "tool proposes",
+   "kind": "mixed",
+   "function": "SET",
+   "conditional": "Naming functions and mapping them onto this type's parts is mine.",
+   "preparation": "The arc becomes second ranges read against a loop; the turn position decides whether it reads as story or demonstration.",
+   "prompt": {
+    "role": "In what order do the parts do their jobs?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Promise"
+    ],
+    "rule": "The awareness level allows certain skeletons: story, turn, proof; problem, cost, fix; before, after, bridge; question ladder; offer first. His reader's real question order beats a skeleton.",
+    "source": "MFM ch136 Diagram 3; ch138 s4, step 3; ch130 s6",
+    "basis": "book",
+    "output_shape": "Arc id plus a table: each part, its function, its position or 'omitted'.",
+    "candidates": "1 proposal plus 1 alternative. Ceiling 2 (tool rule).",
+    "judged_by": {
+     "machine": "Arc allowed for the awareness level; every part has a function or 'omitted'.",
+     "human": "Whether his reader's questions come in that order."
+    },
+    "sent_back_by": "Finished piece orders its parts differently from the arc."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "IR09",
+   "name": "Destination",
+   "ingredient": "destination",
+   "hired_role": "Community manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A reel plays in the reels tab to strangers and sits on the profile grid as a cover frame.",
+   "prompt": {
+    "role": "Feed, story or highlight?",
+    "may_read": [
+     "Pillar"
+    ],
+    "rule": "One destination on the account: the feed, the grid, a story or a highlight. A feed post joins the grid and stays; a story leaves in 24 hours; a highlight keeps a group of frames. The destination decides what the piece has to look like beside what is already there.",
+    "source": "MFM ch235 s4; ch237 s5",
+    "basis": "book",
+    "output_shape": "Destination pick.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Pick made; the grid it joins is named.",
+     "human": "Whether the grid still reads as one account."
+    },
+    "sent_back_by": "A post that breaks the grid with no reason."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR10",
+   "name": "Length",
+   "ingredient": "length",
+   "hired_role": "Producer",
+   "decided_by": "tool proposes",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A reel is watched in a vertical feed where the next piece is one swipe away, and past 3 minutes a new audience is not carried with it.",
+   "prompt": {
+    "role": "How long is it, and what sets the length?",
+    "may_read": [
+     "Promise",
+     "Arc"
+    ],
+    "rule": "The shortest length that delivers the promise, computed from the words over his speaking rate. Instagram takes reels up to 20 minutes and does not recommend more than 3 minutes to new audiences.",
+    "source": "MFM ch173 s3, step 5; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "Seconds, with the arithmetic and the guidance applied.",
+    "candidates": "1 length.",
+    "judged_by": {
+     "machine": "Arithmetic shown; guidance noted if over 3 minutes.",
+     "human": "Whether the piece earns its seconds."
+    },
+    "sent_back_by": "Length chosen by habit."
+   },
+   "tool_rule_reason": "The 20-minute ceiling and the 3-minute guidance are Instagram's; the book's rule is the shortest that delivers the promise.",
+   "who_decides": "both"
+  },
+  {
+   "id": "IR11",
+   "name": "Audio choice",
+   "ingredient": "audio_choice",
+   "hired_role": "Producer",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A reel is heard on a phone speaker, often after the first second, so the audio is chosen before the shoot.",
+   "prompt": {
+    "role": "Is the sound an original recording or a licensed track?",
+    "may_read": [
+     "Length",
+     "Language"
+    ],
+    "rule": "An original voice recording carries the promise in his words; a licensed track carries mood and needs a licence covering platform and duration. A track used only because it is popular is a licence problem waiting.",
+    "source": "MFM ch173 s5; ch156 s9; ch167 s4",
+    "basis": "book",
+    "output_shape": "One of two, with the licence reference if a track.",
+    "candidates": "2 options.",
+    "judged_by": {
+     "machine": "Licence present when a track is used.",
+     "human": "Whether the audio fits the promise."
+    },
+    "sent_back_by": "A track with no licence."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR12",
+   "name": "Hook shape",
+   "ingredient": "hook_shape",
+   "hired_role": "Creative director",
+   "decided_by": "tool decides",
+   "kind": "mixed",
+   "function": "PULL",
+   "conditional": "Using the book's shapes for this type is mine; the tool deciding the hook is his instruction.",
+   "preparation": "The first frame of a reel is the pull; the shape names what it does before the swipe.",
+   "prompt": {
+    "role": "What shape does the opening take?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language",
+     "Tone",
+     "Promise",
+     "Arc"
+    ],
+    "rule": "One of six shapes, written for the first frame and first line together, tested with sound off. No greeting, no logo.",
+    "source": "MFM ch173 s2; ch136 Diagram 3; ch237 s3",
+    "basis": "book + tool rule",
+    "output_shape": "Six shapes with reasons; one chosen.",
+    "candidates": "6, one chosen.",
+    "judged_by": {
+     "machine": "A shape is recorded and its reason printed.",
+     "human": "Whether the opening has the shape; stranger test."
+    },
+    "sent_back_by": "The opening fails the stranger test; the pay-off never comes."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "IR13",
+   "name": "Beat plan",
+   "ingredient": "beat_plan",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "BUILD",
+   "conditional": null,
+   "preparation": "A vertical reel read in one pass, so each beat lands before the next swipe.",
+   "prompt": {
+    "role": "Which beats, in what order, at what second?",
+    "may_read": [
+     "Length",
+     "Arc",
+     "Hook shape",
+     "Audio choice"
+    ],
+    "rule": "Five blocks: hook, bridge, proof, turn, close. State whether the turn comes before the proof or after. Each beat gets a second range.",
+    "source": "MFM ch173 s3, steps 4, 5; ch168 s4",
+    "basis": "book",
+    "output_shape": "Table of beats with second ranges.",
+    "candidates": "1 plan plus 1 alternative.",
+    "judged_by": {
+     "machine": "Every beat has a second range; order matches the arc.",
+     "human": "Whether the order holds attention."
+    },
+    "sent_back_by": "A beat with no time."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR14",
+   "name": "Vertical frame",
+   "ingredient": "vertical_frame",
+   "hired_role": "Photographer",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "MAKE",
+   "conditional": null,
+   "preparation": "The frame is taller than wide and the bottom is covered by the interface.",
+   "prompt": {
+    "role": "What is in the vertical frame, and where does text sit?",
+    "may_read": [
+     "Beat plan",
+     "Platform"
+    ],
+    "rule": "9:16. Minimum 720 px, minimum 30 fps. Subject in the upper two thirds, text inside the safe zone clear of the interface.",
+    "source": "MFM ch173 s4, step 7; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "Frame sketches per beat.",
+    "candidates": "His frames.",
+    "judged_by": {
+     "machine": "720 px minimum; 30 fps minimum; text in the safe zone.",
+     "human": "Whether it reads at phone size."
+    },
+    "sent_back_by": "Below 720 px; text under the interface."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR15",
+   "name": "Shot list",
+   "ingredient": "shot_list",
+   "hired_role": "Producer",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "MAKE",
+   "conditional": null,
+   "preparation": "Shot in one batch in the vertical frame.",
+   "prompt": {
+    "role": "What is filmed, and how many hooks?",
+    "may_read": [
+     "Beat plan"
+    ],
+    "rule": "Film each hook three ways; extra b-roll for the middle; one setup per place.",
+    "source": "MFM ch173 step 7; ch156 s5",
+    "basis": "book",
+    "output_shape": "List per beat with takes.",
+    "candidates": "His list.",
+    "judged_by": {
+     "machine": "Each beat covered; three hook takes.",
+     "human": "Whether coverage is enough."
+    },
+    "sent_back_by": "One take per beat."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR16",
+   "name": "Loop",
+   "ingredient": "loop",
+   "hired_role": "Editor",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "The last frame and the first frame sit next to each other in a loop, so the join is either seamless or a visible seam.",
+   "prompt": {
+    "role": "Does the end feed the start?",
+    "may_read": [
+     "Beat plan",
+     "Length"
+    ],
+    "rule": "A close that returns to the opening frame invites a second watch. A loop that only exists to raise the replay count is inflation, and the book records that as a dispute about what the count means.",
+    "source": "MFM ch173 veterans 3; s6",
+    "basis": "book",
+    "output_shape": "Yes or no, with the join frame named.",
+    "candidates": "2 options.",
+    "judged_by": {
+     "machine": "Join named; not built to inflate a count.",
+     "human": "Whether the join feels intentional."
+    },
+    "sent_back_by": "A seam that looks like a mistake."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR17",
+   "name": "Captions",
+   "ingredient": "captions",
+   "hired_role": "Editor",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "Watched muted in a vertical feed, so the captions are the words.",
+   "prompt": {
+    "role": "Are the words on screen and correct?",
+    "may_read": [
+     "Language",
+     "Audio choice"
+    ],
+    "rule": "Burned-in, corrected word by word, inside the safe zone, in the spoken variety, because a reel is read muted in a vertical feed.",
+    "source": "MFM ch173 s5; https://www.w3.org/WAI/WCAG22/Understanding/captions-prerecorded.html",
+    "basis": "book + external",
+    "output_shape": "Caption track plus three frame screenshots.",
+    "candidates": "1 track.",
+    "judged_by": {
+     "machine": "Word-for-word match; inside safe zone.",
+     "human": "Whether they read naturally."
+    },
+    "sent_back_by": "Uncorrected auto-captions."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR18",
+   "name": "Cover frame",
+   "ingredient": "cover_frame",
+   "hired_role": "Designer",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "FRAME",
+   "conditional": null,
+   "preparation": "The cover is what the profile grid shows after the reel stops being new.",
+   "prompt": {
+    "role": "Which frame stands for the reel in the grid?",
+    "may_read": [
+     "Beat plan",
+     "Platform"
+    ],
+    "rule": "One frame, readable at small size, at most a few words, the same treatment across a series.",
+    "source": "MFM ch156 s7; ch176 step 1",
+    "basis": "book",
+    "output_shape": "Frame pick with a grid preview.",
+    "candidates": "Up to 3 frames.",
+    "judged_by": {
+     "machine": "Readable at small size; matches the grid.",
+     "human": "Whether it earns a stop."
+    },
+    "sent_back_by": "Unreadable at small size."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR19",
+   "name": "People in frame",
+   "ingredient": "people",
+   "hired_role": "Producer",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": "only when a person appears",
+   "preparation": "A reel of a person is clipped and reused by the platform and by others.",
+   "prompt": {
+    "role": "Who appears, and have they agreed?",
+    "may_read": [
+     "Beat plan"
+    ],
+    "rule": "Written consent for each person on camera, covering uses, media and duration.",
+    "source": "MFM ch167 s4; ch173 s8",
+    "basis": "book",
+    "output_shape": "List with consent status.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "Consent for each person.",
+     "human": "Whether it holds locally."
+    },
+    "sent_back_by": "A person with no consent."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR20",
+   "name": "Caption",
+   "ingredient": "caption",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "function": "BUILD",
+   "conditional": null,
+   "preparation": "The line under the reel, read after the first frame and before any sound.",
+   "prompt": {
+    "role": "What is written with the reel?",
+    "may_read": [
+     "Promise",
+     "Language",
+     "Tone",
+     "Hook shape",
+     "Cover frame"
+    ],
+    "rule": "Instagram's limit is 2,200 characters, published in the API reference. The first line carries the promise.",
+    "source": "MFM ch237 s7; ch138 s3; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "His text.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "Under 2,200; banned words; numbers traced.",
+     "human": "Whether the line adds to the frame."
+    },
+    "sent_back_by": "A line that repeats the frame."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR21",
+   "name": "Effort plan",
+   "ingredient": "effort",
+   "hired_role": "Producer",
+   "decided_by": "tool proposes",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Hours for script, shoot, edit and captions; the cover frame is made after the cut, not before.",
+   "prompt": {
+    "role": "Can he make it in the hours he has?",
+    "may_read": [
+     "Beat plan",
+     "Shot list",
+     "Captions"
+    ],
+    "rule": "Three-point estimate (optimistic + 4 x likely + pessimistic) / 6 per piece of work, with a reserve, against his logged hours. Reject the plan if it needs more.",
+    "source": "MFM ch153 s4, s5; ch156 s4",
+    "basis": "book",
+    "output_shape": "Hours estimate and hours available.",
+    "candidates": "1 plan.",
+    "judged_by": {
+     "machine": "Arithmetic against his logged hours.",
+     "human": "None."
+    },
+    "sent_back_by": "Estimate over his hours."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "IR22",
+   "name": "Slot",
+   "ingredient": "slot",
+   "hired_role": "Social media manager",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "One date and time; the reading is taken at the same age, and the reel is read again at seven days.",
+   "prompt": {
+    "role": "When does it go out?",
+    "may_read": [
+     "Platform",
+     "Effort plan"
+    ],
+    "rule": "Exact slot with the time zone named. No same-hour collision. Cadence from capacity. Lunar-calendar events by period name only.",
+    "source": "MFM ch153 s2, s4, s8; ch238 steps 2, 6",
+    "basis": "book",
+    "output_shape": "Date, time, zone.",
+    "candidates": "Up to 3 free slots. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Collision; cadence against capacity.",
+     "human": "None."
+    },
+    "sent_back_by": "Collision."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR23",
+   "name": "Result link",
+   "ingredient": "result_link",
+   "hired_role": "Analyst",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "A link in the bio, a code, or the source-of-customer question. Views and replays are not results.",
+   "prompt": {
+    "role": "How will a result be tied to this piece?",
+    "may_read": [
+     "Goal"
+    ],
+    "rule": "One countable link: a link in the bio, a code in the caption, a message, or the source-of-customer question. Saves and sends are early signals. Views are not a result.",
+    "source": "MFM ch173 s8; ch435 s3",
+    "basis": "book",
+    "output_shape": "One method.",
+    "candidates": "Up to 3 methods.",
+    "judged_by": {
+     "machine": "A method is chosen and its tag exists.",
+     "human": "None."
+    },
+    "sent_back_by": "No method chosen."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "IR24",
+   "name": "Test",
+   "ingredient": "test",
+   "hired_role": "Analyst",
+   "decided_by": "tool decides",
+   "kind": "check",
+   "function": "MEASURE",
+   "conditional": null,
+   "preparation": "Compares the three-second hold and actions to his median Instagram reel; the cover is the variable most often changed.",
+   "prompt": {
+    "role": "Which one thing differs from his last piece of this type?",
+    "may_read": [
+     "Goal",
+     "Hook shape",
+     "Slot"
+    ],
+    "rule": "One change at a time: hook, cover, length or time. Pass mark first.",
+    "source": "MFM ch237 s10; ch173 s7; ch143 s9",
+    "basis": "book",
+    "output_shape": "Variable, pass mark, window.",
+    "candidates": "1 variable.",
+    "judged_by": {
+     "machine": "Exactly one variable differs from the previous record; pass mark stamped before publishing.",
+     "human": "None."
+    },
+    "sent_back_by": "Two variables; pass mark set after the result."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "IR25",
+   "name": "Disclosure",
+   "ingredient": "disclosure",
+   "hired_role": "Producer",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": "only when paid or generated material appears",
+   "preparation": "A paid partnership label when a partner is paid; a track's licence is saved with the reel.",
+   "prompt": {
+    "role": "Does a paid or generated element need a label?",
+    "may_read": [
+     "Platform"
+    ],
+    "rule": "A paid partnership uses the platform's own label. Generated or AI-made material is labelled where the platform asks. Rights to a creator's work are stated in writing.",
+    "source": "MFM ch237 s11; ch156 s9; ch173 s8",
+    "basis": "book",
+    "output_shape": "Yes or no per trigger, with the label used.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "Triggers he declares against labels set.",
+     "human": "Legal clearance is not checked."
+    },
+    "sent_back_by": "A trigger is true and no label is set."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  }
+ ],
+ "steps_not_layers": [
+  "Claim ledger over the beat plan (ch151 s3).",
+  "Proof pass over the cut (ch142).",
+  "Sound-off check in the app (ch173 step 9).",
+  "Rights file gate (ch167 s4)."
+ ],
+ "order_by_goal": {
+  "unaware": "First frame shows a moment they recognise; the promise arrives by the turn.",
+  "problem aware": "First frame names the cost; the middle shows the fix.",
+  "solution aware": "First frame shows the after; the middle shows how.",
+  "product aware": "First frame states the doubt; the proof answers it.",
+  "most aware": "First frame shows the offer; one proof beat follows."
+ },
+ "thin": null,
+ "who_decides_counts": {
+  "tool": 2,
+  "him": 20,
+  "both": 3
+ },
+ "counts": {
+  "layers": 25,
+  "conditional": 4,
+  "judgement": 4,
+  "mixed": 8,
+  "check": 13
+ },
+ "book": "The Marketing Field Manual (Drive docx, modified 2026-12-12, 478 chapters). Cited MFM chNNN section.",
+ "note_on_independence": "Authored on its own terms. Compared with other types only by the pair report in index.json, which reports and does not merge."
+}

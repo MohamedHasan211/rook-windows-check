@@ -1,0 +1,770 @@
+{
+ "file_version": "v0.4",
+ "built": "2026-12-16",
+ "piece_type": "Facebook fundraiser",
+ "platform": "Facebook",
+ "platform_name_in_research": "Fundraiser",
+ "definition": "A layer takes one decision no other layer takes; carries a sourced rule (book, named external source with URL and date, or tool rule with reason); produces an output that can pass or fail.",
+ "function_vocabulary": {
+  "SET": "fix an input the other layers read",
+  "PULL": "stop the viewer and promise something",
+  "BUILD": "confirm and extend what the pull promised",
+  "DRAW": "make the viewer read or watch what matters underneath",
+  "PROVE": "give the evidence for the claim",
+  "PAY OFF": "close the gap the pull opened",
+  "ASK": "ask for the one next step",
+  "FRAME": "hold the elements in the kit's box",
+  "MAKE": "produce the material",
+  "SHIP": "put it out under the right label and time",
+  "MEASURE": "read the result against a pass mark set earlier"
+ },
+ "layers": [
+  {
+   "id": "FF01",
+   "name": "Pillar",
+   "ingredient": "pillar",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "One pillar fixes the cause.",
+   "prompt": {
+    "role": "Which of his pillars does this piece serve?",
+    "may_read": [],
+    "rule": "Exactly one pillar from the strategy statement.",
+    "source": "MFM ch152 s6; ch153 s2",
+    "basis": "book",
+    "output_shape": "Pillar id.",
+    "candidates": "His pillars. Ceiling: all.",
+    "judged_by": {
+     "machine": "Pillar exists in his record; one only.",
+     "human": "None."
+    },
+    "sent_back_by": "Two pillars; not in the record."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FF02",
+   "name": "Goal",
+   "ingredient": "goal",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "One action, which is a gift or a share, stated once.",
+   "prompt": {
+    "role": "What should the viewer do next?",
+    "may_read": [
+     "Pillar"
+    ],
+    "rule": "One action: give, or share so someone else can.",
+    "source": "MFM ch130 s6; ch173 s8",
+    "basis": "book",
+    "output_shape": "One sentence.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "One action; number traced to his record.",
+     "human": "None."
+    },
+    "sent_back_by": "Two actions; a number with no source."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FF03",
+   "name": "Reader",
+   "ingredient": "reader",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A follower who may give once, to a person rather than to a category.",
+   "prompt": {
+    "role": "Who is it for, in what moment, how aware?",
+    "may_read": [
+     "Pillar",
+     "Goal"
+    ],
+    "rule": "One reader, by situation not age band, with awareness level. Evidence or 'unknown'.",
+    "source": "MFM ch136 steps 2, 3, 5; ch165 step 2",
+    "basis": "book",
+    "output_shape": "One line.",
+    "candidates": "Up to 3 saved readers. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "One reader; unknowns marked.",
+     "human": "Whether it is the right reader."
+    },
+    "sent_back_by": "Two readers; an unevidenced descriptor."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FF04",
+   "name": "Platform",
+   "ingredient": "platform",
+   "hired_role": "Social media manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "No published specs for fundraisers on the pages read; fees and duration unknown.",
+   "prompt": {
+    "role": "What does Facebook publish about fundraisers?",
+    "may_read": [
+     "Goal",
+     "Reader"
+    ],
+    "rule": "Fundraisers are listed as their own Help section. No publishing specs, fee rules or duration were published on the pages read, so they print 'unknown'.",
+    "source": "MFM ch171 step 2; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "Pick plus spec table; unpublished values print 'unknown'.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Each spec has a source URL and read date, or the word unknown.",
+     "human": "Whether the platform changed since the read date."
+    },
+    "sent_back_by": "A spec with no date; an ad-guide figure used as an organic rule."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FF05",
+   "name": "Language",
+   "ingredient": "language",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "The appeal in the language of the people who will give, with the beneficiary's words quoted only as they said them.",
+   "prompt": {
+    "role": "Which language, and which register?",
+    "may_read": [
+     "Reader",
+     "Platform"
+    ],
+    "rule": "One language. Arabic is written or spoken in the target variety, not translated from English; dialect or Modern Standard is named once. Mixed-direction lines are checked on the real output.",
+    "source": "MFM ch140 steps 1, 6; ch142 s6; https://www.w3.org/International/articles/inline-bidi-markup/",
+    "basis": "book + external",
+    "output_shape": "Language pick.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Script per text unit; bidi marks flagged.",
+     "human": "Whether the dialect reads natural. A native reader."
+    },
+    "sent_back_by": "A text unit in another script."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FF06",
+   "name": "Tone",
+   "ingredient": "tone",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Warm and plain; no urgency that the situation does not have.",
+   "prompt": {
+    "role": "Which tone-map row applies?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language"
+    ],
+    "rule": "One row from the kit. Arabic: dialect for warm updates, Modern Standard for formal ones; mixed registers look careless.",
+    "source": "MFM ch83 steps 6, 7; ch140 step 3; ch237 s7",
+    "basis": "book",
+    "output_shape": "Row id with his two sample lines.",
+    "candidates": "Up to 3 rows. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Row exists in the kit; banned words and sentence cap checked.",
+     "human": "Whether the lines sound like the row."
+    },
+    "sent_back_by": "Banned word; over the sentence cap."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FF07",
+   "name": "Promise",
+   "ingredient": "promise",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "The promise is what the gift changes, stated as a result.",
+   "prompt": {
+    "role": "What single thing does it promise?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Tone"
+    ],
+    "rule": "One promise, provable from his own evidence and keepable.",
+    "source": "MFM ch130 s3, step 5",
+    "basis": "book",
+    "output_shape": "One sentence plus evidence row.",
+    "candidates": "Up to 6 from his records (book: three to six).",
+    "judged_by": {
+     "machine": "One promise; evidence row present.",
+     "human": "Whether it is the best promise."
+    },
+    "sent_back_by": "Two promises; no evidence row."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FF08",
+   "name": "Arc",
+   "ingredient": "arc",
+   "hired_role": "Content strategist",
+   "decided_by": "tool proposes",
+   "kind": "mixed",
+   "function": "SET",
+   "conditional": "Naming functions and mapping them onto this type's parts is mine.",
+   "preparation": "Need, then what the gift does, then the ask, then the proof.",
+   "prompt": {
+    "role": "In what order do the parts do their jobs?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Promise"
+    ],
+    "rule": "The awareness level allows certain skeletons: story, turn, proof; problem, cost, fix; before, after, bridge; question ladder; offer first. His reader's real question order beats a skeleton.",
+    "source": "MFM ch136 Diagram 3; ch138 s4, step 3; ch130 s6",
+    "basis": "book",
+    "output_shape": "Arc id plus a table: each part, its function, its position or 'omitted'.",
+    "candidates": "1 proposal plus 1 alternative. Ceiling 2 (tool rule).",
+    "judged_by": {
+     "machine": "Arc allowed for the awareness level; every part has a function or 'omitted'.",
+     "human": "Whether his reader's questions come in that order."
+    },
+    "sent_back_by": "Finished piece orders its parts differently from the arc."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "FF09",
+   "name": "Destination",
+   "ingredient": "destination",
+   "hired_role": "Community manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A page fundraiser is listed on the page and reaches followers; a group fundraiser reaches members who already trust each other.",
+   "prompt": {
+    "role": "Page, group or profile?",
+    "may_read": [
+     "Pillar"
+    ],
+    "rule": "One destination. A page relies on the follower feed; a group shows the post only to its members under its own rules; a profile reaches friends. For a group, its rules are listed first; the book has no method for reading another group's rules.",
+    "source": "MFM ch235 s4; ch236 s6; ch435 s6",
+    "basis": "book",
+    "output_shape": "Destination pick plus group rules if any.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Pick made; rules listed for a group.",
+     "human": "Whether the list is complete."
+    },
+    "sent_back_by": "Group post with no rules listed."
+   },
+   "tool_rule_reason": "Group-rule handling is the tool's; ch236 s6 covers moderation rules for a community he runs, not reading another group's.",
+   "who_decides": "him"
+  },
+  {
+   "id": "FF10",
+   "name": "Four exchanges",
+   "ingredient": "exchanges",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A fundraiser sits in a feed where every other post is selling something, so the exchange has to be stated as a gift, not a purchase.",
+   "prompt": {
+    "role": "Who gives what, and who receives what?",
+    "may_read": [
+     "Pillar",
+     "Destination"
+    ],
+    "rule": "Name the audience in each exchange: the donor, the beneficiary, the volunteer, the public. One goal per audience. A fundraiser that treats the donor as a customer gets the appeal wrong.",
+    "source": "MFM ch428 step 1, s1",
+    "basis": "book",
+    "output_shape": "Table of exchanges with one goal each.",
+    "candidates": "1 table.",
+    "judged_by": {
+     "machine": "Each exchange named with one goal.",
+     "human": "Whether the framing is honest."
+    },
+    "sent_back_by": "Donors treated as buyers."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FF11",
+   "name": "Beneficiary and consent",
+   "ingredient": "beneficiary",
+   "hired_role": "Producer",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": "only when a person's story is told",
+   "preparation": "A fundraiser's story is reused across formats and years, so consent has to cover reuse or be asked again.",
+   "prompt": {
+    "role": "Whose story is it, and have they agreed?",
+    "may_read": [
+     "Four exchanges"
+    ],
+    "rule": "One consented person, named or anonymised by their choice, with consent for this use and this medium. A named child needs a guardian's consent. Consent is re-confirmed before a new use.",
+    "source": "MFM ch428 step 6; ch407 s4; ch167 s4",
+    "basis": "book",
+    "output_shape": "Consent record plus the name as it may appear.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "Consent record present; the name used as agreed.",
+     "human": "Whether the person would recognise themselves."
+    },
+    "sent_back_by": "A story told without consent."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FF12",
+   "name": "Hook shape",
+   "ingredient": "hook_shape",
+   "hired_role": "Creative director",
+   "decided_by": "tool decides",
+   "kind": "mixed",
+   "function": "PULL",
+   "conditional": "Using the book's shapes for this type is mine; the tool deciding the hook is his instruction.",
+   "preparation": "The first line is the pull; the shape names what it shows.",
+   "prompt": {
+    "role": "What shape does the opening take?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language",
+     "Tone",
+     "Promise",
+     "Arc"
+    ],
+    "rule": "One of six shapes, written for the first line of the appeal. No greeting, no statistics stack.",
+    "source": "MFM ch173 s2; ch136 Diagram 3; ch237 s4",
+    "basis": "book + tool rule",
+    "output_shape": "Six shapes with reasons; one chosen.",
+    "candidates": "6, one chosen.",
+    "judged_by": {
+     "machine": "A shape is recorded and its reason printed.",
+     "human": "Whether the opening has the shape; stranger test."
+    },
+    "sent_back_by": "The opening fails the stranger test; the pay-off never comes."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "FF13",
+   "name": "Need",
+   "ingredient": "need",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "function": "BUILD",
+   "conditional": null,
+   "preparation": "A feed reader gives to a person, not to a category, so the need is told as one situation.",
+   "prompt": {
+    "role": "What is the one need, in one sentence?",
+    "may_read": [
+     "Beneficiary and consent",
+     "Promise",
+     "Language"
+    ],
+    "rule": "One need, in the beneficiary's situation, without statistics stacked on top of it. The identifiable victim raises giving; honest scale keeps it true.",
+    "source": "MFM ch428 step 6, veterans 2",
+    "basis": "book",
+    "output_shape": "One sentence.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "One need; no untraced statistic.",
+     "human": "Whether it is true and specific."
+    },
+    "sent_back_by": "A paragraph of statistics."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FF14",
+   "name": "Goal amount",
+   "ingredient": "goal_amount",
+   "hired_role": "Analyst",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A public target is a promise about what the money will do, so it is computed from a cost, not chosen for appeal.",
+   "prompt": {
+    "role": "What is the target, and where does the number come from?",
+    "may_read": [
+     "Need"
+    ],
+    "rule": "The target is the cost of the need, computed from a real budget line, not rounded up for effect. A target that is reached changes what the page says next.",
+    "source": "MFM ch428 s2, s3; ch151 s3",
+    "basis": "book",
+    "output_shape": "Target with the budget line behind it.",
+    "candidates": "1 target.",
+    "judged_by": {
+     "machine": "Target traces to a cost line.",
+     "human": "None."
+    },
+    "sent_back_by": "A round number with no cost behind it."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FF15",
+   "name": "Ask ladder",
+   "ingredient": "ask_ladder",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "function": "ASK",
+   "conditional": null,
+   "preparation": "A donation button is pressed in a feed, so the amounts do the asking and the middle one gets chosen.",
+   "prompt": {
+    "role": "What are the three amounts?",
+    "may_read": [
+     "Need",
+     "Goal amount"
+    ],
+    "rule": "Three amounts, from small to large, each with what it buys. The middle one is the default and is the amount he would be glad to receive.",
+    "source": "MFM ch428 step 6; s4",
+    "basis": "book",
+    "output_shape": "Three amounts with what each buys.",
+    "candidates": "3 amounts.",
+    "judged_by": {
+     "machine": "Each amount tied to something real.",
+     "human": "Whether the middle is the right default."
+    },
+    "sent_back_by": "Amounts with no meaning."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FF16",
+   "name": "Efficacy sentence",
+   "ingredient": "efficacy",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "function": "PROVE",
+   "conditional": null,
+   "preparation": "The sentence is read in the feed beside the button, so it is the last thing before the gift.",
+   "prompt": {
+    "role": "What makes the gift feel like it works?",
+    "may_read": [
+     "Need",
+     "Ask ladder"
+    ],
+    "rule": "One sentence saying what the gift changes, in the same terms as the need. Written as a result, not as a thank-you.",
+    "source": "MFM ch428 step 6",
+    "basis": "book",
+    "output_shape": "One sentence.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "Says what changes; matches the need.",
+     "human": "Whether it is believable."
+    },
+    "sent_back_by": "A thank-you instead of a result."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FF17",
+   "name": "Proof",
+   "ingredient": "proof",
+   "hired_role": "Analyst",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "PROVE",
+   "conditional": null,
+   "preparation": "A fundraiser asks for money on trust, so the proof is what a stranger can check.",
+   "prompt": {
+    "role": "What evidence backs the claim?",
+    "may_read": [
+     "Efficacy sentence"
+    ],
+    "rule": "A receipt, a photograph from the previous round, a count of what was delivered, or a report. One proof, with its source.",
+    "source": "MFM ch428 step 8, s9",
+    "basis": "book",
+    "output_shape": "One proof item with its source.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "Proof present and sourced.",
+     "human": "Whether the proof is convincing."
+    },
+    "sent_back_by": "A claim with no proof."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FF18",
+   "name": "Image ethics",
+   "ingredient": "image_ethics",
+   "hired_role": "Producer",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": "only when a person appears in the image",
+   "preparation": "A photograph in a fundraiser is seen by strangers and stays in circulation, so dignity matters more than impact.",
+   "prompt": {
+    "role": "Does the image treat the person with dignity?",
+    "may_read": [
+     "Beneficiary and consent",
+     "Need"
+    ],
+    "rule": "No image of a person in distress used to raise money; prefer the work being done, with the family's agreement. Children are not shown in need without necessity and consent.",
+    "source": "MFM ch407 s4; ch428 s9",
+    "basis": "book",
+    "output_shape": "Image choice with the reason.",
+    "candidates": "Up to 3.",
+    "judged_by": {
+     "machine": "Person shown with consent and without distress as the subject.",
+     "human": "Whether it preserves dignity."
+    },
+    "sent_back_by": "A crying child as the main image."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FF19",
+   "name": "Update plan",
+   "ingredient": "update_plan",
+   "hired_role": "Community manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "A giver in a feed sees the ask once and the result rarely, so the update is what makes the next gift possible.",
+   "prompt": {
+    "role": "What does a giver hear afterwards?",
+    "may_read": [
+     "Goal amount",
+     "Proof"
+    ],
+    "rule": "Three layers: what was done, what changed, what the effect was, with margins of error where the number is uncertain. One update at a stated time.",
+    "source": "MFM ch428 step 8, s8",
+    "basis": "book",
+    "output_shape": "Update with a date and its three layers.",
+    "candidates": "1 update.",
+    "judged_by": {
+     "machine": "Three layers present; date set.",
+     "human": "Whether the update is honest."
+    },
+    "sent_back_by": "Silence after the target is met."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FF20",
+   "name": "Effort plan",
+   "ingredient": "effort",
+   "hired_role": "Producer",
+   "decided_by": "tool proposes",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Hours for the appeal, the consent work and the update afterwards.",
+   "prompt": {
+    "role": "Can he make it in the hours he has?",
+    "may_read": [
+     "Need",
+     "Ask ladder",
+     "Goal amount"
+    ],
+    "rule": "Three-point estimate (optimistic + 4 x likely + pessimistic) / 6 per piece of work, with a reserve, against his logged hours. Reject the plan if it needs more.",
+    "source": "MFM ch153 s4, s5; ch156 s4",
+    "basis": "book",
+    "output_shape": "Hours estimate and hours available.",
+    "candidates": "1 plan.",
+    "judged_by": {
+     "machine": "Arithmetic against his logged hours.",
+     "human": "None."
+    },
+    "sent_back_by": "Estimate over his hours."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "FF21",
+   "name": "Slot",
+   "ingredient": "slot",
+   "hired_role": "Social media manager",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "One date and time; a fundraiser runs for a period and the update has its own date.",
+   "prompt": {
+    "role": "When does it go out?",
+    "may_read": [
+     "Platform",
+     "Effort plan"
+    ],
+    "rule": "Exact slot with the time zone named. No same-hour collision. Cadence from capacity. Lunar-calendar events by period name only.",
+    "source": "MFM ch153 s2, s4, s8; ch238 steps 2, 6",
+    "basis": "book",
+    "output_shape": "Date, time, zone.",
+    "candidates": "Up to 3 free slots. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Collision; cadence against capacity.",
+     "human": "None."
+    },
+    "sent_back_by": "Collision."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FF22",
+   "name": "Result link",
+   "ingredient": "result_link",
+   "hired_role": "Analyst",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "Gifts counted against the target, and shares counted separately.",
+   "prompt": {
+    "role": "How will a result be tied to this piece?",
+    "may_read": [
+     "Goal"
+    ],
+    "rule": "One countable link: a tagged web address, a spoken or written code, a message link, or the source-of-customer question. Many small sellers take orders in direct messages. Views and likes are not results.",
+    "source": "MFM ch173 s8; ch435 s3; ch235 s4",
+    "basis": "book",
+    "output_shape": "One method.",
+    "candidates": "Up to 3 methods.",
+    "judged_by": {
+     "machine": "A method is chosen and its tag exists.",
+     "human": "None."
+    },
+    "sent_back_by": "No method chosen."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FF23",
+   "name": "Test",
+   "ingredient": "test",
+   "hired_role": "Analyst",
+   "decided_by": "tool decides",
+   "kind": "check",
+   "function": "MEASURE",
+   "conditional": null,
+   "preparation": "Compares gifts and shares to his previous appeal, with the target as the ceiling.",
+   "prompt": {
+    "role": "Which one thing differs from his last piece of this type?",
+    "may_read": [
+     "Goal",
+     "Hook shape",
+     "Slot"
+    ],
+    "rule": "One change at a time: first line, the ask ladder or the image. Pass mark first.",
+    "source": "MFM ch237 s10; ch173 s7; ch143 s9",
+    "basis": "book",
+    "output_shape": "Variable, pass mark, window.",
+    "candidates": "1 variable.",
+    "judged_by": {
+     "machine": "Exactly one variable differs from the previous record; pass mark stamped before publishing.",
+     "human": "None."
+    },
+    "sent_back_by": "Two variables; pass mark set after the result."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "FF24",
+   "name": "Disclosure",
+   "ingredient": "disclosure",
+   "hired_role": "Producer",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": "only when paid or generated material appears",
+   "preparation": "A partner's fundraiser takes a label; a person's image is used only under the consent recorded.",
+   "prompt": {
+    "role": "Does a paid or generated element need a label?",
+    "may_read": [
+     "Platform"
+    ],
+    "rule": "A paid partnership uses the platform's own label. Generated or AI-made material is labelled where the platform asks. Rights to a creator's work are stated in writing.",
+    "source": "MFM ch237 s11; ch156 s9; ch173 s8",
+    "basis": "book",
+    "output_shape": "Yes or no per trigger, with the label used.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "Triggers he declares against labels set.",
+     "human": "Legal clearance is not checked."
+    },
+    "sent_back_by": "A trigger is true and no label is set."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  }
+ ],
+ "steps_not_layers": [
+  "Claim ledger over the appeal (ch151 s3).",
+  "Consent re-check before the update reuses the story (ch428 step 6, ch167 s4).",
+  "Cost check: the target traced to a budget line (ch151 s3)."
+ ],
+ "order_by_goal": {
+  "unaware": "The appeal shows the situation and what a gift changes, without assuming knowledge of the cause.",
+  "problem aware": "The appeal names the need in one sentence and shows the work.",
+  "solution aware": "The appeal shows what was delivered last time.",
+  "product aware": "The appeal answers 'does this actually help' with the proof.",
+  "most aware": "The appeal leads with the ask ladder and the proof."
+ },
+ "thin": null,
+ "who_decides_counts": {
+  "tool": 2,
+  "him": 20,
+  "both": 2
+ },
+ "counts": {
+  "layers": 24,
+  "conditional": 5,
+  "judgement": 4,
+  "mixed": 5,
+  "check": 15
+ },
+ "book": "The Marketing Field Manual (Drive docx, modified 2026-12-12, 478 chapters). Cited MFM chNNN section.",
+ "note_on_independence": "Authored on its own terms. Compared with other types only by the pair report in index.json, which reports and does not merge."
+}

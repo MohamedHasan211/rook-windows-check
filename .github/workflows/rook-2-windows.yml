@@ -1,0 +1,603 @@
+name: rook-2-windows
+
+# Windows pass for the Rook 2.0.0 Electron app: build it the way Rakza is built, run the core
+# smoke through the bridge, open the window, then the three things only Windows can show:
+# the login item, the window closing to the tray, and the tray's quit.
+# Nothing is published from here.
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  pass:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: what arrived
+        shell: pwsh
+        run: |
+          Write-Host "runner image: $env:ImageOS $env:RUNNER_OS"
+          Write-Host "node: $(node --version)  npm: $(npm --version)"
+          Write-Host "system python on the image: $(python --version 2>&1)"
+          $app = Join-Path $env:GITHUB_WORKSPACE "rook-app"
+          Write-Host "files in the checkpoint: $((Get-ChildItem $app -Recurse -File).Count)"
+          Write-Host "VERSION: $((@(Get-Content (Join-Path $app 'VERSION'))[0]))"
+          Write-Host "session: $([System.Environment]::UserInteractive) interactive=$([Environment]::UserInteractive)"
+      - name: 0 the charter is in the tree and still has its load-bearing sections
+        shell: pwsh
+        run: |
+          # The charter is the file a builder trusts, so a build may not go out without it,
+          # and not with it gutted either. This looks for the headings themselves - a line
+          # that starts with # and then §0 or §1 - not just a mention of them in prose.
+          $p = Join-Path $env:GITHUB_WORKSPACE 'docs/CHARTER.md'
+          if (-not (Test-Path $p)) { throw "docs/CHARTER.md is missing from the tree: a build may not go out without the charter" }
+          $lines = Get-Content $p
+          $missing = @()
+          foreach ($h in @('§0', '§1')) {
+            $pattern = '^#{1,6}\s*' + [regex]::Escape($h) + '(\s|$)'
+            if (-not ($lines | Where-Object { $_ -match $pattern })) { $missing += $h }
+          }
+          if ($missing.Count) { throw "docs/CHARTER.md no longer has the heading(s) $($missing -join ', ')" }
+          Write-Host "charter present: $((Get-Item $p).Length) bytes, headings §0 and §1 present"
+      - name: 0b the version the package will carry
+        shell: pwsh
+        run: |
+          # The number is written in more than one place and the build names the package from VERSION.
+          # On 17 December package.json said 2.6.7 while VERSION still said 2.6.6, so the package named
+          # itself 2.6.6 and the app inside it reported 2.6.6. This fails the pass before anything is
+          # built, prints both numbers on one line, and says which one the package will be named with.
+          node rook-app/build/check-version.js rook-app
+          if ($LASTEXITCODE -ne 0) { throw "the version check failed with $LASTEXITCODE - the line above says which two numbers disagree" }
+      - name: 1 build it the way Rakza is built
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:GITHUB_WORKSPACE "rook-app"
+          Push-Location $app
+          Write-Host "--- node build/fetch-python.js ---"
+          node build/fetch-python.js 2>&1 | ForEach-Object { Write-Host $_ }
+          $c1 = $LASTEXITCODE
+          Write-Host "--- node build/assemble-app.js ---"
+          node build/assemble-app.js 2>&1 | ForEach-Object { Write-Host $_ }
+          $c2 = $LASTEXITCODE
+          Pop-Location
+          Write-Host "fetch-python exit: $c1, assemble-app exit: $c2"
+          if ($c1 -ne 0) { throw "fetch-python.js failed with $c1" }
+          if ($c2 -ne 0) { throw "assemble-app.js failed with $c2" }
+          # @() keeps a one-line VERSION a list: without it [0] is a char and .Trim() throws
+          $ver = (@(Get-Content (Join-Path $app 'VERSION'))[0]).Trim()
+          $stage = Join-Path $app "build\out\Rook-$ver"
+          Write-Host "assembled folder: $stage"
+          if (-not (Test-Path (Join-Path $stage 'Rook.exe'))) { throw "no Rook.exe in $stage" }
+          $py = Join-Path $stage 'resources\app\core\python\python.exe'
+          Write-Host "resources\app\core\python\python.exe present: $(Test-Path $py)"
+          if (-not (Test-Path $py)) { throw "the bundled interpreter is not in resources\app\core\python" }
+          Write-Host "interpreter bytes: $((Get-Item $py).Length)"
+          foreach ($z in @("Rook-Setup-$ver.zip", "Rook-App-$ver.zip")) {
+            $zp = Join-Path $app "build\out\$z"
+            if (Test-Path $zp) {
+              $h = (Get-FileHash $zp -Algorithm SHA256).Hash.ToLower()
+              Write-Host "$z : $((Get-Item $zp).Length) bytes, sha256 $h"
+            } else { Write-Host "$z : MISSING" }
+          }
+          Write-Host "--- build.json ---"
+          if (Test-Path (Join-Path $app 'build\out\build.json')) { Get-Content (Join-Path $app 'build\out\build.json') }
+          "ROOK_STAGE=$stage" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: 1a the JS tests, all of them, before anything is packaged
+        working-directory: rook-app
+        shell: pwsh
+        run: |
+          # tests/harness.js runs node_modules/electron/dist/electron, so the dev dependency has to be
+          # there first. الريبو مالوش package-lock.json، فـnpm ci مش ممكن يمشي هنا — npm install.
+          # A failing test has to stop the pass here, before anything is packaged.
+          npm install --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw "npm install failed with $LASTEXITCODE" }
+          # الحزمة electron بتنزّل الملف التنفيذي في سكربت تثبيت. لو ماجاش، بنشغّله هنا وبنقول السبب.
+          $dist = Join-Path (Get-Location) 'node_modules\electron\dist'
+          if (-not (Test-Path (Join-Path $dist 'electron.exe'))) {
+            Write-Host "electron.exe is not in $dist - running the package's own installer"
+            node node_modules\electron\install.js
+            Write-Host "install.js exit: $LASTEXITCODE"
+          }
+          if (-not (Test-Path (Join-Path $dist 'electron.exe'))) {
+            Write-Host "--- what is in node_modules\electron ---"
+            Get-ChildItem (Join-Path (Get-Location) 'node_modules\electron') -Force | Select-Object Name, Length
+            if (Test-Path $dist) { Write-Host "--- dist ---"; Get-ChildItem $dist -Force | Select-Object Name, Length | Select-Object -First 20 }
+            throw "electron.exe is still missing after its own installer ran"
+          }
+          Write-Host "electron.exe present: $((Get-Item (Join-Path $dist 'electron.exe')).Length) bytes"
+          node tests/run.js 2>&1 | Tee-Object -FilePath js-tests.log
+          if ($LASTEXITCODE -ne 0) { throw "the JS tests failed with $LASTEXITCODE - the lines above are what they printed" }
+
+      - name: 1a-2 the real Windows vault, through the app's own vault.js
+        shell: pwsh
+        run: |
+          # The suite drives a stand-in that speaks the vault script's protocol, so the part that
+          # actually touches Windows - Credential Manager, DPAPI, the P/Invoke - is never exercised
+          # there. This runs it for real on the runner: one throwaway credential named Rook:ci-test,
+          # written, listed, read back, checked against every file the app wrote, then deleted.
+          $app = Join-Path $env:GITHUB_WORKSPACE "rook-app"
+          Push-Location $app
+          Write-Host "--- node tests/vault-windows.js ---"
+          node tests/vault-windows.js 2>&1 | ForEach-Object { Write-Host $_ }
+          $code = $LASTEXITCODE
+          Pop-Location
+          if ($code -ne 0) { throw "the real Windows vault failed with $code - the lines above are what it said" }
+      - name: 1a-3 the swap with a live core inside the app folder (the fault of 19 December)
+        shell: pwsh
+        run: |
+          # What happened on his machine: the update closed Rook, and nothing was replaced. The core is a
+          # python.exe living inside resources\app, and on Windows a running program's own file cannot be
+          # renamed, so the move of resources\app failed and the old build came back. Linux cannot see this
+          # fault at all: renaming a folder with a live process inside it succeeds there, so a green local
+          # run proves nothing about it. This is the proof, and it runs on Windows only.
+          $app = Join-Path $env:GITHUB_WORKSPACE "rook-app"
+          Push-Location $app
+          $work = Join-Path $env:RUNNER_TEMP "swap-test"
+          Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+          $res = Join-Path $work "resources"
+          $live = Join-Path $res "app"
+          New-Item -ItemType Directory -Path (Join-Path $live "core\python") -Force | Out-Null
+          Set-Content (Join-Path $live "VERSION") "2.6.11"
+          Set-Content (Join-Path $live "package.json") '{"version":"2.6.11"}'
+          # the new build, staged exactly the way the updater stages it
+          $stage = Join-Path $work "helper\app"
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          Set-Content (Join-Path $stage "VERSION") "2.6.12"
+          Set-Content (Join-Path $stage "package.json") '{"version":"2.6.12"}'
+          # a real interpreter, copied in, and a real process started from inside the app folder
+          $py = Join-Path $live "core\python\python.exe"
+          Copy-Item (Join-Path $app "core\python\python.exe") $py -Force
+          Copy-Item (Join-Path $app "core\python\python312.dll") (Join-Path $live "core\python\python312.dll") -Force
+          Copy-Item (Join-Path $app "core\python\python312.zip") (Join-Path $live "core\python\python312.zip") -Force
+          # python312._pth is what tells this interpreter where its own zip is. Without it the copy exits
+          # at once, and the guard below then throws before the swap has been exercised at all.
+          Copy-Item (Join-Path $app "core\python\python312._pth") (Join-Path $live "core\python\python312._pth") -Force
+          $child = Start-Process -FilePath $py -ArgumentList "-c","import time; time.sleep(600)" -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 2
+          if ($child.HasExited) { throw "the test's own core process did not stay alive, so the test proves nothing" }
+          Write-Host "a core is running from inside the app folder: pid $($child.Id) at $py"
+          # the two pieces the updater writes: the helper that swaps, and the script that closes a core
+          $node = @"
+          const u = require('./updater.js');
+          const fs = require('fs'), path = require('path');
+          const dir = process.argv[2];
+          fs.writeFileSync(path.join(dir, 'update.bat'), u.helperScript(), 'utf8');
+          fs.writeFileSync(path.join(dir, 'stopcore.ps1'), '\ufeff' + u.coreStopScript(), 'utf8');
+          console.log('helper and stopcore written');
+          "@
+          Set-Content (Join-Path $work "helper\make.js") $node
+          node (Join-Path $work "helper\make.js") (Join-Path $work "helper")
+          if ($LASTEXITCODE -ne 0) { throw "the helper scripts could not be written" }
+          # run the swap exactly as the app runs it: no relaunch, a short ceiling
+          $env:ROOK_SWAP_NOLAUNCH = "1"
+          $env:ROOK_SWAP_TRIES = "3"
+          & cmd.exe /c (Join-Path $work "helper\update.bat") $res (Join-Path $work "fake.exe") "2.6.12" "999999"
+          Write-Host "helper exit: $LASTEXITCODE"
+          Get-Content (Join-Path $work "helper\update.log") | ForEach-Object { Write-Host "log: $_" }
+          Start-Sleep -Seconds 2
+          $landed = Get-Content (Join-Path $res "app\VERSION") -ErrorAction SilentlyContinue
+          if ($landed -ne "2.6.12") { throw "the swap did not land: the app folder says '$landed', and it has to say 2.6.12" }
+          if (-not (Test-Path (Join-Path $res "app_prev"))) { throw "the build that was replaced is not kept beside the new one" }
+          $child.Refresh()
+          if (-not $child.HasExited) {
+            Stop-Process -Id $child.Id -Force -ErrorAction SilentlyContinue
+            throw "the core process from inside the app folder was still alive after the swap: it has to be closed, or the move cannot happen"
+          }
+          Write-Host "swap landed with a live core in the folder: VERSION is 2.6.12, app_prev is kept, the core was closed"
+          Pop-Location
+
+      - name: 1a-4 the one-click package, run on Windows the way he runs it
+        shell: pwsh
+        run: |
+          # The package he is told to double-click: a batch that finds his Rook, closes it, keeps the
+          # build it replaces, puts the new app in, checks the version and starts it again. It cannot
+          # run anywhere but Windows, so this is the only place it is proven.
+          $work = Join-Path $env:RUNNER_TEMP "oneclick-test"
+          Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+          $home2 = Join-Path $work "Users\him"
+          $install = Join-Path $home2 "Downloads\Rook 2.6.7"
+          $app = Join-Path $install "resources\app"
+          New-Item -ItemType Directory -Path $app -Force | Out-Null
+          Set-Content (Join-Path $app "VERSION") "2.6.7"
+          Set-Content (Join-Path $app "package.json") '{"version":"2.6.7"}'
+          Set-Content (Join-Path $app "main.js") "// 2.6.7"
+          Set-Content (Join-Path $install "Rook.exe") "not really a program"
+          # a real core process, started from inside the app folder, exactly as on his machine
+          $py = Join-Path $env:GITHUB_WORKSPACE "rook-app\core\python\python.exe"
+          if (-not (Test-Path $py)) { throw "no interpreter in the tree to start a core with" }
+          New-Item -ItemType Directory -Path (Join-Path $app "core\python") -Force | Out-Null
+          Copy-Item $py (Join-Path $app "core\python\python.exe") -Force
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE "rook-app\core\python\python312.dll") (Join-Path $app "core\python\python312.dll") -Force
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE "rook-app\core\python\python312.zip") (Join-Path $app "core\python\python312.zip") -Force
+          # the same file the swap step needs: the interpreter finds its zip through this and nothing else
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE "rook-app\core\python\python312._pth") (Join-Path $app "core\python\python312._pth") -Force
+          $child = Start-Process -FilePath (Join-Path $app "core\python\python.exe") -ArgumentList "-c","import time; time.sleep(600)" -PassThru -WindowStyle Hidden
+          Start-Sleep -Seconds 2
+          if ($child.HasExited) { throw "the core process did not stay alive, so this proves nothing" }
+          # the package as it ships: the batch, the helper, and a newapp folder
+          $pkg = Join-Path $work "package"
+          New-Item -ItemType Directory -Path (Join-Path $pkg "newapp") -Force | Out-Null
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE "rook-app\tools\oneclick\Update Rook to 2.6.11.bat") $pkg -Force
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE "rook-app\tools\oneclick\_stopcore.ps1") $pkg -Force
+          Set-Content (Join-Path $pkg "newapp\VERSION") "2.6.11"
+          Set-Content (Join-Path $pkg "newapp\package.json") '{"version":"2.6.11"}'
+          Set-Content (Join-Path $pkg "newapp\main.js") "// 2.6.11"
+          $env:USERPROFILE = $home2
+          Write-Host "running the batch with USERPROFILE=$env:USERPROFILE"
+          $bat = Join-Path $pkg "Update Rook to 2.6.11.bat"
+          cmd /c "echo. | `"$bat`""
+          Write-Host "batch exit: $LASTEXITCODE"
+          $got = Get-Content (Join-Path $app "VERSION") -ErrorAction SilentlyContinue
+          if ($got -ne "2.6.11") { throw "the batch did not put 2.6.11 in place: the app folder says '$got'" }
+          if (-not (Test-Path (Join-Path $install "resources\app.previous-2.6.7"))) {
+            throw "the batch did not keep the build it replaced under app.previous-2.6.7"
+          }
+          if ((Get-Content (Join-Path $install "resources\app.previous-2.6.7\VERSION")) -ne "2.6.7") {
+            throw "the kept folder is not the 2.6.7 build"
+          }
+          $child.Refresh()
+          if (-not $child.HasExited) {
+            Stop-Process -Id $child.Id -Force -ErrorAction SilentlyContinue
+            throw "the batch left the core from inside the app folder running, and that is the fault it exists to fix"
+          }
+          Write-Host "one click, on Windows, with a live core in the folder: 2.6.11 in place, 2.6.7 kept, the core closed"
+
+      - name: 1b the python tests, all 48 files
+        shell: bash
+        run: |
+          # كل ملف في tests/py بيتشغّل لوحده وبيقول نتيجته؛ أي ملف بيفشل بيفشّل الخطوة بالاسم.
+          cd rook-app
+          n=0
+          fail=0
+          for f in tests/py/test_*.py; do
+            n=$((n+1))
+            echo "== $f"
+            if ! python "$f"; then echo "FAILED: $f"; fail=$((fail+1)); fi
+          done
+          echo "python test files: $n, failed: $fail"
+          if [ "$n" -ne 48 ]; then echo "expected 46 python test files, found $n"; exit 1; fi
+          if [ "$fail" -ne 0 ]; then exit 1; fi
+
+      - name: every local require in the packaged app resolves
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:ROOK_STAGE "resources\app"
+          $bad = @()
+          foreach ($f in @('main.js', 'preload.js', 'updater.js', 'bridge.js', 'worker.js')) {
+            $p = Join-Path $app $f
+            if (-not (Test-Path $p)) { $bad += "$f is not in the package at all"; continue }
+            $text = Get-Content $p -Raw
+            foreach ($m in [regex]::Matches($text, "require\(\s*['""]\./([^'""]+)['""]\s*\)")) {
+              $rel = $m.Groups[1].Value
+              $cand = Join-Path $app $rel
+              if (-not ((Test-Path $cand) -or (Test-Path "$cand.js") -or (Test-Path "$cand.json"))) {
+                $bad += "$f requires ./$rel and it is not in the package"
+              }
+            }
+          }
+          if ($bad.Count) { $bad | ForEach-Object { Write-Host "MISSING REQUIRE: $_" }; throw "the packaged app is missing files it requires" }
+          Write-Host "every local require in the packaged app resolves"
+      - name: 2 the core smoke, through the same bridge the screens use
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:ROOK_STAGE "Rook.exe"
+          $out = Join-Path $env:RUNNER_TEMP "rook-smoke.txt"
+          $err = Join-Path $env:RUNNER_TEMP "rook-smoke.err.txt"
+          # launched directly, no shell in between: cmd /c strips the first and last quote of a
+          # command line holding several quotes, which breaks the redirect and leaves the app
+          # never started (exit 1, no output file, no startup.log). A GUI-subsystem binary can
+          # still print nothing, so the app's own --report file is the channel that counts.
+          $report = "C:\rook-smoke.txt"
+          if (Test-Path $report) { Remove-Item $report -Force -ErrorAction SilentlyContinue }
+          $p = Start-Process -FilePath $exe -ArgumentList '--core-smoke', '--report', $report -WorkingDirectory $env:ROOK_STAGE -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -WindowStyle Hidden
+          $waited = 0
+          while (-not $p.HasExited -and $waited -lt 180) { Start-Sleep -Seconds 2; $waited += 2; $p.Refresh() }
+          if ($p.HasExited) {
+            Write-Host "Rook.exe --core-smoke exit code: $($p.ExitCode) (after ${waited}s)"
+          } else {
+            Write-Host "FINDING: Rook.exe --core-smoke had not exited after ${waited}s; stopping it so its output can be read."
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          }
+          $smokeExited = $p.HasExited
+          $smokeCode = if ($smokeExited) { $p.ExitCode } else { $null }
+          Write-Host "--- files the run wrote ---"
+          Get-ChildItem $env:RUNNER_TEMP -Filter 'rook*' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "$($_.Name) $($_.Length) bytes" }
+          Write-Host "--- the app's own report file, verbatim ---"
+          if (Test-Path "C:\rook-smoke.txt") { Get-Content "C:\rook-smoke.txt" } else { Write-Host "(no report file at C:\rook-smoke.txt)" }
+          Write-Host "--- ROOK-SMOKE output, verbatim ---"
+          if (Test-Path $out) { Get-Content $out }
+          if (Test-Path $err) { $e = Get-Content $err -Raw; if ($e) { Write-Host "--- stderr ---"; Write-Host $e } }
+          $appLog = Join-Path $env:APPDATA "Rook\startup.log"
+          Write-Host "--- the app's own startup.log, last 20 lines ---"
+          if (Test-Path $appLog) { Get-Content $appLog | Select-Object -Last 20 } else { Write-Host "(no startup.log at $appLog)" }
+          if (-not (Test-Path $out)) { throw "the smoke wrote no output at all" }
+          $text = Get-Content $out -Raw
+          if ([string]::IsNullOrWhiteSpace($text) -and (Test-Path "C:\rook-smoke.txt")) {
+            Write-Host "the console was empty; judging from the report file the app wrote itself"
+            $text = Get-Content "C:\rook-smoke.txt" -Raw
+          }
+          $lines = $text -split "`n"
+          $startLine = ($lines | Where-Object { $_ -match 'ROOK-SMOKE start' } | Select-Object -First 1)
+          $interpLine = ($lines | Where-Object { $_ -match '\| Interpreter \|' } | Select-Object -First 1)
+          $engineLine = ($lines | Where-Object { $_ -match 'Engine tests' } | Select-Object -First 1)
+          $manifestLine = ($lines | Where-Object { $_ -match 'Manifest' } | Select-Object -First 1)
+          $summaryLine = ($lines | Where-Object { $_ -match 'ROOK-SMOKE self-check' } | Select-Object -First 1)
+          $exitPathLine = ($lines | Where-Object { $_ -match 'ROOK-SMOKE exit path' } | Select-Object -First 1)
+          Write-Host "exit path line: $exitPathLine"
+          Write-Host "--- processes left behind after the smoke ---"
+          $left = @(Get-Process Rook, python, pythonw -ErrorAction SilentlyContinue)
+          if ($left.Count -eq 0) { Write-Host "none: no Rook and no core process is still running" }
+          else { foreach ($l in $left) { Write-Host "  LEFTOVER $($l.ProcessName) pid $($l.Id)" } }
+          Write-Host "start line: $startLine"
+          Write-Host "interpreter line: $interpLine"
+          Write-Host "engine tests line: $engineLine"
+          Write-Host "manifest line: $manifestLine"
+          Write-Host "self-check line: $summaryLine"
+          if ($text -match 'ROOK-SMOKE FAILED') { throw "the core smoke reported a failure" }
+          if (-not $startLine) { throw "no ROOK-SMOKE start line" }
+          $started = $startLine.Substring($startLine.IndexOf('{')) | ConvertFrom-Json
+          Write-Host "interpreter exe: $($started.interpreter.exe)"
+          Write-Host "interpreter kind: $($started.interpreter.kind)"
+          if ($started.interpreter.kind -ne 'bundled') { throw "the core is not using the bundled interpreter: kind=$($started.interpreter.kind)" }
+          if (-not ($started.interpreter.exe -like '*core\python\python.exe')) { throw "the interpreter is not core\python\python.exe: $($started.interpreter.exe)" }
+          if ($interpLine -notmatch 'python\.exe 3\.12\.8') { throw "the interpreter line does not read python.exe 3.12.8: $interpLine" }
+          if ($summaryLine -notmatch '7 of 7 checks passed') { throw "the self-check is not 7 of 7: $summaryLine" }
+          if ($text -match 'ROOK-SMOKE FAIL \|') { throw "a self-check line is marked FAIL" }
+          if (-not $exitPathLine) { throw "the smoke printed no exit-path line" }
+          if ($left.Count -gt 0) { throw "the smoke left $($left.Count) process(es) behind" }
+          if (-not $smokeExited) { throw "Rook.exe --core-smoke never exited; the lines above are what it printed" }
+          if ($smokeCode -ne 0) { throw "Rook.exe --core-smoke exited $smokeCode" }
+      - name: 3 the window comes up and stays up
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:ROOK_STAGE "Rook.exe"
+          $p = Start-Process -FilePath $exe -WorkingDirectory $env:ROOK_STAGE -PassThru
+          $win = $null
+          for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep -Milliseconds 500
+            $proc = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+            if (-not $proc) { throw "Rook.exe exited within $($i * 0.5) seconds of starting" }
+            $proc.Refresh()
+            if ($proc.MainWindowHandle -ne 0) { $win = $proc; break }
+          }
+          if (-not $win) { throw "the process stayed up but no window handle appeared within 20 seconds" }
+          Write-Host "window: pid $($win.Id) handle $($win.MainWindowHandle) title '$($win.MainWindowTitle)'"
+          Start-Sleep -Seconds 5
+          if (-not (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { throw "Rook.exe died within five seconds of showing its window" }
+          Write-Host "RESULT: the process stayed up and owns a window. What is drawn on it is not asserted here."
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+      - name: 3a the Piece screen, seen - a piece opened, the first card and the Write a post card photographed
+        working-directory: rook-app
+        shell: pwsh
+        run: |
+          # الشاشة دي مفيش حد شافها شغالة: اللي كتب الباتش ماعندوش Electron ولا شاشة،
+          # والتيست بتاعه بيقرا نص ui/app.js. فالصورة من نافذة حقيقية هي الإثبات الوحيد.
+          $exe = Join-Path $env:ROOK_STAGE "Rook.exe"
+          $png = Join-Path $env:GITHUB_WORKSPACE "window-piece.png"
+          if (Test-Path $png) { Remove-Item $png -Force }
+          node tests/window-piece.js $exe $png 2>&1 | ForEach-Object { Write-Host $_ }
+          $code = $LASTEXITCODE
+          "ROOK_PIECE_SHOT=$png" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          if ($code -ne 0) { throw "the Piece screen did not open a piece with its prompts (exit $code) - the lines above say where it stopped" }
+          if (-not (Test-Path $png)) { throw "no screenshot at $png" }
+          Write-Host "screenshot: $png $((Get-Item $png).Length) bytes"
+      - name: the screenshot of the Piece screen, whatever happened
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rook-piece-screen
+          path: |
+            window-piece.png
+            window-start.png
+            window-start-ideas.png
+          if-no-files-found: warn
+      - name: 4 the login item, through the app's own toggle
+        shell: pwsh
+        run: |
+          function RunValue {
+            $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+            if (-not (Test-Path $k)) { return '(no Run key)' }
+            $v = (Get-ItemProperty -Path $k -Name 'Rook' -ErrorAction SilentlyContinue).Rook
+            if ($null -eq $v) { return '(no Rook value)' }
+            return $v
+          }
+          Write-Host "Run key before anything: $(RunValue)"
+          npm install --no-save puppeteer-core 2>&1 | Select-Object -Last 2 | ForEach-Object { Write-Host $_ }
+          if ($LASTEXITCODE -ne 0) { throw "puppeteer-core did not install" }
+
+          $exe = Join-Path $env:ROOK_STAGE "Rook.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList "--remote-debugging-port=9222" -WorkingDirectory $env:ROOK_STAGE -PassThru
+          $up = $false
+          for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep -Milliseconds 500
+            try { $null = Invoke-WebRequest -Uri 'http://127.0.0.1:9222/json/version' -UseBasicParsing -TimeoutSec 2; $up = $true; break } catch { }
+          }
+          if (-not $up) { throw "the app did not open its debugging port" }
+          Write-Host "debugging port is up; window handle $((Get-Process -Id $p.Id).MainWindowHandle)"
+
+          Write-Host "--- turning it on through the app's own login:set ---"
+          $onOut = node check/login-toggle.js http://127.0.0.1:9222 on 2>&1 | Out-String
+          Write-Host $onOut
+          Start-Sleep -Seconds 2
+          $afterOn = RunValue
+          Write-Host "Run key after turning it on: $afterOn"
+
+          Write-Host "--- turning it off through the app's own login:set ---"
+          $offOut = node check/login-toggle.js http://127.0.0.1:9222 off 2>&1 | Out-String
+          Write-Host $offOut
+          Start-Sleep -Seconds 2
+          $afterOff = RunValue
+          Write-Host "Run key after turning it off: $afterOff"
+
+          if ($onOut -notmatch 'LOGIN before=') { throw "the login toggle could not be driven" }
+          if ($afterOn -notmatch 'Rook\.exe') { throw "no login item appeared in the Run key after turning it on" }
+          if ($afterOff -ne '(no Rook value)') { throw "the login item was not removed after turning it off: $afterOff" }
+          Write-Host "RESULT: the app writes a per-user Run entry when the toggle is on and removes it when off."
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+      - name: 5 closing the window leaves the process running
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:ROOK_STAGE "Rook.exe"
+          $log = Join-Path $env:APPDATA "Rook\startup.log"
+          if (Test-Path $log) { Remove-Item $log -Force -ErrorAction SilentlyContinue }
+          $p = Start-Process -FilePath $exe -WorkingDirectory $env:ROOK_STAGE -PassThru
+          $win = $null
+          for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep -Milliseconds 500
+            $proc = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+            if (-not $proc) { throw "Rook.exe exited before it had a window" }
+            $proc.Refresh()
+            if ($proc.MainWindowHandle -ne 0) { $win = $proc; break }
+          }
+          if (-not $win) { throw "no window to close" }
+          Write-Host "window before closing: pid $($win.Id) handle $($win.MainWindowHandle)"
+          $closed = $win.CloseMainWindow()
+          Write-Host "CloseMainWindow returned: $closed"
+          Start-Sleep -Seconds 5
+          $after = Get-Process -Id $p.Id -ErrorAction SilentlyContinue
+          if (-not $after) { throw "the process ended when the window was closed; it should have stayed in the tray" }
+          $after.Refresh()
+          Write-Host "process after closing the window: pid $($after.Id) alive, window handle $($after.MainWindowHandle)"
+          Write-Host "--- the app's own log ---"
+          if (Test-Path $log) { Get-Content $log | Select-Object -Last 15 } else { Write-Host "(no log at $log)" }
+          if (Test-Path $log) {
+            $t = Get-Content $log -Raw
+            if ($t -notmatch 'closed to the tray') { Write-Host "NOTE: the log carries no 'closed to the tray' line" }
+            if ($t -match 'tray failed') { throw "the app logged a tray failure" }
+          }
+          Write-Host "RESULT: the window closed and the process is still running."
+          "ROOK_LIVE_PID=$($p.Id)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: 6 quitting from the tray
+        shell: pwsh
+        run: |
+          $appPid = [int]$env:ROOK_LIVE_PID
+          $proc = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+          if (-not $proc) { throw "the app is not running to be quit" }
+          Write-Host "trying to reach the tray icon through UI Automation"
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          $found = $false
+          try {
+            $root = [System.Windows.Automation.AutomationElement]::RootElement
+            $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ClassNameProperty, 'Shell_TrayWnd')
+            $tray = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
+            if (-not $tray) { Write-Host "no Shell_TrayWnd found" }
+            else {
+              $all = $tray.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+              Write-Host "elements under the taskbar: $($all.Count)"
+              foreach ($e in $all) {
+                try { $n = $e.Current.Name; if ($n) { Write-Host "  name='$n' class='$($e.Current.ClassName)'" } } catch { }
+              }
+              foreach ($e in $all) {
+                try {
+                  if ($e.Current.Name -match 'Rook') {
+                    Write-Host "found a tray element named '$($e.Current.Name)'; trying to open its menu"
+                    $inv = $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+                    $inv.Invoke()
+                    $found = $true
+                    break
+                  }
+                } catch { }
+              }
+            }
+          } catch {
+            Write-Host "UI Automation threw: $($_.Exception.Message)"
+          }
+          if ($found) {
+            Start-Sleep -Seconds 2
+            $root = [System.Windows.Automation.AutomationElement]::RootElement
+            $menus = $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+            $quit = $null
+            foreach ($m in $menus) {
+              try {
+                $items = $m.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+                foreach ($it in $items) { try { if ($it.Current.Name -eq 'Quit Rook') { $quit = $it; break } } catch { } }
+              } catch { }
+              if ($quit) { break }
+            }
+            if ($quit) {
+              Write-Host "found the menu item 'Quit Rook'; invoking it"
+              try { $quit.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch { Write-Host "invoke threw: $($_.Exception.Message)" }
+              Start-Sleep -Seconds 2
+              $dlg = $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+              $quitBtn = $null
+              foreach ($d in $dlg) {
+                try {
+                  $bs = $d.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+                  foreach ($b in $bs) { try { if ($b.Current.Name -eq 'Quit Rook' -and $b.Current.ControlType.ProgrammaticName -match 'Button') { $quitBtn = $b; break } } catch { } }
+                } catch { }
+                if ($quitBtn) { break }
+              }
+              if ($quitBtn) { Write-Host "confirming in the dialog"; try { $quitBtn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch { Write-Host "confirm threw: $($_.Exception.Message)" } }
+              else { Write-Host "the confirm dialog's Quit button was not found" }
+              Start-Sleep -Seconds 4
+            } else { Write-Host "the tray menu did not show a 'Quit Rook' item" }
+          }
+          $still = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+          if ($still) {
+            Write-Host "RESULT: quitting from the tray could NOT be shown on this runner - the process (pid $appPid) is still running after the attempt."
+            Write-Host "That is the honest answer: a tray context menu needs a real desktop session."
+            Stop-Process -Id $appPid -Force -ErrorAction SilentlyContinue
+          } else {
+            Write-Host "RESULT: the process ended after the tray's Quit Rook was invoked."
+          }
+      - name: the packages, kept for the publish job
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rook-packages
+          path: |
+            rook-app/build/out/Rook-Setup-*.zip
+            rook-app/build/out/Rook-App-*.zip
+            rook-app/build/out/build.json
+          if-no-files-found: error
+      - name: the app's log, whatever happened
+        if: always()
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:APPDATA "Rook\startup.log"
+          Write-Host "--- startup.log ---"
+          if (Test-Path $log) { Get-Content $log } else { Write-Host "(no log at $log)" }
+          Get-Process Rook, python, pythonw -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
+  publish:
+    needs: pass
+    # the release is cut only when this switch is set: a reviewed payload built elsewhere
+    # (Rook-App-<ver>.zip with its own digest) cannot be reproduced byte for byte here,
+    # and the updater refuses a release whose published digest does not match its file.
+    if: vars.ROOK_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: rook-packages
+          path: pkgs
+      - name: what the pass built
+        run: |
+          ls -l pkgs
+          cat pkgs/build.json
+      - name: create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ver=$(python3 -c "import json;print(json.load(open('pkgs/build.json'))['version'])")
+          tag="v$ver"
+          echo "version=$ver tag=$tag"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release $tag already exists; nothing was published"
+            exit 1
+          fi
+          cd pkgs
+          for f in Rook-Setup-*.zip Rook-App-*.zip; do
+            sha256sum "$f" | awk '{print $1"  "$2}' > "$f.sha256"
+            cat "$f.sha256"
+          done
+          note=$(sed -n '2p' ../rook-app/VERSION)
+          if [ -z "$note" ]; then note="Rook $ver"; fi
+          echo "notes: $note"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --title "Rook $ver" --notes "$note" Rook-Setup-*.zip Rook-App-*.zip Rook-Setup-*.zip.sha256 Rook-App-*.zip.sha256
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,assets -q '.tagName, .isDraft, (.assets[] | .name + " " + (.size|tostring))'

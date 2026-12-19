@@ -1,0 +1,1209 @@
+{
+ "file_version": "v0.4",
+ "built": "2026-12-16",
+ "piece_type": "reel",
+ "platform": "any short vertical video row (platform spec research: Instagram Reel, Facebook Reel, TikTok Video, YouTube Shorts, Snapchat Spotlight)",
+ "platform_name_in_research": null,
+ "definition": "A layer takes one decision no other layer takes; carries a sourced rule (book, named external source with URL and date, or tool rule with reason); produces an output that can pass or fail.",
+ "function_vocabulary": {
+  "SET": "fix an input the other layers read",
+  "PULL": "stop the viewer and promise something",
+  "BUILD": "confirm and extend what the pull promised",
+  "DRAW": "make the viewer read or watch what matters underneath",
+  "PROVE": "give the evidence for the claim",
+  "PAY OFF": "close the gap the pull opened",
+  "ASK": "ask for the one next step",
+  "FRAME": "hold the elements in the kit's box",
+  "MAKE": "produce the material",
+  "SHIP": "put it out under the right label and time",
+  "MEASURE": "read the result against a pass mark set earlier"
+ },
+ "layers": [
+  {
+   "id": "reel01",
+   "name": "Pillar",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "conditional": null,
+   "prompt": {
+    "role": "Which of his three to five topic pillars does this reel serve?",
+    "may_read": [],
+    "rule": "Exactly one pillar from the strategy statement.",
+    "source": "MFM ch152 s6; ch153 s2 (content pillar field)",
+    "basis": "book",
+    "output_shape": "Pillar id.",
+    "candidates": "Pillars listed from his record; 0 invented. Ceiling: all of his pillars.",
+    "judged_by": {
+     "machine": "Pillar exists in his strategy record; one only.",
+     "human": "None."
+    },
+    "sent_back_by": "Two pillars; a pillar not in the record."
+   },
+   "tool_rule_reason": null,
+   "function": "SET",
+   "preparation": "One pillar fixes one video's topic; checked once against the record.",
+   "ingredient": "pillar",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel02",
+   "name": "Goal",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "conditional": null,
+   "prompt": {
+    "role": "What one thing should the viewer do after seeing it?",
+    "may_read": [
+     "Pillar"
+    ],
+    "rule": "One job: awareness, trust, an enquiry or a sale. One action. A number or baseline only from his record, else 'unknown'.",
+    "source": "MFM ch173 s8; ch173 step 1; ch130 step 1",
+    "basis": "book",
+    "output_shape": "One sentence plus job label.",
+    "candidates": "0 from the tool; he types or picks a saved goal. Ceiling 1.",
+    "judged_by": {
+     "machine": "One action; one job label; number traced.",
+     "human": "None."
+    },
+    "sent_back_by": "Two actions; a number with no source."
+   },
+   "tool_rule_reason": null,
+   "function": "SET",
+   "preparation": "Stated as an action a cold viewer takes after seconds: follow, save, send a message. Measured through retention and actions.",
+   "ingredient": "goal",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel03",
+   "name": "Reader",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "judgement",
+   "conditional": null,
+   "prompt": {
+    "role": "Who is the viewer, in what moment, how much do they already know?",
+    "may_read": [
+     "Pillar",
+     "Goal"
+    ],
+    "rule": "One viewer, by situation not age band. Awareness level stated; the book's working assumption for a feed is cold, unaware or problem-aware. Evidence or 'unknown'.",
+    "source": "MFM ch173 s1; ch136 steps 2, 3, 5; ch165 step 2",
+    "basis": "book",
+    "output_shape": "One line: situation, awareness level.",
+    "candidates": "Up to 3 saved readers (ceiling is a tool rule).",
+    "judged_by": {
+     "machine": "One reader; unevidenced fields marked unknown.",
+     "human": "Whether it is the right viewer."
+    },
+    "sent_back_by": "Two viewers; age-band-only; unevidenced descriptor."
+   },
+   "tool_rule_reason": "Ceiling of 3 is mine; the book gives none.",
+   "function": "SET",
+   "preparation": "A feed viewer who did not ask for it and swipes away in seconds: cold, unaware or problem aware by default.",
+   "ingredient": "reader",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel04",
+   "name": "Platform",
+   "hired_role": "Social media manager",
+   "decided_by": "he",
+   "kind": "check",
+   "conditional": null,
+   "prompt": {
+    "role": "Where will it run, in which reel-shaped type, under which limits?",
+    "may_read": [
+     "Goal",
+     "Reader"
+    ],
+    "rule": "Pick one reel-shaped native type (platform research names Instagram Reel, Facebook Reel, TikTok Video, YouTube Shorts, Snapchat Spotlight). Every limit carries URL and read date; no dated source prints 'spec unknown'. The book's 60-second ceiling is a craft limit, not a platform limit.",
+    "source": "MFM ch171 step 2; ch173 s1, s4; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "Platform and type pick plus spec table with dates.",
+    "candidates": "0 proposals; pick list. Ceiling 1.",
+    "judged_by": {
+     "machine": "Pick made; each spec sourced and dated; age of read date.",
+     "human": "Whether the platform changed since the read date."
+    },
+    "sent_back_by": "Spec without date; spec older than the interval he sets."
+   },
+   "tool_rule_reason": "No source gives a re-read interval.",
+   "function": "SET",
+   "preparation": "Specs include duration, file size, frame rate, audio and safe zones that move with the platform's own buttons.",
+   "ingredient": "platform",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel05",
+   "name": "Language",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he",
+   "kind": "check",
+   "conditional": null,
+   "prompt": {
+    "role": "Which language is spoken, and which is written on screen?",
+    "may_read": [
+     "Reader",
+     "Platform"
+    ],
+    "rule": "Spoken language and on-screen language each stated (Arabic, English, both). Arabic spoken with Modern Standard captions, or the reverse, is allowed only as an explicit choice, not a default.",
+    "source": "MFM ch173 veterans 6; ch237 s11; ch140 step 1",
+    "basis": "book",
+    "output_shape": "Two picks: spoken, written.",
+    "candidates": "0 proposals. Ceiling 1 each.",
+    "judged_by": {
+     "machine": "Both picks present; later layers' scripts match.",
+     "human": "None."
+    },
+    "sent_back_by": "A caption in a language not picked."
+   },
+   "tool_rule_reason": null,
+   "function": "SET",
+   "preparation": "Spoken and written languages are chosen separately; captions may follow the speech or be rewritten in the standard language.",
+   "ingredient": "language",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel06",
+   "name": "Tone",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "conditional": null,
+   "prompt": {
+    "role": "Which tone-map row, and for Arabic which register, applies?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language"
+    ],
+    "rule": "One tone-map row from the kit. Arabic: dialect or Modern Standard named once; mixed registers inside one video look careless. Register changes pace and so the word budget.",
+    "source": "MFM ch83 steps 6, 7; ch168 s3; ch173 veterans 6; ch140 step 3",
+    "basis": "book",
+    "output_shape": "Row id with his two sample lines.",
+    "candidates": "Up to 3 rows (ceiling is a tool rule).",
+    "judged_by": {
+     "machine": "Row exists in kit; later lines checked against the voice chart's banned words and sentence cap.",
+     "human": "Whether the spoken lines sound like the row. Needs a native reader reading aloud (ch140 step 7). Handed to him."
+    },
+    "sent_back_by": "Banned word; sentence over cap; his no."
+   },
+   "tool_rule_reason": "Ceiling of 3 is mine.",
+   "function": "SET",
+   "preparation": "Tone is carried by voice, pace, face and music as well as words; register sets the pace and so the word budget.",
+   "ingredient": "tone",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel07",
+   "name": "Promise",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "conditional": null,
+   "prompt": {
+    "role": "What single thing does the reel promise?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Tone"
+    ],
+    "rule": "One promise, provable from his evidence and keepable. One video carries one idea.",
+    "source": "MFM ch173 s3; ch130 s3, step 5; ch173 s2 (body defines what can honestly be promised)",
+    "basis": "book",
+    "output_shape": "One sentence plus evidence row.",
+    "candidates": "Up to 6 from his records (book: three to six). Ceiling 6.",
+    "judged_by": {
+     "machine": "One promise; evidence row present.",
+     "human": "Whether it is the best promise."
+    },
+    "sent_back_by": "Two promises; no evidence row."
+   },
+   "tool_rule_reason": null,
+   "function": "SET",
+   "preparation": "Said aloud in the first seconds, then kept: it must survive one hearing and be paid off by the turn.",
+   "ingredient": "promise",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel08",
+   "name": "Format",
+   "hired_role": "Director",
+   "decided_by": "tool proposes",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "Which of the book's formats carries this promise at the lowest effort?",
+    "may_read": [
+     "Reader",
+     "Language",
+     "Promise"
+    ],
+    "rule": "Choose the cheapest format that can show the proof, by job and doubt. Formats named in the book: talking head, demonstration, screen recording, interview, testimonial, behind the scenes, explainer (nine listed; I read seven).",
+    "source": "MFM ch156 s2, step 2",
+    "basis": "book",
+    "output_shape": "Format name plus the reason line.",
+    "candidates": "1 proposal plus up to 2 alternatives. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Format named; reason printed; the proof the promise needs is listed.",
+     "human": "Whether the format shows the proof."
+    },
+    "sent_back_by": "The proof cannot be shown in the format at the shoot."
+   },
+   "tool_rule_reason": "Ceiling of 3 is mine.",
+   "function": "SET",
+   "preparation": "Chooses what the camera shows: face, demonstration, screen, interview, with the cheapest that can show the proof.",
+   "ingredient": "format",
+   "who_decides": "both"
+  },
+  {
+   "id": "reel09",
+   "name": "Arc",
+   "hired_role": "Content strategist",
+   "decided_by": "tool proposes",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "Which order of functions (pull, build, prove, pay off, ask) does this goal call for?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Promise"
+    ],
+    "rule": "The awareness level allows certain arcs. Map each beat (hook, bridge, proof, turn, close) to a function and a second range, and state whether the turn comes before the proof (story) or after it (demonstration). A beat the arc omits is not shot.",
+    "source": "MFM ch136 Diagram 3, step 6; ch138 s4, step 3; ch130 s6; ch168 s4 against ch173 s3 (story puts the turn before the proof, a demonstration puts the proof before the turn)",
+    "basis": "book",
+    "output_shape": "Arc id plus a table mapping each copy layer to a function and a second range. States whether the turn comes before or after the proof.",
+    "candidates": "1 proposal plus 1 alternative. Ceiling 2 (tool rule).",
+    "judged_by": {
+     "machine": "Arc is one the awareness level allows; every copy layer has a function and a position in time or 'omitted'; the cut order equals the arc.",
+     "human": "Whether the reader's real questions come in that order (his interview and message records)."
+    },
+    "sent_back_by": "The cut plays the functions in another order than the arc; the turn sits on the wrong side of the proof; a layer the arc omits was shot."
+   },
+   "tool_rule_reason": "The book gives the order per awareness level in prose and tables. Naming the functions and mapping them onto layers is mine.",
+   "function": "SET",
+   "preparation": "The arc is temporal: functions are assigned to seconds. The order of proof and turn flips between story and demonstration.",
+   "ingredient": "arc",
+   "who_decides": "both"
+  },
+  {
+   "id": "reel10",
+   "name": "Effort plan",
+   "hired_role": "Producer",
+   "decided_by": "tool proposes",
+   "kind": "check",
+   "conditional": null,
+   "prompt": {
+    "role": "Can he make this in the hours he has?",
+    "may_read": [
+     "Platform",
+     "Format"
+    ],
+    "rule": "Three-point estimate (optimistic + 4 x likely + pessimistic) / 6 per setup, with a reserve, against his logged hours. Reject the plan if it needs more hours than he has. Batch or single is stated.",
+    "source": "MFM ch156 s4, step 5; ch168 s7; ch173 s8",
+    "basis": "book",
+    "output_shape": "Hours estimate, hours available, batch or single.",
+    "candidates": "1 plan. Ceiling 1.",
+    "judged_by": {
+     "machine": "Arithmetic; compared with his logged hours.",
+     "human": "None."
+    },
+    "sent_back_by": "Estimate over his hours: back to Format for a cheaper one."
+   },
+   "tool_rule_reason": null,
+   "function": "SET",
+   "preparation": "Counted in setups, takes and edit hours with the three-point estimate and a reserve; batch shooting is an option.",
+   "ingredient": "effort",
+   "who_decides": "both"
+  },
+  {
+   "id": "reel11",
+   "name": "Proof",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "What spoken beats prove the promise?",
+    "may_read": [
+     "Reader",
+     "Language",
+     "Tone",
+     "Promise",
+     "Format"
+    ],
+    "rule": "Proof beats only, in plain sentences. Concrete beats; one idea per sentence; one number per sentence with the exact figure in a super; no homophones where the wrong one could be heard. Written before the hook.",
+    "source": "MFM ch173 step 2; ch168 s3; ch173 s2",
+    "basis": "book",
+    "output_shape": "His beats as numbered sentences; verdict per beat.",
+    "candidates": "0 from the tool. 3 variants judged at a time.",
+    "judged_by": {
+     "machine": "One idea per sentence (sentence-length cap from voice chart); number count per sentence; numbers traced to record; script in the picked language.",
+     "human": "Whether the beats really prove it. Whether it is concrete."
+    },
+    "sent_back_by": "Sentence with two numbers; a claim with no ledger row."
+   },
+   "tool_rule_reason": null,
+   "function": "copy: per arc",
+   "preparation": "Spoken as plain sentences, one idea and one number each, with the exact figure shown in a super.",
+   "ingredient": "proof",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel12",
+   "name": "Hook shape",
+   "hired_role": "Creative director",
+   "decided_by": "tool decides",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "What shape does the opening take?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language",
+     "Tone",
+     "Promise",
+     "Proof"
+    ],
+    "rule": "One of six shapes, written for the first spoken line, the first picture and the first text together. No logo sting, greeting or warm-up. The promise is paid off by the turn.",
+    "source": "MFM ch173 s2, step 3; ch237 s3",
+    "basis": "book",
+    "output_shape": "Six candidates (one per shape) with one reason sentence each, no wording of the line. One chosen and stated.",
+    "candidates": "6, one per shape (book). 1 chosen. Ceiling 6.",
+    "judged_by": {
+     "machine": "Shape recorded, reason printed.",
+     "human": "Whether the hook has the shape; stranger test: show the opening, ask what comes next."
+    },
+    "sent_back_by": "Hook line fails the stranger test; a hook promising what the turn does not deliver."
+   },
+   "tool_rule_reason": null,
+   "function": "PULL",
+   "preparation": "Shapes are heard and seen in seconds: result first, problem moment, curiosity gap, pattern interrupt (a sound or picture), direct address, proof.",
+   "ingredient": "hook_shape",
+   "who_decides": "tool"
+  },
+  {
+   "id": "reel13",
+   "name": "Hook line",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "What is the first spoken line?",
+    "may_read": [
+     "Language",
+     "Tone",
+     "Promise",
+     "Hook shape"
+    ],
+    "rule": "Carries the chosen shape. Starts at the first moment of sound with no greeting. Fits the speech window.",
+    "source": "MFM ch173 s2; step 3",
+    "basis": "book",
+    "output_shape": "His line; verdict per variant.",
+    "candidates": "0 from the tool. 3 variants judged at a time.",
+    "judged_by": {
+     "machine": "Banned openers (hello, I am, today I want to talk about); length; script; numbers traced.",
+     "human": "Whether it carries the shape. Whether it stops anyone."
+    },
+    "sent_back_by": "Opener on the banned list; over the window."
+   },
+   "tool_rule_reason": null,
+   "function": "copy: per arc",
+   "preparation": "A spoken first line at the first moment of sound, within the speech window.",
+   "ingredient": "pull_line",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel14",
+   "name": "Opening frame",
+   "hired_role": "Director",
+   "decided_by": "he decides",
+   "kind": "judgement",
+   "conditional": null,
+   "prompt": {
+    "role": "What is the first picture?",
+    "may_read": [
+     "Promise",
+     "Format",
+     "Hook shape",
+     "Hook line"
+    ],
+    "rule": "Shows the object or result, large, inside the safe zone. With the sound off, picture plus hook text must still say what the video is about.",
+    "source": "MFM ch173 s2, s4; ch237 s3",
+    "basis": "book",
+    "output_shape": "A one-line frame description and a test frame.",
+    "candidates": "1 proposal from the tool; up to 2 from him. Ceiling 3.",
+    "judged_by": {
+     "machine": "Subject inside the safe zone of the test frame; first frame is not a logo or black.",
+     "human": "The sound-off test: does picture plus text say what it is about."
+    },
+    "sent_back_by": "Fails the sound-off test; subject in the interface band."
+   },
+   "tool_rule_reason": null,
+   "function": "PULL",
+   "preparation": "A first picture that carries meaning with the sound off.",
+   "ingredient": "opening_frame",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel15",
+   "name": "Hook text",
+   "hired_role": "Motion graphics designer",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "What words are on screen in the first seconds?",
+    "may_read": [
+     "Language",
+     "Hook shape",
+     "Hook line",
+     "Opening frame"
+    ],
+    "rule": "Few words, large, high contrast, inside the safe zone, readable at phone size. Does not repeat the spoken line word for word if the picture already carries it.",
+    "source": "MFM ch173 s4; ch176 steps 5, 7; ch237 step 6; https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html",
+    "basis": "book + external",
+    "output_shape": "His text; verdict.",
+    "candidates": "0 from the tool. 3 variants.",
+    "judged_by": {
+     "machine": "Contrast, size, safe zone, word count, bidi marks flagged.",
+     "human": "Whether it reads at a glance."
+    },
+    "sent_back_by": "Contrast under ratio; text under the interface."
+   },
+   "tool_rule_reason": null,
+   "function": "PULL",
+   "preparation": "Short words on screen that, with the picture, say the topic without sound.",
+   "ingredient": "hook_text",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel16",
+   "name": "Bridge",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "Which one sentence confirms the promise and says what follows?",
+    "may_read": [
+     "Promise",
+     "Proof",
+     "Hook line"
+    ],
+    "rule": "One sentence. Confirms the promise. Adds no claim.",
+    "source": "MFM ch173 s3",
+    "basis": "book",
+    "output_shape": "His sentence; verdict.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "One sentence; fits window; no new number.",
+     "human": "Whether viewers who stayed feel misled."
+    },
+    "sent_back_by": "Two sentences; a new claim."
+   },
+   "tool_rule_reason": null,
+   "function": "copy: per arc",
+   "preparation": "One spoken sentence that tells viewers who stayed what follows.",
+   "ingredient": "bridge",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel17",
+   "name": "Turn",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he writes",
+   "kind": "judgement",
+   "conditional": null,
+   "prompt": {
+    "role": "What is the change near the end that answers the hook?",
+    "may_read": [
+     "Promise",
+     "Proof",
+     "Hook shape",
+     "Hook line",
+     "Bridge"
+    ],
+    "rule": "Reveals the answer the hook promised, or a twist. The gap the hook opened is closed with something no smaller than promised. A video with no turn is a catalogue.",
+    "source": "MFM ch173 s3; ch168 s4; ch173 s2",
+    "basis": "book",
+    "output_shape": "His beat; verdict.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "Present; sits in the last third; fits window.",
+     "human": "Whether it pays off the hook (second-cliff risk on the retention curve)."
+    },
+    "sent_back_by": "Gap left open; a smaller answer than promised."
+   },
+   "tool_rule_reason": null,
+   "function": "copy: per arc",
+   "preparation": "A reveal or twist near the end that pays off the hook, heard once, with no way to reread.",
+   "ingredient": "payoff",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel18",
+   "name": "Close",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he writes",
+   "kind": "check",
+   "conditional": null,
+   "prompt": {
+    "role": "What is the one next step, spoken?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Turn"
+    ],
+    "rule": "Exactly one action, equal to the Goal's action, matched to a cold viewer (follow, save, send a message). Not 'follow for more' alone.",
+    "source": "MFM ch173 s3; ch237 s3",
+    "basis": "book",
+    "output_shape": "His line; verdict.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "One action phrase; equals Goal action; fits window.",
+     "human": "None."
+    },
+    "sent_back_by": "Two asks; ask is not the Goal's."
+   },
+   "tool_rule_reason": null,
+   "function": "copy: per arc",
+   "preparation": "One spoken ask plus the same ask shown on the end frame; the viewer cannot scroll back.",
+   "ingredient": "ask",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel19",
+   "name": "End frame",
+   "hired_role": "Director",
+   "decided_by": "he decides",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "What does the last frame show?",
+    "may_read": [
+     "Goal",
+     "Close"
+    ],
+    "rule": "Shows the ask in writing. Finishes on the payoff and the next step, no fade-out. Brand sign allowed here, not as the opener.",
+    "source": "MFM ch168 s4; ch173 s3 (peak-end), s8",
+    "basis": "book",
+    "output_shape": "Frame description with the on-screen ask text.",
+    "candidates": "1 proposal; up to 2 from him. Ceiling 3.",
+    "judged_by": {
+     "machine": "Ask text present; safe zone; contrast; equals Close.",
+     "human": "Whether the last frame reads as an ending."
+    },
+    "sent_back_by": "Ask not shown; text under the interface."
+   },
+   "tool_rule_reason": null,
+   "function": "ASK",
+   "preparation": "The last picture shows the ask in writing and ends on the payoff.",
+   "ingredient": "end_frame",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel20",
+   "name": "Brand assets",
+   "hired_role": "Brand creative director",
+   "decided_by": "tool decides",
+   "kind": "check",
+   "conditional": null,
+   "prompt": {
+    "role": "Where does each distinctive asset appear?",
+    "may_read": [
+     "Tone",
+     "Proof",
+     "Turn",
+     "End frame"
+    ],
+    "rule": "From the kit's distinctive assets. Each placed on purpose: colour in row one, sound at the turn, logo on the end frame. Logo not at the first frame.",
+    "source": "MFM ch168 s4; ch173 s8, veterans 4; ch165 step 6; ch94 s9",
+    "basis": "book",
+    "output_shape": "Asset to row map.",
+    "candidates": "1 plan. Ceiling 1.",
+    "judged_by": {
+     "machine": "Assets from the kit; logo not in row one; locked tier honoured.",
+     "human": "Whether guided-tier choices look right."
+    },
+    "sent_back_by": "Logo in the hook; a locked asset missing."
+   },
+   "tool_rule_reason": null,
+   "function": "FRAME",
+   "preparation": "Placed in time: colour in row one, sound at the turn, logo on the end frame.",
+   "ingredient": "brand_assets",
+   "who_decides": "tool"
+  },
+  {
+   "id": "reel21",
+   "name": "Supers",
+   "hired_role": "Motion graphics designer",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "Which numbers and key words appear on screen during proof?",
+    "may_read": [
+     "Proof",
+     "Hook text"
+    ],
+    "rule": "Every exact figure spoken rounded is shown exactly in a super. Every super equals the record. One measure per super.",
+    "source": "MFM ch168 s3; ch151 s3 item 2",
+    "basis": "book",
+    "output_shape": "List of supers with timing row.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "Each super traced to record; matches spoken figure.",
+     "human": "Whether the super is readable in time."
+    },
+    "sent_back_by": "Figure differs from record or speech."
+   },
+   "tool_rule_reason": null,
+   "function": "PROVE",
+   "preparation": "On-screen figures timed to the spoken figure.",
+   "ingredient": "supers",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel22",
+   "name": "Shot list",
+   "hired_role": "Director",
+   "decided_by": "he decides",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "Which shots, framed how, carry each beat?",
+    "may_read": [
+     "Format",
+     "Proof",
+     "Hook line",
+     "Bridge",
+     "Turn",
+     "Close",
+     "Supers"
+    ],
+    "rule": "One numbered row per shot: framing and spoken line. Each beat has a shot. Vertical 9:16, face in the upper third, text out of the lower band. Every hook filmed three ways.",
+    "source": "MFM ch156 s4; ch168 s5; ch173 steps 6, 7",
+    "basis": "book",
+    "output_shape": "Numbered shot rows.",
+    "candidates": "1 proposal from the beats; up to 2 from him. Ceiling 3.",
+    "judged_by": {
+     "machine": "Every beat has a shot; vertical; hook has three takes planned.",
+     "human": "Whether the shots cover the proof."
+    },
+    "sent_back_by": "A beat with no shot."
+   },
+   "tool_rule_reason": null,
+   "function": "MAKE",
+   "preparation": "Numbered shots with framing and spoken line; every hook filmed three ways.",
+   "ingredient": "shot_list",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel23",
+   "name": "Look",
+   "hired_role": "Art director",
+   "decided_by": "he decides",
+   "kind": "judgement",
+   "conditional": null,
+   "prompt": {
+    "role": "What is in frame: wardrobe, props, set dressing?",
+    "may_read": [
+     "Tone",
+     "Brand assets",
+     "Shot list"
+    ],
+    "rule": "Distinctive assets from the kit held fixed; nothing from the 'leave' list; nothing that shows a third party's trademark unless cleared.",
+    "source": "MFM ch165 steps 4, 6; ch156 s4; ch168 s8",
+    "basis": "book",
+    "output_shape": "List of items in frame.",
+    "candidates": "1 list from the kit; he edits. Ceiling 1.",
+    "judged_by": {
+     "machine": "List contains the fixed assets; no uncleared trademark on the list.",
+     "human": "Whether it looks on-brand."
+    },
+    "sent_back_by": "Fixed asset missing; uncleared mark."
+   },
+   "tool_rule_reason": null,
+   "function": "MAKE",
+   "preparation": "What is in frame as it moves: wardrobe, props, set dressing held fixed across a series.",
+   "ingredient": "look",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel24",
+   "name": "Set and light",
+   "hired_role": "Cinematographer",
+   "decided_by": "he decides",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "Where is it shot, and how is it lit?",
+    "may_read": [
+     "Effort plan",
+     "Shot list"
+    ],
+    "rule": "Phone at eye level on a tripod, window in front never behind, exposure and focus locked, lens wiped, airplane mode, one frame rate for the project.",
+    "source": "MFM ch156 s5",
+    "basis": "book",
+    "output_shape": "Location and a test frame.",
+    "candidates": "1 proposal. Ceiling 1.",
+    "judged_by": {
+     "machine": "Test frame exposure (clipping, histogram), frame rate equal to project.",
+     "human": "Whether the face reads well."
+    },
+    "sent_back_by": "Face underexposed; window behind."
+   },
+   "tool_rule_reason": null,
+   "function": "MAKE",
+   "preparation": "A real room: window in front, eye level, locked exposure.",
+   "ingredient": "set_and_light",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel25",
+   "name": "Sound setup",
+   "hired_role": "Sound recordist",
+   "decided_by": "he decides",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "Which microphone, at what distance, in which room?",
+    "may_read": [
+     "Set and light"
+    ],
+    "rule": "Sound first. Microphone about ten centimetres from the mouth; no bare hard-walled room. Record ten seconds, listen on headphones, then run the picture-off test.",
+    "source": "MFM ch156 s5",
+    "basis": "book",
+    "output_shape": "Setup line and a ten-second test file.",
+    "candidates": "1 proposal. Ceiling 1.",
+    "judged_by": {
+     "machine": "Test file noise floor and clipping measured.",
+     "human": "Picture-off test: can every word be followed."
+    },
+    "sent_back_by": "Words not followable: shoot again."
+   },
+   "tool_rule_reason": null,
+   "function": "MAKE",
+   "preparation": "Microphone distance and room, tested before leaving; sound is the first priority.",
+   "ingredient": "sound_setup",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel26",
+   "name": "Music",
+   "hired_role": "Music supervisor",
+   "decided_by": "he decides",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "Which track, if any?",
+    "may_read": [
+     "Tone",
+     "Brand assets"
+    ],
+    "rule": "A licence covering advertising use, recorded with the file. Music under the voice. No sung lyric under a spoken line. Business account libraries differ from personal ones.",
+    "source": "MFM ch156 s6, s9; ch147 s4; ch237 s11; ch168 s8",
+    "basis": "book",
+    "output_shape": "Track id, licence reference, or 'none'.",
+    "candidates": "Up to 3 from the library he names. Ceiling 3.",
+    "judged_by": {
+     "machine": "Licence record present and covers advertising; track length.",
+     "human": "Whether the music fits."
+    },
+    "sent_back_by": "No licence record; lyric under speech."
+   },
+   "tool_rule_reason": null,
+   "function": "MAKE",
+   "preparation": "A licence record and a level under the voice.",
+   "ingredient": "music",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel27",
+   "name": "Take selection",
+   "hired_role": "Editor",
+   "decided_by": "he decides",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "Which take of each shot goes in?",
+    "may_read": [
+     "Hook line",
+     "Shot list",
+     "Sound setup"
+    ],
+    "rule": "Selected against written criteria, scored before discussion: speech intelligible, hook take chosen from the three, no flub, eyeline.",
+    "source": "MFM ch165 step 12; ch183 steps 5, 8; ch156 step 6",
+    "basis": "book",
+    "output_shape": "One chosen take per shot with its scores.",
+    "candidates": "Takes he made. Ceiling: his takes.",
+    "judged_by": {
+     "machine": "Audio clipping and level per take.",
+     "human": "Everything else."
+    },
+    "sent_back_by": "Chosen take fails its own criteria."
+   },
+   "tool_rule_reason": null,
+   "function": "MAKE",
+   "preparation": "One take per shot chosen against criteria scored before discussion.",
+   "ingredient": "take_selection",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel28",
+   "name": "Rough cut",
+   "hired_role": "Editor",
+   "decided_by": "he decides",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "In what order and with which cuts does it play?",
+    "may_read": [
+     "Proof",
+     "Hook line",
+     "Opening frame",
+     "Bridge",
+     "Turn",
+     "Close",
+     "End frame",
+     "Take selection"
+    ],
+    "rule": "Shortest length that delivers the promise. Cut to where the viewer feels something and where the story moves; remove everything else. Pattern refresh only when the information changes. Hook in the first frames, no logo sting.",
+    "source": "MFM ch173 s3, s4, step 5; ch156 s6",
+    "basis": "book",
+    "output_shape": "Cut list with durations.",
+    "candidates": "1 cut. Ceiling 1.",
+    "judged_by": {
+     "machine": "Duration within platform limit; length equals the speech window plus silent seconds; hook within first frames.",
+     "human": "Whether each cut serves emotion and story."
+    },
+    "sent_back_by": "Padding to a round number; over platform limit."
+   },
+   "tool_rule_reason": null,
+   "function": "MAKE",
+   "preparation": "Cuts timed to information, shortest length that delivers the promise.",
+   "ingredient": "rough_cut",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel29",
+   "name": "Captions",
+   "hired_role": "Subtitler",
+   "decided_by": "he decides",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "What do the captions say, and how are they broken?",
+    "may_read": [
+     "Language",
+     "Tone",
+     "Rough cut"
+    ],
+    "rule": "Burned-in. Same words as the speech unless he chooses a standard-language rewrite explicitly. At most five or six words a block, two lines, read at calm pace. No kashida. Right to left. House spelling list. Automatic captions corrected word by word. Prerecorded speech needs captions.",
+    "source": "MFM ch173 s5; ch156 s6; ch142 s6; https://www.w3.org/WAI/WCAG22/Understanding/captions-prerecorded.html; https://www.w3.org/International/articles/inline-bidi-markup/",
+    "basis": "book + external",
+    "output_shape": "Caption file.",
+    "candidates": "1 file. Ceiling 1.",
+    "judged_by": {
+     "machine": "Words equal the transcript (or declared rewrite); block size; spelling vs house list; safe zone.",
+     "human": "Arabic joining and punctuation on the exported file on a phone; dialect correctness."
+    },
+    "sent_back_by": "Block over six words; caption differs from speech without a declared rewrite."
+   },
+   "tool_rule_reason": null,
+   "function": "MAKE",
+   "preparation": "Burned-in, five or six words a block, right to left, checked on an exported file.",
+   "ingredient": "captions",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel30",
+   "name": "Text style",
+   "hired_role": "Motion graphics designer",
+   "decided_by": "tool decides",
+   "kind": "check",
+   "conditional": null,
+   "prompt": {
+    "role": "What colour, face and size do on-screen words take?",
+    "may_read": [
+     "Hook text",
+     "Supers",
+     "Captions"
+    ],
+    "rule": "Kit faces and roles only. Plain face for short Arabic captions. Every text and background pair at least 4.5:1, large text 3:1. One focal point per frame.",
+    "source": "MFM ch173 s4; ch176 steps 5, 7; ch92 s8; https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html",
+    "basis": "book + external",
+    "output_shape": "Style per element type.",
+    "candidates": "Up to 3 kit styles. Ceiling 3.",
+    "judged_by": {
+     "machine": "Contrast; kit membership; sizes at phone scale.",
+     "human": "None."
+    },
+    "sent_back_by": "Contrast under ratio; face not in kit."
+   },
+   "tool_rule_reason": null,
+   "function": "FRAME",
+   "preparation": "Kit styles at phone scale, contrast held while the frame moves.",
+   "ingredient": "colour",
+   "who_decides": "tool"
+  },
+  {
+   "id": "reel31",
+   "name": "Mix",
+   "hired_role": "Sound mixer",
+   "decided_by": "he decides",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "How loud is voice against music and effects?",
+    "may_read": [
+     "Sound setup",
+     "Music",
+     "Rough cut"
+    ],
+    "rule": "Voice clearly louder than music throughout. Mix done last.",
+    "source": "MFM ch156 s6; ch147 s4; ch173 s5",
+    "basis": "book",
+    "output_shape": "Level plan and exported audio.",
+    "candidates": "1 plan. Ceiling 1.",
+    "judged_by": {
+     "machine": "Voice-to-music level difference measured on the exported file against a threshold.",
+     "human": "Whether speech is comfortable on a phone speaker."
+    },
+    "sent_back_by": "Music masks voice."
+   },
+   "tool_rule_reason": "The book says 'clearly louder' with no number; the threshold is mine and he sets it.",
+   "function": "MAKE",
+   "preparation": "Voice louder than music across the whole file, set last.",
+   "ingredient": "mix",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel32",
+   "name": "Post caption",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "What is the written caption?",
+    "may_read": [
+     "Goal",
+     "Language",
+     "Tone",
+     "Promise",
+     "Hook line"
+    ],
+    "rule": "First line carries the hook's promise (feed-led platforms use the caption's first line as the title). Within voice chart and house spelling. No claim not in the ledger.",
+    "source": "MFM ch156 s7; ch237 s7; ch83 step 5; ch142 s6",
+    "basis": "book",
+    "output_shape": "His text; verdict.",
+    "candidates": "0 from the tool. 3 variants.",
+    "judged_by": {
+     "machine": "Fit limit from the platform spec; banned words; spelling; numbers traced.",
+     "human": "Whether the first line pulls."
+    },
+    "sent_back_by": "Over limit; banned word; claim not in ledger."
+   },
+   "tool_rule_reason": null,
+   "function": "copy: per arc",
+   "preparation": "Its first line does the title's job on a feed platform.",
+   "ingredient": "caption",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel33",
+   "name": "Cover",
+   "hired_role": "Designer",
+   "decided_by": "he decides",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "Which frame is the cover?",
+    "may_read": [
+     "Platform",
+     "Opening frame",
+     "Text style"
+    ],
+    "rule": "Readable at postage-stamp size, one face or object, very few words, promising no more than the video holds.",
+    "source": "MFM ch156 s7",
+    "basis": "book",
+    "output_shape": "Frame choice.",
+    "candidates": "Up to 3 frames from the cut. Ceiling 3.",
+    "judged_by": {
+     "machine": "Text size at stamp size; word count; contrast.",
+     "human": "Whether it over-promises."
+    },
+    "sent_back_by": "Over-promises; unreadable small."
+   },
+   "tool_rule_reason": null,
+   "function": "PULL",
+   "preparation": "A still frame readable at stamp size and promising no more than the video holds.",
+   "ingredient": "cover",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel34",
+   "name": "Result link",
+   "hired_role": "Analyst",
+   "decided_by": "he decides",
+   "kind": "check",
+   "conditional": null,
+   "prompt": {
+    "role": "How will a result be tied to this reel?",
+    "may_read": [
+     "Goal"
+    ],
+    "rule": "One countable link that works when nobody clicks: a spoken code, a click-to-message link, or the source-of-customer question. Views are not a result.",
+    "source": "MFM ch173 s8",
+    "basis": "book",
+    "output_shape": "One method.",
+    "candidates": "Up to 3 methods. Ceiling 3.",
+    "judged_by": {
+     "machine": "A method is chosen; its tag exists.",
+     "human": "None."
+    },
+    "sent_back_by": "No method."
+   },
+   "tool_rule_reason": null,
+   "function": "SHIP",
+   "preparation": "A click-to-message link or a spoken code, since viewers rarely click from a feed.",
+   "ingredient": "result_link",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel35",
+   "name": "Disclosure",
+   "hired_role": "Producer",
+   "decided_by": "he decides",
+   "kind": "check",
+   "conditional": "only when a paid partner, a creator, or generated material appears",
+   "prompt": {
+    "role": "Does a paid or generated element need a label?",
+    "may_read": [
+     "Music",
+     "Look"
+    ],
+    "rule": "Paid partnership uses the platform's label. Generated or AI-made content labelled where the platform asks. Rights to a creator's work stated in writing.",
+    "source": "MFM ch156 s9; ch237 s11; ch173 s8; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "Yes or no per trigger, with the label used.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "Triggers he declares vs the label set.",
+     "human": "None; legal clearance is not checked."
+    },
+    "sent_back_by": "Trigger true with no label."
+   },
+   "tool_rule_reason": null,
+   "function": "SHIP",
+   "preparation": "A platform label, plus signed consent from every person on camera and a licence for every music track.",
+   "ingredient": "disclosure",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel36",
+   "name": "Slot",
+   "hired_role": "Social media manager",
+   "decided_by": "he decides",
+   "kind": "check",
+   "conditional": null,
+   "prompt": {
+    "role": "On which date, time and zone does it publish?",
+    "may_read": [
+     "Platform",
+     "Effort plan"
+    ],
+    "rule": "Exact slot with the zone named and no collision. The reading is taken at the same age every time. Cadence comes from capacity.",
+    "source": "MFM ch153 s2, s4; ch238 steps 2, 6; ch156 s7",
+    "basis": "book",
+    "output_shape": "Date, time, zone.",
+    "candidates": "Up to 3 free slots. Ceiling 3.",
+    "judged_by": {
+     "machine": "Collision; cadence; within the zone.",
+     "human": "None."
+    },
+    "sent_back_by": "Collision; slot before the plan can finish."
+   },
+   "tool_rule_reason": null,
+   "function": "SHIP",
+   "preparation": "Date, time and zone; the reading is taken at the same age every time.",
+   "ingredient": "slot",
+   "who_decides": "him"
+  },
+  {
+   "id": "reel37",
+   "name": "Test",
+   "hired_role": "Analyst",
+   "decided_by": "tool decides",
+   "kind": "check",
+   "conditional": null,
+   "prompt": {
+    "role": "Which one thing differs from his last reel, and what pass mark was set before publishing?",
+    "may_read": [
+     "Goal",
+     "Hook shape",
+     "Slot"
+    ],
+    "rule": "Change one element at a time (hook, length, caption style, topic, posting time). Pass mark and window set before publishing. Read at the same age every time. A difference inside the margin of error is noise.",
+    "source": "MFM ch173 s7, step 10; ch237 step 8; ch143 s9",
+    "basis": "book",
+    "output_shape": "Variable name, pass mark, window.",
+    "candidates": "1 variable. Ceiling 1.",
+    "judged_by": {
+     "machine": "Exactly one variable differs from the previous record; pass mark stamped before publish.",
+     "human": "None."
+    },
+    "sent_back_by": "Two variables; pass mark set after the result."
+   },
+   "tool_rule_reason": null,
+   "function": "MEASURE",
+   "preparation": "Compares retention (three-second pass, average seen) and actions per reel; the one variable is often hook shape, length or caption style.",
+   "ingredient": "test",
+   "who_decides": "tool"
+  }
+ ],
+ "steps_not_layers": [
+  "Grade: No source covers colour grading of video; ch166 covers stills. A rule would be mine, and the decision is not needed for a talking reel. Candidate layer if a product's true colour is shown.",
+  "Duration: Derived: speech window and words divided by his measured pace (ch168 s3; ch173 s3). Computed, not decided.",
+  "Word budget: Derived from speech window times measured words per second. The pace is a measurement step (ch168 s3).",
+  "Pace measurement: A measurement of his own reading rate on ten sentences (ch168 s3). Input, not a decision.",
+  "Claim ledger: A table output (ch151 s3 item 2; ch168 s8). It checks Proof, Supers, Post caption; it decides nothing.",
+  "Rights register: Consent for every person, licence for every track, visible third-party marks (ch156 s9; ch167 s4, s9; ch168 s8). A gate over Music, Look, Disclosure.",
+  "Safe zone and export: Derived from Platform: 9:16, frame rate, textless master kept (ch173 s4; ch171 steps 7, 9).",
+  "Shoot: The act of filming: no decision beyond layers R21 to R24.",
+  "Test play on the platform, sound off then on: Assembly check (ch173 step 9).",
+  "Approval: He is owner and approver; a standing rule, not a per-piece decision (ch153 s6; ch94 s9).",
+  "Hashtags: Standing brand rule in the app's gate (none allowed); not decided per piece.",
+  "Seven-day reading: Output computed from numbers entered; decision rule was fixed by Test (ch173 s7).",
+  "Learning-log row: Record keeping (ch173 step 10)."
+ ],
+ "order_by_goal": {
+  "unaware": "Hook line = PULL (names a situation); Bridge = BUILD; Turn = PAY OFF; Proof = PROVE; Close = ASK (small)",
+  "problem aware": "Hook line = PULL (their words); Bridge = BUILD (cost shown); Proof = PROVE (the fix); Turn = PAY OFF; Close = ASK",
+  "solution aware": "Hook line = PULL (why yours fits); Bridge = BUILD; Proof = PROVE; Turn = PAY OFF (the after); Close = ASK",
+  "product aware": "Hook line = PULL (the doubt, answered); Bridge = BUILD; Proof = PROVE (one answer per doubt, with evidence); Turn = PAY OFF; Close = ASK",
+  "most aware": "Hook line = PULL and ASK (offer and step); Proof = PROVE (short); Close = ASK; Bridge = omitted; Turn = omitted"
+ },
+ "thin": null,
+ "who_decides_counts": {
+  "tool": 4,
+  "him": 30,
+  "both": 3
+ },
+ "counts": {
+  "layers": 37,
+  "conditional": 1,
+  "judgement": 6,
+  "mixed": 19,
+  "check": 12
+ },
+ "book": "The Marketing Field Manual (Drive docx, modified 2026-12-12, 478 chapters). Cited MFM chNNN section.",
+ "note_on_independence": "Authored on its own terms. Compared with other types only by the pair report in index.json, which reports and does not merge."
+}
