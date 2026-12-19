@@ -1,0 +1,531 @@
+{
+ "file_version": "v0.4",
+ "built": "2026-12-16",
+ "piece_type": "X repost",
+ "platform": "",
+ "platform_name_in_research": "Repost",
+ "definition": "A layer takes one decision no other layer takes; carries a sourced rule (book, named external source with URL and date, or tool rule with reason); produces an output that can pass or fail.",
+ "function_vocabulary": {
+  "SET": "fix an input the other layers read",
+  "PULL": "stop the viewer and promise something",
+  "BUILD": "confirm and extend what the pull promised",
+  "DRAW": "make the viewer read or watch what matters underneath",
+  "PROVE": "give the evidence for the claim",
+  "PAY OFF": "close the gap the pull opened",
+  "ASK": "ask for the one next step",
+  "FRAME": "hold the elements in the kit's box",
+  "MAKE": "produce the material",
+  "SHIP": "put it out under the right label and time",
+  "MEASURE": "read the result against a pass mark set earlier"
+ },
+ "layers": [
+  {
+   "id": "XRP01",
+   "name": "Pillar",
+   "ingredient": "pillar",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "One pillar fixes what he is willing to stand behind.",
+   "prompt": {
+    "role": "Which of his pillars does this piece serve?",
+    "may_read": [],
+    "rule": "Exactly one pillar from the strategy statement.",
+    "source": "MFM ch152 s6; ch153 s2",
+    "basis": "book",
+    "output_shape": "Pillar id.",
+    "candidates": "His pillars. Ceiling: all.",
+    "judged_by": {
+     "machine": "Pillar exists in his record; one only.",
+     "human": "None."
+    },
+    "sent_back_by": "Two pillars; not in the record."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "XRP02",
+   "name": "Destination",
+   "ingredient": "destination",
+   "hired_role": "Community manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A X repost on X is read in a timeline of short items, so it competes with the item above it for one second.",
+   "prompt": {
+    "role": "Timeline, profile, or a reply thread?",
+    "may_read": [
+     "Pillar"
+    ],
+    "rule": "One surface. A post goes to the timeline and to followers; a reply joins an existing thread and inherits its audience; a quote post adds a comment to someone else's post.",
+    "source": "MFM ch235 s4; ch237 s7",
+    "basis": "book",
+    "output_shape": "Destination pick.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Pick made.",
+     "human": "Whether it is the right surface."
+    },
+    "sent_back_by": "No destination named."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "XRP03",
+   "name": "Goal",
+   "ingredient": "goal",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "No action; the post speaks for itself.",
+   "prompt": {
+    "role": "What should the viewer do next?",
+    "may_read": [
+     "Pillar",
+     "Destination"
+    ],
+    "rule": "No action asked; a repost informs his readers.",
+    "source": "MFM ch130 s6; ch173 s8",
+    "basis": "book",
+    "output_shape": "One sentence.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "One action; number traced to his record.",
+     "human": "None."
+    },
+    "sent_back_by": "Two actions; a number with no source."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "XRP04",
+   "name": "Reader",
+   "ingredient": "reader",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "His followers, who read the reposted words on his profile.",
+   "prompt": {
+    "role": "Who is it for, in what moment, how aware?",
+    "may_read": [
+     "Pillar",
+     "Goal",
+     "Destination"
+    ],
+    "rule": "One reader, by situation not age band, with awareness level. Evidence or 'unknown'.",
+    "source": "MFM ch136 steps 2, 3, 5; ch165 step 2",
+    "basis": "book",
+    "output_shape": "One line.",
+    "candidates": "Up to 3 saved readers. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "One reader; unknowns marked.",
+     "human": "Whether it is the right reader."
+    },
+    "sent_back_by": "Two readers; an unevidenced descriptor."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "XRP05",
+   "name": "Platform",
+   "ingredient": "platform",
+   "hired_role": "Social media manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "No original content; no specs apply.",
+   "prompt": {
+    "role": "What does X publish about reposts?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Destination"
+    ],
+    "rule": "A repost carries no original content and no specs apply.",
+    "source": "MFM ch171 step 2; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "Pick plus spec table; unpublished values print 'unknown'.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Each spec has a source URL and read date, or the word unknown.",
+     "human": "Whether the platform changed since the read date."
+    },
+    "sent_back_by": "A spec with no date; an ad-guide figure used as an organic rule."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "XRP06",
+   "name": "Language",
+   "ingredient": "language",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "The reposted post's language; his profile's language is not changed by it.",
+   "prompt": {
+    "role": "Which language, and which register?",
+    "may_read": [
+     "Reader",
+     "Platform"
+    ],
+    "rule": "One language. Arabic is written or spoken in the target variety, not translated from English; dialect or Modern Standard is named once. Mixed-direction lines are checked on the real output.",
+    "source": "MFM ch140 steps 1, 6; ch142 s6; https://www.w3.org/International/articles/inline-bidi-markup/",
+    "basis": "book + external",
+    "output_shape": "Language pick.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Script per text unit; bidi marks flagged.",
+     "human": "Whether the dialect reads natural. A native reader."
+    },
+    "sent_back_by": "A text unit in another script."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "XRP07",
+   "name": "Tone",
+   "ingredient": "tone",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Not his; the tone is the original author's, which is why the reason matters.",
+   "prompt": {
+    "role": "Which tone-map row applies?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language"
+    ],
+    "rule": "One row from the kit. Arabic: dialect for warm updates, Modern Standard for formal ones; mixed registers look careless.",
+    "source": "MFM ch83 steps 6, 7; ch140 step 3; ch237 s7",
+    "basis": "book",
+    "output_shape": "Row id with his two sample lines.",
+    "candidates": "Up to 3 rows. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Row exists in the kit; banned words and sentence cap checked.",
+     "human": "Whether the lines sound like the row."
+    },
+    "sent_back_by": "Banned word; over the sentence cap."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "XRP08",
+   "name": "Promise",
+   "ingredient": "promise",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "None of his own. The promise is the original post's.",
+   "prompt": {
+    "role": "What single thing does it promise?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Tone"
+    ],
+    "rule": "One promise, provable from his own evidence and keepable.",
+    "source": "MFM ch130 s3, step 5",
+    "basis": "book",
+    "output_shape": "One sentence plus evidence row.",
+    "candidates": "Up to 6 from his records (book: three to six).",
+    "judged_by": {
+     "machine": "One promise; evidence row present.",
+     "human": "Whether it is the best promise."
+    },
+    "sent_back_by": "Two promises; no evidence row."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "XRP09",
+   "name": "Arc",
+   "ingredient": "arc",
+   "hired_role": "Content strategist",
+   "decided_by": "tool proposes",
+   "kind": "mixed",
+   "function": "SET",
+   "conditional": "Naming functions and mapping them onto this type's parts is mine.",
+   "preparation": "None. A repost has no order to set.",
+   "prompt": {
+    "role": "In what order do the parts do their jobs?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Promise"
+    ],
+    "rule": "The awareness level allows certain skeletons: story, turn, proof; problem, cost, fix; before, after, bridge; question ladder; offer first. His reader's real question order beats a skeleton.",
+    "source": "MFM ch136 Diagram 3; ch138 s4, step 3; ch130 s6",
+    "basis": "book",
+    "output_shape": "Arc id plus a table: each part, its function, its position or 'omitted'.",
+    "candidates": "1 proposal plus 1 alternative. Ceiling 2 (tool rule).",
+    "judged_by": {
+     "machine": "Arc allowed for the awareness level; every part has a function or 'omitted'.",
+     "human": "Whether his reader's questions come in that order."
+    },
+    "sent_back_by": "Finished piece orders its parts differently from the arc."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "XRP10",
+   "name": "Repost decision",
+   "ingredient": "repost_decision",
+   "hired_role": "Community manager",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A repost puts someone else's words on his profile, where a visitor reads them as what he stands behind.",
+   "prompt": {
+    "role": "Why this post, and why now?",
+    "may_read": [
+     "Destination"
+    ],
+    "rule": "A repost carries no words of his own, so the reason is the only thing he adds. It is worth it when the post says something he would have written and his readers would not otherwise see it.",
+    "source": "MFM ch237 s7; ch464 s3",
+    "basis": "book",
+    "output_shape": "One sentence, or a written 'no'.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "A reason that survives being asked.",
+     "human": "Whether it is worth his profile."
+    },
+    "sent_back_by": "Reposting for volume."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "XRP11",
+   "name": "Hook shape",
+   "ingredient": "hook_shape",
+   "hired_role": "Creative director",
+   "decided_by": "tool decides",
+   "kind": "mixed",
+   "function": "PULL",
+   "conditional": "Using the book's shapes for this type is mine; the tool deciding the hook is his instruction.",
+   "preparation": "There is no hook of his to shape.",
+   "prompt": {
+    "role": "What shape does the opening take?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language",
+     "Tone",
+     "Promise",
+     "Arc"
+    ],
+    "rule": "No hook. The original post's opening is what readers see.",
+    "source": "MFM ch173 s2; ch136 Diagram 3; ch237 s3",
+    "basis": "book + tool rule",
+    "output_shape": "Not applicable.",
+    "candidates": "None.",
+    "judged_by": {
+     "machine": "A shape is recorded and its reason printed.",
+     "human": "Whether the opening has the shape; stranger test."
+    },
+    "sent_back_by": "The opening fails the stranger test; the pay-off never comes."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "XRP12",
+   "name": "Effort plan",
+   "ingredient": "effort",
+   "hired_role": "Producer",
+   "decided_by": "tool proposes",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Seconds; the cost is the reading behind the decision.",
+   "prompt": {
+    "role": "Can he make it in the hours he has?",
+    "may_read": [
+     "Repost decision"
+    ],
+    "rule": "Three-point estimate (optimistic + 4 x likely + pessimistic) / 6 per piece of work, with a reserve, against his logged hours. Reject the plan if it needs more.",
+    "source": "MFM ch153 s4, s5; ch156 s4",
+    "basis": "book",
+    "output_shape": "Hours estimate and hours available.",
+    "candidates": "1 plan.",
+    "judged_by": {
+     "machine": "Arithmetic against his logged hours.",
+     "human": "None."
+    },
+    "sent_back_by": "Estimate over his hours."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "XRP13",
+   "name": "Slot",
+   "ingredient": "slot",
+   "hired_role": "Social media manager",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "Within the life of the post; a repost after a week is archaeology.",
+   "prompt": {
+    "role": "When does it go out?",
+    "may_read": [
+     "Platform",
+     "Effort plan"
+    ],
+    "rule": "Exact slot with the time zone named. No same-hour collision. Cadence from capacity. Lunar-calendar events by period name only.",
+    "source": "MFM ch153 s2, s4, s8; ch238 steps 2, 6",
+    "basis": "book",
+    "output_shape": "Date, time, zone.",
+    "candidates": "Up to 3 free slots. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Collision; cadence against capacity.",
+     "human": "None."
+    },
+    "sent_back_by": "Collision."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "XRP14",
+   "name": "Result link",
+   "ingredient": "result_link",
+   "hired_role": "Analyst",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "Not measured; a repost has no result of its own.",
+   "prompt": {
+    "role": "How will a result be tied to this piece?",
+    "may_read": [
+     "Goal"
+    ],
+    "rule": "One countable link: a code, a message, a tagged address, or the source-of-customer question. Views are not a result.",
+    "source": "MFM ch173 s8; ch435 s3",
+    "basis": "book",
+    "output_shape": "One method.",
+    "candidates": "Up to 3 methods.",
+    "judged_by": {
+     "machine": "A method is chosen and its tag exists.",
+     "human": "None."
+    },
+    "sent_back_by": "No method chosen."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "XRP15",
+   "name": "Test",
+   "ingredient": "test",
+   "hired_role": "Analyst",
+   "decided_by": "tool decides",
+   "kind": "check",
+   "function": "MEASURE",
+   "conditional": null,
+   "preparation": "Not tested.",
+   "prompt": {
+    "role": "Which one thing differs from his last piece of this type?",
+    "may_read": [
+     "Goal",
+     "Hook shape",
+     "Slot"
+    ],
+    "rule": "No variable. A repost is not a piece with a pass mark.",
+    "source": "MFM ch237 s10; ch173 s7; ch143 s9",
+    "basis": "book",
+    "output_shape": "Variable, pass mark, window.",
+    "candidates": "1 variable.",
+    "judged_by": {
+     "machine": "Exactly one variable differs from the previous record; pass mark stamped before publishing.",
+     "human": "None."
+    },
+    "sent_back_by": "Two variables; pass mark set after the result."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "XRP16",
+   "name": "Disclosure",
+   "ingredient": "disclosure",
+   "hired_role": "Producer",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": "only when paid or generated material appears",
+   "preparation": "A paid partnership label where the original post is a partner's.",
+   "prompt": {
+    "role": "Does a paid or generated element need a label?",
+    "may_read": [
+     "Platform"
+    ],
+    "rule": "A paid partnership uses the platform's own label. Generated or AI-made material is labelled where the platform asks. Rights to a creator's work are stated in writing.",
+    "source": "MFM ch237 s11; ch156 s9; ch173 s8",
+    "basis": "book",
+    "output_shape": "Yes or no per trigger, with the label used.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "Triggers he declares against labels set.",
+     "human": "Legal clearance is not checked."
+    },
+    "sent_back_by": "A trigger is true and no label is set."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  }
+ ],
+ "steps_not_layers": [
+  "Read the original post and its author before reposting (ch167 s4).",
+  "Check it against his pillars, since it will sit on his profile (ch152 s6)."
+ ],
+ "order_by_goal": {
+  "unaware": "Repost only what explains a situation his readers are in.",
+  "problem aware": "Repost what names the cost well.",
+  "solution aware": "Repost what shows a method.",
+  "product aware": "Repost what answers the doubt.",
+  "most aware": "Repost the offer only when it is his own."
+ },
+ "thin": "Thin on purpose. A repost carries no original content, so there is nothing of his to design: one decision, whether to repost at all, and the reason. No platform specs apply and the book has no repost rule. One layer.",
+ "who_decides_counts": {
+  "tool": 2,
+  "him": 12,
+  "both": 2
+ },
+ "counts": {
+  "layers": 16,
+  "conditional": 3,
+  "judgement": 4,
+  "mixed": 2,
+  "check": 10
+ },
+ "book": "The Marketing Field Manual (Drive docx, modified 2026-12-12, 478 chapters). Cited MFM chNNN section.",
+ "note_on_independence": "Authored on its own terms. Compared with other types only by the pair report in index.json, which reports and does not merge."
+}

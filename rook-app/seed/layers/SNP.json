@@ -1,0 +1,624 @@
+{
+ "file_version": "v0.4",
+ "built": "2026-12-16",
+ "piece_type": "Snapchat snap",
+ "platform": "",
+ "platform_name_in_research": "Snap (photo or video)",
+ "definition": "A layer takes one decision no other layer takes; carries a sourced rule (book, named external source with URL and date, or tool rule with reason); produces an output that can pass or fail.",
+ "function_vocabulary": {
+  "SET": "fix an input the other layers read",
+  "PULL": "stop the viewer and promise something",
+  "BUILD": "confirm and extend what the pull promised",
+  "DRAW": "make the viewer read or watch what matters underneath",
+  "PROVE": "give the evidence for the claim",
+  "PAY OFF": "close the gap the pull opened",
+  "ASK": "ask for the one next step",
+  "FRAME": "hold the elements in the kit's box",
+  "MAKE": "produce the material",
+  "SHIP": "put it out under the right label and time",
+  "MEASURE": "read the result against a pass mark set earlier"
+ },
+ "layers": [
+  {
+   "id": "SNP01",
+   "name": "Pillar",
+   "ingredient": "pillar",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "One pillar fixes what the snap shows.",
+   "prompt": {
+    "role": "Which of his pillars does this piece serve?",
+    "may_read": [],
+    "rule": "Exactly one pillar from the strategy statement.",
+    "source": "MFM ch152 s6; ch153 s2",
+    "basis": "book",
+    "output_shape": "Pillar id.",
+    "candidates": "His pillars. Ceiling: all.",
+    "judged_by": {
+     "machine": "Pillar exists in his record; one only.",
+     "human": "None."
+    },
+    "sent_back_by": "Two pillars; not in the record."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SNP02",
+   "name": "Destination",
+   "ingredient": "destination",
+   "hired_role": "Community manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A Snapchat snap on Snapchat is watched once, full screen, by someone holding a thumb down, so the first frame and the timer carry it.",
+   "prompt": {
+    "role": "A story, Spotlight, or a direct snap?",
+    "may_read": [
+     "Pillar"
+    ],
+    "rule": "One surface per snap. A snap sent to friends is seen by them and disappears; a story is seen by whoever watches the story; Spotlight is shown to strangers. The surface decides the framing and the timer.",
+    "source": "MFM ch235 s4; ch237 s5",
+    "basis": "book",
+    "output_shape": "Destination pick.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Pick made.",
+     "human": "Whether it is the right surface."
+    },
+    "sent_back_by": "No destination named."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SNP03",
+   "name": "Goal",
+   "ingredient": "goal",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "One action, implied in the text on the snap.",
+   "prompt": {
+    "role": "What should the viewer do next?",
+    "may_read": [
+     "Pillar",
+     "Destination"
+    ],
+    "rule": "One small action: reply, or open what it points at.",
+    "source": "MFM ch130 s6; ch173 s8",
+    "basis": "book",
+    "output_shape": "One sentence.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "One action; number traced to his record.",
+     "human": "None."
+    },
+    "sent_back_by": "Two actions; a number with no source."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SNP04",
+   "name": "Reader",
+   "ingredient": "reader",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A friend or follower holding a thumb on the screen, who will let it go in seconds.",
+   "prompt": {
+    "role": "Who is it for, in what moment, how aware?",
+    "may_read": [
+     "Pillar",
+     "Goal",
+     "Destination"
+    ],
+    "rule": "One reader, by situation not age band, with awareness level. Evidence or 'unknown'.",
+    "source": "MFM ch136 steps 2, 3, 5; ch165 step 2",
+    "basis": "book",
+    "output_shape": "One line.",
+    "candidates": "Up to 3 saved readers. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "One reader; unknowns marked.",
+     "human": "Whether it is the right reader."
+    },
+    "sent_back_by": "Two readers; an unevidenced descriptor."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SNP05",
+   "name": "Platform",
+   "ingredient": "platform",
+   "hired_role": "Social media manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "9:16; video 5 to 60 seconds; 540 x 960 minimum.",
+   "prompt": {
+    "role": "What does Snapchat publish about snaps?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Destination"
+    ],
+    "rule": "9:16; video 5 to 60 seconds; 540 x 960 minimum for web upload; anything else is cropped to 9:16.",
+    "source": "MFM ch171 step 2; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "Pick plus spec table; unpublished values print 'unknown'.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Each spec has a source URL and read date, or the word unknown.",
+     "human": "Whether the platform changed since the read date."
+    },
+    "sent_back_by": "A spec with no date; an ad-guide figure used as an organic rule."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SNP06",
+   "name": "Language",
+   "ingredient": "language",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Words on the snap, in the register of a message to a friend.",
+   "prompt": {
+    "role": "Which language, and which register?",
+    "may_read": [
+     "Reader",
+     "Platform"
+    ],
+    "rule": "One language. Arabic is written or spoken in the target variety, not translated from English; dialect or Modern Standard is named once. Mixed-direction lines are checked on the real output.",
+    "source": "MFM ch140 steps 1, 6; ch142 s6; https://www.w3.org/International/articles/inline-bidi-markup/",
+    "basis": "book + external",
+    "output_shape": "Language pick.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Script per text unit; bidi marks flagged.",
+     "human": "Whether the dialect reads natural. A native reader."
+    },
+    "sent_back_by": "A text unit in another script."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SNP07",
+   "name": "Tone",
+   "ingredient": "tone",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "The tone of a snap is the tone of a message to one friend, even when it goes to a story.",
+   "prompt": {
+    "role": "Which tone-map row applies?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language"
+    ],
+    "rule": "One row from the kit. Arabic: dialect for warm updates, Modern Standard for formal ones; mixed registers look careless.",
+    "source": "MFM ch83 steps 6, 7; ch140 step 3; ch237 s7",
+    "basis": "book",
+    "output_shape": "Row id with his two sample lines.",
+    "candidates": "Up to 3 rows. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Row exists in the kit; banned words and sentence cap checked.",
+     "human": "Whether the lines sound like the row."
+    },
+    "sent_back_by": "Banned word; over the sentence cap."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SNP08",
+   "name": "Promise",
+   "ingredient": "promise",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "One promise, shown in one frame and said in a few words.",
+   "prompt": {
+    "role": "What single thing does it promise?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Tone"
+    ],
+    "rule": "One promise, provable from his own evidence and keepable.",
+    "source": "MFM ch130 s3, step 5",
+    "basis": "book",
+    "output_shape": "One sentence plus evidence row.",
+    "candidates": "Up to 6 from his records (book: three to six).",
+    "judged_by": {
+     "machine": "One promise; evidence row present.",
+     "human": "Whether it is the best promise."
+    },
+    "sent_back_by": "Two promises; no evidence row."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SNP09",
+   "name": "Arc",
+   "ingredient": "arc",
+   "hired_role": "Content strategist",
+   "decided_by": "tool proposes",
+   "kind": "mixed",
+   "function": "SET",
+   "conditional": "Naming functions and mapping them onto this type's parts is mine.",
+   "preparation": "One frame. There is no arc to order.",
+   "prompt": {
+    "role": "In what order do the parts do their jobs?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Promise"
+    ],
+    "rule": "The awareness level allows certain skeletons: story, turn, proof; problem, cost, fix; before, after, bridge; question ladder; offer first. His reader's real question order beats a skeleton.",
+    "source": "MFM ch136 Diagram 3; ch138 s4, step 3; ch130 s6",
+    "basis": "book",
+    "output_shape": "Arc id plus a table: each part, its function, its position or 'omitted'.",
+    "candidates": "1 proposal plus 1 alternative. Ceiling 2 (tool rule).",
+    "judged_by": {
+     "machine": "Arc allowed for the awareness level; every part has a function or 'omitted'.",
+     "human": "Whether his reader's questions come in that order."
+    },
+    "sent_back_by": "Finished piece orders its parts differently from the arc."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "SNP10",
+   "name": "Frame",
+   "ingredient": "frame",
+   "hired_role": "Photographer",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "MAKE",
+   "conditional": null,
+   "preparation": "A snap fills the whole screen and is held with a thumb, so anything at the edges is covered by the interface.",
+   "prompt": {
+    "role": "What fills the screen?",
+    "may_read": [
+     "Goal",
+     "Promise"
+    ],
+    "rule": "9:16, subject centred, text inside the safe area, checked on a phone at real size. Snapchat is 9:16 and crops anything else.",
+    "source": "MFM ch173 s4; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "Frame sketch or a test snap.",
+    "candidates": "1 frame.",
+    "judged_by": {
+     "machine": "9:16; text inside the safe area.",
+     "human": "Whether it reads in one look."
+    },
+    "sent_back_by": "Text under the interface."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SNP11",
+   "name": "Text on snap",
+   "ingredient": "text_on_snap",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "function": "BUILD",
+   "conditional": null,
+   "preparation": "The words sit on the picture and are read in one look before the snap moves on.",
+   "prompt": {
+    "role": "What words are on it?",
+    "may_read": [
+     "Frame",
+     "Language",
+     "Tone"
+    ],
+    "rule": "A few words, in his voice, readable over the picture with contrast checked. Snapchat publishes no caption limit, so his sentence cap applies.",
+    "source": "MFM ch237 s7; ch176 step 1; https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html",
+    "basis": "book + external",
+    "output_shape": "His text.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "Within his sentence cap; contrast passes.",
+     "human": "Whether it lands."
+    },
+    "sent_back_by": "A paragraph on a snap."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SNP12",
+   "name": "Hook shape",
+   "ingredient": "hook_shape",
+   "hired_role": "Creative director",
+   "decided_by": "tool decides",
+   "kind": "mixed",
+   "function": "PULL",
+   "conditional": "Using the book's shapes for this type is mine; the tool deciding the hook is his instruction.",
+   "preparation": "The frame is the pull; the shape names what it shows.",
+   "prompt": {
+    "role": "What shape does the opening take?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language",
+     "Tone",
+     "Promise",
+     "Arc"
+    ],
+    "rule": "One of six shapes, written for one frame and a few words.",
+    "source": "MFM ch173 s2; ch136 Diagram 3; ch237 s3",
+    "basis": "book + tool rule",
+    "output_shape": "Six shapes with reasons; one chosen.",
+    "candidates": "6, one chosen.",
+    "judged_by": {
+     "machine": "A shape is recorded and its reason printed.",
+     "human": "Whether the opening has the shape; stranger test."
+    },
+    "sent_back_by": "The opening fails the stranger test; the pay-off never comes."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "SNP13",
+   "name": "Timer",
+   "ingredient": "timer",
+   "hired_role": "Social media manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "A snap disappears on its timer or on a tap, so the length of the reading is the length of the piece.",
+   "prompt": {
+    "role": "How long does it stay?",
+    "may_read": [
+     "Frame",
+     "Destination"
+    ],
+    "rule": "The timer is set for how long the words need, not for habit. A snap that leaves before the text is read has said nothing.",
+    "source": "MFM ch237 s5; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "Seconds, with the reading time behind it.",
+    "candidates": "1 timer.",
+    "judged_by": {
+     "machine": "Reading time fits the timer.",
+     "human": "Whether it is long enough."
+    },
+    "sent_back_by": "A timer shorter than the sentence."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SNP14",
+   "name": "Recipient",
+   "ingredient": "recipient",
+   "hired_role": "Community manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A snap goes to whoever is chosen, and the choice is the whole audience decision.",
+   "prompt": {
+    "role": "Who is it sent to?",
+    "may_read": [
+     "Destination",
+     "Timer"
+    ],
+    "rule": "Named recipients or a story, chosen on purpose. A snap sent to everyone reaches the people who open it first, not the ones he meant.",
+    "source": "MFM ch235 s4; ch237 s5",
+    "basis": "book",
+    "output_shape": "Recipient list or 'story'.",
+    "candidates": "1 choice.",
+    "judged_by": {
+     "machine": "Recipients named or story chosen.",
+     "human": "Whether it is the right audience."
+    },
+    "sent_back_by": "Sending to all by default."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SNP15",
+   "name": "Effort plan",
+   "ingredient": "effort",
+   "hired_role": "Producer",
+   "decided_by": "tool proposes",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Minutes; the cost is deciding what is worth a snap.",
+   "prompt": {
+    "role": "Can he make it in the hours he has?",
+    "may_read": [
+     "Frame",
+     "Text on snap"
+    ],
+    "rule": "Three-point estimate (optimistic + 4 x likely + pessimistic) / 6 per piece of work, with a reserve, against his logged hours. Reject the plan if it needs more.",
+    "source": "MFM ch153 s4, s5; ch156 s4",
+    "basis": "book",
+    "output_shape": "Hours estimate and hours available.",
+    "candidates": "1 plan.",
+    "judged_by": {
+     "machine": "Arithmetic against his logged hours.",
+     "human": "None."
+    },
+    "sent_back_by": "Estimate over his hours."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "SNP16",
+   "name": "Slot",
+   "ingredient": "slot",
+   "hired_role": "Social media manager",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "A time when his people are on the app.",
+   "prompt": {
+    "role": "When does it go out?",
+    "may_read": [
+     "Platform",
+     "Effort plan"
+    ],
+    "rule": "Exact slot with the time zone named. No same-hour collision. Cadence from capacity. Lunar-calendar events by period name only.",
+    "source": "MFM ch153 s2, s4, s8; ch238 steps 2, 6",
+    "basis": "book",
+    "output_shape": "Date, time, zone.",
+    "candidates": "Up to 3 free slots. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Collision; cadence against capacity.",
+     "human": "None."
+    },
+    "sent_back_by": "Collision."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SNP17",
+   "name": "Result link",
+   "ingredient": "result_link",
+   "hired_role": "Analyst",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "Replies and screenshots read as signals, not results.",
+   "prompt": {
+    "role": "How will a result be tied to this piece?",
+    "may_read": [
+     "Goal"
+    ],
+    "rule": "One countable link: a code, a message, a tagged address, or the source-of-customer question. Views are not a result.",
+    "source": "MFM ch173 s8; ch435 s3",
+    "basis": "book",
+    "output_shape": "One method.",
+    "candidates": "Up to 3 methods.",
+    "judged_by": {
+     "machine": "A method is chosen and its tag exists.",
+     "human": "None."
+    },
+    "sent_back_by": "No method chosen."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "SNP18",
+   "name": "Test",
+   "ingredient": "test",
+   "hired_role": "Analyst",
+   "decided_by": "tool decides",
+   "kind": "check",
+   "function": "MEASURE",
+   "conditional": null,
+   "preparation": "Compares replies to his median snap.",
+   "prompt": {
+    "role": "Which one thing differs from his last piece of this type?",
+    "may_read": [
+     "Goal",
+     "Hook shape",
+     "Slot"
+    ],
+    "rule": "One change at a time: frame, text or time. Pass mark first.",
+    "source": "MFM ch237 s10; ch173 s7; ch143 s9",
+    "basis": "book",
+    "output_shape": "Variable, pass mark, window.",
+    "candidates": "1 variable.",
+    "judged_by": {
+     "machine": "Exactly one variable differs from the previous record; pass mark stamped before publishing.",
+     "human": "None."
+    },
+    "sent_back_by": "Two variables; pass mark set after the result."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "SNP19",
+   "name": "Disclosure",
+   "ingredient": "disclosure",
+   "hired_role": "Producer",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": "only when paid or generated material appears",
+   "preparation": "A paid partnership label where a partner is paid; a snap sent to friends carries no label field, so a paid snap goes out as a story ad instead.",
+   "prompt": {
+    "role": "Does a paid or generated element need a label?",
+    "may_read": [
+     "Platform"
+    ],
+    "rule": "A paid partnership uses the platform's own label. Generated or AI-made material is labelled where the platform asks. Rights to a creator's work are stated in writing.",
+    "source": "MFM ch237 s11; ch156 s9; ch173 s8",
+    "basis": "book",
+    "output_shape": "Yes or no per trigger, with the label used.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "Triggers he declares against labels set.",
+     "human": "Legal clearance is not checked."
+    },
+    "sent_back_by": "A trigger is true and no label is set."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  }
+ ],
+ "steps_not_layers": [
+  "Claim ledger over the text (ch151 s3).",
+  "Phone check at real size with the interface on top (ch237 s5)."
+ ],
+ "order_by_goal": {
+  "unaware": "The frame shows the moment.",
+  "problem aware": "The frame shows the cost.",
+  "solution aware": "The frame shows the after.",
+  "product aware": "The frame answers the doubt.",
+  "most aware": "The frame shows the offer."
+ },
+ "thin": null,
+ "who_decides_counts": {
+  "tool": 2,
+  "him": 15,
+  "both": 2
+ },
+ "counts": {
+  "layers": 19,
+  "conditional": 3,
+  "judgement": 3,
+  "mixed": 4,
+  "check": 12
+ },
+ "book": "The Marketing Field Manual (Drive docx, modified 2026-12-12, 478 chapters). Cited MFM chNNN section.",
+ "note_on_independence": "Authored on its own terms. Compared with other types only by the pair report in index.json, which reports and does not merge."
+}

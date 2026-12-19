@@ -1,0 +1,14 @@
+{"kind": "piece", "pid": "r-1", "published": true, "platform": "instagram", "topic": "", "ts": "2026-12-01 20:00"}
+{"kind": "piece", "pid": "r-2", "published": true, "platform": "instagram", "topic": "", "ts": "2026-12-02 20:00"}
+{"kind": "piece", "pid": "r-3", "published": true, "platform": "instagram", "topic": "", "ts": "2026-12-03 20:00"}
+{"kind": "piece", "pid": "r-4", "published": true, "platform": "instagram", "topic": "", "ts": "2026-12-04 20:00"}
+{"kind": "piece", "pid": "r-5", "published": true, "platform": "instagram", "topic": "", "ts": "2026-12-05 20:00"}
+{"kind": "piece_reading", "pid": "r-1", "platform": "instagram", "source": "https://www.instagram.com/p/r-1/", "date": "2026-12-01", "reach": 900.0, "engagement": 20.0, "likes": 60.0, "comments": 4.0, "shares": 2.0, "saves": 9.0, "ts": "2026-12-16 14:27"}
+{"kind": "piece_reading", "pid": "r-2", "platform": "instagram", "source": "https://www.instagram.com/p/r-2/", "date": "2026-12-02", "reach": 1000.0, "engagement": 25.0, "likes": 66.0, "comments": 5.0, "shares": 3.0, "saves": 11.0, "ts": "2026-12-16 14:27"}
+{"kind": "piece_reading", "pid": "r-3", "platform": "instagram", "source": "https://www.instagram.com/p/r-3/", "date": "2026-12-03", "reach": 1100.0, "engagement": 28.0, "likes": 70.0, "comments": 6.0, "shares": 3.0, "saves": 12.0, "ts": "2026-12-16 14:27"}
+{"kind": "piece_reading", "pid": "r-4", "platform": "instagram", "source": "https://www.instagram.com/p/r-4/", "date": "2026-12-04", "reach": 1250.0, "engagement": 33.0, "likes": 79.0, "comments": 7.0, "shares": 4.0, "saves": 14.0, "ts": "2026-12-16 14:27"}
+{"kind": "piece_reading", "pid": "r-5", "platform": "instagram", "source": "https://www.instagram.com/p/r-5/insights", "date": "2026-12-05", "reach": 1400.0, "engagement": 38.0, "likes": 86.0, "comments": 8.0, "shares": 5.0, "saves": 16.0, "ts": "2026-12-16 14:27"}
+{"kind": "piece_reading", "pid": "r-4", "platform": "instagram", "source": "https://www.instagram.com/p/r-4b/", "date": "2026-12-06", "reach": 1300.0, "ts": "2026-12-16 14:27"}
+{"kind": "read", "result": "nothing on", "platforms": [], "ts": "2026-12-16 14:44"}
+{"kind": "piece", "pid": "p261216150528b004", "pillar": "٠١", "topic": "t1", "shape": "post", "identity": "personal", "published": true, "flags": [], "unchecked": [{"rule": "L2", "needs": "the mark file, or the surface itself"}, {"rule": "L3", "needs": "the colours you used"}, {"rule": "L9", "needs": "a report page"}, {"rule": "L10", "needs": "the photo"}], "ts": "2026-12-16 15:05"}
+{"kind": "reading", "strangers": 1, "repeats": 0, "ts": "2026-12-16 15:08"}

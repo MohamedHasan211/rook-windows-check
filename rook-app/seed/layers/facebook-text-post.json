@@ -1,0 +1,905 @@
+{
+ "file_version": "v0.4",
+ "built": "2026-12-16",
+ "piece_type": "Facebook text post",
+ "platform": "Facebook",
+ "platform_name_in_research": "Text post (status update)",
+ "definition": "A layer takes one decision no other layer takes; carries a sourced rule (book, named external source with URL and date, or tool rule with reason); produces an output that can pass or fail.",
+ "function_vocabulary": {
+  "SET": "fix an input the other layers read",
+  "PULL": "stop the viewer and promise something",
+  "BUILD": "confirm and extend what the pull promised",
+  "DRAW": "make the viewer read or watch what matters underneath",
+  "PROVE": "give the evidence for the claim",
+  "PAY OFF": "close the gap the pull opened",
+  "ASK": "ask for the one next step",
+  "FRAME": "hold the elements in the kit's box",
+  "MAKE": "produce the material",
+  "SHIP": "put it out under the right label and time",
+  "MEASURE": "read the result against a pass mark set earlier"
+ },
+ "layers": [
+  {
+   "id": "facebook-text-post01",
+   "name": "Pillar",
+   "ingredient": "pillar",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "On Facebook the pillar also names which audience the post is for, because a page's reach depends on how its followers respond; the pillar is checked once against the record.",
+   "prompt": {
+    "role": "Which of his pillars does this Facebook post serve?",
+    "may_read": [],
+    "rule": "Exactly one pillar from the strategy statement.",
+    "source": "MFM ch152 s6; ch153 s2",
+    "basis": "book",
+    "output_shape": "Pillar id.",
+    "candidates": "His pillars.",
+    "judged_by": {
+     "machine": "Pillar exists; one only.",
+     "human": "None."
+    },
+    "sent_back_by": "Two pillars."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post02",
+   "name": "Destination",
+   "ingredient": "destination",
+   "hired_role": "Community manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Facebook alone of the three wave-one platforms hosts pages, groups and profiles under one login, so the destination changes who reads and what is allowed.",
+   "prompt": {
+    "role": "Is it posted to a page, a group or a profile?",
+    "may_read": [
+     "Pillar"
+    ],
+    "rule": "One destination. A page relies on the follower feed; a group has its own members and rules; a profile reaches friends. Group rules are read before writing and listed; no source for group rules was read, so that list is his.",
+    "source": "MFM ch235 s4; ch435 s6",
+    "basis": "book",
+    "output_shape": "Destination pick plus, for a group, its rule list.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Destination picked; group rules present if group.",
+     "human": "Whether the group's rules are complete."
+    },
+    "sent_back_by": "Group post with no rule list."
+   },
+   "tool_rule_reason": "Group-rule handling is a tool rule; the book names groups but no rule-reading method.",
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post03",
+   "name": "Goal",
+   "ingredient": "goal",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "On Facebook a comment on the page or in a group, or a message to the page, is the visible response. A text post cannot count reads, so the goal must be one the platform shows.",
+   "prompt": {
+    "role": "What should a reader do after reading?",
+    "may_read": [
+     "Pillar",
+     "Destination"
+    ],
+    "rule": "One action. A text post suits an argument, so the goal is a comment, a message, a save or a visit. A number only from his record.",
+    "source": "MFM ch237 s7; ch130 step 1",
+    "basis": "book",
+    "output_shape": "One sentence.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "One action; number traced.",
+     "human": "None."
+    },
+    "sent_back_by": "Two actions."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post04",
+   "name": "Reader",
+   "ingredient": "reader",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A neighbour or community member reading in a follower feed between other posts, often on a phone.",
+   "prompt": {
+    "role": "Who reads it, in what moment, how aware?",
+    "may_read": [
+     "Pillar",
+     "Goal",
+     "Destination"
+    ],
+    "rule": "One reader, by situation, with awareness level. Evidence or 'unknown'. Facebook suits local businesses, community groups and events.",
+    "source": "MFM ch136 steps 2, 3, 5; ch235 s4",
+    "basis": "book",
+    "output_shape": "One line.",
+    "candidates": "Up to 3 saved readers.",
+    "judged_by": {
+     "machine": "One reader; unknowns marked.",
+     "human": "Right reader or not."
+    },
+    "sent_back_by": "Two readers."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post05",
+   "name": "Platform",
+   "ingredient": "platform",
+   "hired_role": "Social media manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A Facebook text post has no ratio, duration or file. The only specs are the limit and the cut point, and Facebook publishes neither for organic posts.",
+   "prompt": {
+    "role": "What does Facebook publish about text posts?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Destination"
+    ],
+    "rule": "Facebook publishes no organic post character limit: the 63,206 figure is on no Meta page. The point where the feed cuts a post behind 'see more' is not published either. Where a figure is unpublished the tool prints 'unknown'. Ad-placement numbers (primary text 50 to 150 characters) are not organic rules and are never used for a post.",
+    "source": "MFM ch237 s7; ch171 step 2; platform spec research, official platform pages, read 2026-12-16 (not re-read by me); https://www.facebook.com/business/ads-guide/image/facebook-feed",
+    "basis": "book + platform docs",
+    "output_shape": "Pick plus spec table showing 'unknown' where nothing is published.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Each spec has a source and date or the word unknown.",
+     "human": "Whether Facebook changed."
+    },
+    "sent_back_by": "A number from an ad guide used as a post limit."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post06",
+   "name": "Language",
+   "ingredient": "language",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Every paragraph is one script; the mixed-direction check is made on the phone's Facebook view, not in the editor.",
+   "prompt": {
+    "role": "Which language is it written in?",
+    "may_read": [
+     "Reader",
+     "Platform"
+    ],
+    "rule": "One language per post. Arabic is written in the target variety, not translated from English. Latin brand names and digits inside Arabic lines are checked on a phone.",
+    "source": "MFM ch140 steps 1, 6; ch142 s6; https://www.w3.org/International/articles/inline-bidi-markup/",
+    "basis": "book + external",
+    "output_shape": "Language pick.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Script per paragraph; bidi marks.",
+     "human": "Dialect natural or not."
+    },
+    "sent_back_by": "A paragraph in another script."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post07",
+   "name": "Tone",
+   "ingredient": "tone",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A Facebook post to a community reads warm. The row is chosen for a neighbour and held in every paragraph.",
+   "prompt": {
+    "role": "Which tone-map row?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language"
+    ],
+    "rule": "One row from the kit. Arabic: dialect for warm updates, Modern Standard for formal ones. Mixed registers in one post look careless.",
+    "source": "MFM ch83 steps 6, 7; ch237 s7; ch140 step 3",
+    "basis": "book",
+    "output_shape": "Row id with his sample lines.",
+    "candidates": "Up to 3 rows.",
+    "judged_by": {
+     "machine": "Row exists; banned words; sentence cap.",
+     "human": "Sounds like the row or not."
+    },
+    "sent_back_by": "Banned word."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post08",
+   "name": "Promise",
+   "ingredient": "promise",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A claim a neighbour can check against what they know, because the feed is read by people close to the subject.",
+   "prompt": {
+    "role": "What single claim does the post make?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Tone"
+    ],
+    "rule": "One claim, provable from his evidence; the first line will carry it.",
+    "source": "MFM ch130 s3, step 5; ch237 s7",
+    "basis": "book",
+    "output_shape": "One sentence plus evidence row.",
+    "candidates": "Up to 6 from his records.",
+    "judged_by": {
+     "machine": "One claim; evidence.",
+     "human": "Best claim or not."
+    },
+    "sent_back_by": "Two claims."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post09",
+   "name": "Form",
+   "ingredient": "form",
+   "hired_role": "Editor",
+   "decided_by": "tool proposes",
+   "kind": "mixed",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Facebook readers meet stories from people they know, so a short story is common in a community feed. The choice is made from awareness, not habit.",
+   "prompt": {
+    "role": "Argument or short story with a turn?",
+    "may_read": [
+     "Reader",
+     "Promise"
+    ],
+    "rule": "Text suits arguing: claim, proof, what it means, a question. A short story with a turn also works: what happened, what went wrong, what changed. An unaware reader needs a situation; a most-aware one wants the answer first.",
+    "source": "MFM ch237 s1, s7; ch138 s3",
+    "basis": "book",
+    "output_shape": "Form pick plus reason.",
+    "candidates": "1 plus 1. Ceiling 2 (tool rule).",
+    "judged_by": {
+     "machine": "Form recorded; reason printed.",
+     "human": "Fit with claim."
+    },
+    "sent_back_by": "Body does not follow the form."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "facebook-text-post10",
+   "name": "Arc",
+   "ingredient": "arc",
+   "hired_role": "Content strategist",
+   "decided_by": "tool proposes",
+   "kind": "mixed",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "The arc is the order of paragraphs down one column, the first paragraph visible alone.",
+   "prompt": {
+    "role": "In which order do the paragraphs do their jobs?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Promise",
+     "Form"
+    ],
+    "rule": "The awareness level allows certain skeletons: story, turn, proof; problem, agitation, solution; before, after, bridge; question ladder; inverted pyramid for announcements. His reader's real question order beats the skeleton.",
+    "source": "MFM ch136 Diagram 3; ch138 s4, step 3; ch130 s6",
+    "basis": "book",
+    "output_shape": "Arc id plus table paragraph to function.",
+    "candidates": "1 plus 1.",
+    "judged_by": {
+     "machine": "Arc allowed; each paragraph layer has a function or 'omitted'.",
+     "human": "His reader's question order."
+    },
+    "sent_back_by": "Paragraphs out of order."
+   },
+   "tool_rule_reason": "Naming functions and mapping them to paragraphs is mine.",
+   "who_decides": "both"
+  },
+  {
+   "id": "facebook-text-post11",
+   "name": "Effort plan",
+   "ingredient": "effort",
+   "hired_role": "Producer",
+   "decided_by": "tool proposes",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Hours for drafting and three reading passes on a Facebook post. Nothing is shot or designed.",
+   "prompt": {
+    "role": "Can he write and edit it in his hours?",
+    "may_read": [
+     "Form"
+    ],
+    "rule": "Three-point estimate for four separate passes, against logged hours.",
+    "source": "MFM ch153 s4, s5; ch142 s1",
+    "basis": "book",
+    "output_shape": "Hours estimate.",
+    "candidates": "1 plan.",
+    "judged_by": {
+     "machine": "Arithmetic.",
+     "human": "None."
+    },
+    "sent_back_by": "Over his hours."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "facebook-text-post12",
+   "name": "Hook shape",
+   "ingredient": "hook_shape",
+   "hired_role": "Creative director",
+   "decided_by": "tool decides",
+   "kind": "mixed",
+   "function": "PULL",
+   "conditional": null,
+   "preparation": "A shape for a line that may be the only line the follower sees before 'see more'.",
+   "prompt": {
+    "role": "What shape does the opening take?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language",
+     "Tone",
+     "Promise",
+     "Form",
+     "Arc"
+    ],
+    "rule": "One shape from the awareness row: a situation they recognise; their words and the cost; why yours fits; the doubt answered; the offer. No greeting, no announcement.",
+    "source": "MFM ch136 Diagram 3; ch138 s3",
+    "basis": "book",
+    "output_shape": "Five shapes with reasons, none worded; one chosen.",
+    "candidates": "5, one chosen.",
+    "judged_by": {
+     "machine": "Shape recorded.",
+     "human": "Whether the line has it."
+    },
+    "sent_back_by": "Fails the cold-reader check."
+   },
+   "tool_rule_reason": "Offering Diagram 3's rows as hook shapes is mine.",
+   "who_decides": "tool"
+  },
+  {
+   "id": "facebook-text-post13",
+   "name": "First line",
+   "ingredient": "pull_line",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "function": "PULL",
+   "conditional": null,
+   "preparation": "One sentence for a feed that truncates at an unknown point; written to survive the earliest plausible cut.",
+   "prompt": {
+    "role": "What is the first line?",
+    "may_read": [
+     "Language",
+     "Tone",
+     "Promise",
+     "Hook shape"
+    ],
+    "rule": "Carries the claim and shape alone. Never 'pleased to announce' or company history. The cut position is unpublished, so the line must stand without the next.",
+    "source": "MFM ch237 s7; ch138 s3; ch142 s7",
+    "basis": "book",
+    "output_shape": "His line; verdict.",
+    "candidates": "0 from the tool. 3 variants judged.",
+    "judged_by": {
+     "machine": "Banned openers; script; numbers traced.",
+     "human": "Whether it stops the scroll."
+    },
+    "sent_back_by": "Opener on the list."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post14",
+   "name": "Proof",
+   "ingredient": "proof",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "function": "PROVE",
+   "conditional": null,
+   "preparation": "A short paragraph of two to four sentences with one number, placed second.",
+   "prompt": {
+    "role": "What evidence backs it?",
+    "may_read": [
+     "Promise",
+     "First line",
+     "Language",
+     "Tone"
+    ],
+    "rule": "One paragraph, one figure, within two sentences of the claim; a ledger row for each claim.",
+    "source": "MFM ch138 s5, s8; ch151 s3 item 2",
+    "basis": "book",
+    "output_shape": "His paragraph.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "Figure traced; sentences per paragraph.",
+     "human": "Proves it or not."
+    },
+    "sent_back_by": "Figure not in record."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post15",
+   "name": "Meaning",
+   "ingredient": "meaning",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "judgement",
+   "function": "BUILD",
+   "conditional": "argument form only",
+   "preparation": "A paragraph in reasoning words, because a community reader weighs it against what they know.",
+   "prompt": {
+    "role": "What does it mean for this reader?",
+    "may_read": [
+     "Promise",
+     "Proof",
+     "Reader"
+    ],
+    "rule": "Argument form only. One paragraph linking the proof to the reader's situation with reasons.",
+    "source": "MFM ch237 s7; ch138 s8",
+    "basis": "book",
+    "output_shape": "His paragraph.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "One paragraph; one idea.",
+     "human": "Connects or not."
+    },
+    "sent_back_by": "Two ideas."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post16",
+   "name": "Scene",
+   "ingredient": "scene",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "judgement",
+   "function": "BUILD",
+   "conditional": "story form only",
+   "preparation": "A scene short enough to sit above one 'see more' fold in the Facebook feed, told in the first person.",
+   "prompt": {
+    "role": "What happened?",
+    "may_read": [
+     "Reader",
+     "Promise"
+    ],
+    "rule": "Story form only. One concrete scene with a stake, first person.",
+    "source": "MFM ch237 s7",
+    "basis": "book",
+    "output_shape": "His paragraph.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "Concrete nouns present.",
+     "human": "Concrete or not."
+    },
+    "sent_back_by": "Abstract."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post17",
+   "name": "Turn",
+   "ingredient": "payoff",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "judgement",
+   "function": "PAY OFF",
+   "conditional": "story form only",
+   "preparation": "One spotlight sentence on its own line inside a Facebook post, read in the feed with no timing.",
+   "prompt": {
+    "role": "What changed?",
+    "may_read": [
+     "First line",
+     "Scene"
+    ],
+    "rule": "Story form only. A single-sentence paragraph; it pays off the first line.",
+    "source": "MFM ch237 s7; ch138 s5",
+    "basis": "book",
+    "output_shape": "His sentence.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "One sentence.",
+     "human": "Pays off or not."
+    },
+    "sent_back_by": "Gap open."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post18",
+   "name": "Paragraphing",
+   "ingredient": "paragraphing",
+   "hired_role": "Editor",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "FRAME",
+   "conditional": null,
+   "preparation": "Facebook's phone view is narrow, so a wall of text appears early. Breaks and blank lines are the only layout a post has.",
+   "prompt": {
+    "role": "Where do the breaks fall?",
+    "may_read": [
+     "Arc",
+     "Proof",
+     "Meaning",
+     "Scene",
+     "Turn"
+    ],
+    "rule": "One idea per paragraph, topic sentence first; two to four short sentences; none taller than a phone screen; one-sentence paragraphs only for the turn, the price or the guarantee.",
+    "source": "MFM ch138 s5",
+    "basis": "book",
+    "output_shape": "Text with breaks.",
+    "candidates": "1 from his text.",
+    "judged_by": {
+     "machine": "Sentences per paragraph; characters per paragraph.",
+     "human": "Feel."
+    },
+    "sent_back_by": "A wall of text."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post19",
+   "name": "Cut",
+   "ingredient": "cut",
+   "hired_role": "Editor",
+   "decided_by": "he decides",
+   "kind": "mixed",
+   "function": "MAKE",
+   "conditional": null,
+   "preparation": "A shorter Facebook text with the same facts, made before polish. The limit is the follower's patience, since Facebook publishes no length limit.",
+   "prompt": {
+    "role": "What is removed?",
+    "may_read": [
+     "Paragraphing",
+     "Promise"
+    ],
+    "rule": "Cut first, clarify second, proof last, as separate passes. Fact count must not fall.",
+    "source": "MFM ch142 s1, s2, steps 2, 3",
+    "basis": "book",
+    "output_shape": "Cut text plus deleted list.",
+    "candidates": "1.",
+    "judged_by": {
+     "machine": "Word counts; fact count equals his list.",
+     "human": "Needed or not."
+    },
+    "sent_back_by": "Fact count fell."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post20",
+   "name": "Clarity edit",
+   "ingredient": "clarity",
+   "hired_role": "Editor",
+   "decided_by": "he decides",
+   "kind": "judgement",
+   "function": "MAKE",
+   "conditional": null,
+   "preparation": "One pass of sentence changes for a reader who skims.",
+   "prompt": {
+    "role": "Which sentences are rewritten?",
+    "may_read": [
+     "Cut",
+     "Reader",
+     "Tone"
+    ],
+    "rule": "Replace nominalisations; define or replace unknown terms; replace empty adjectives by facts. Arabic dialect is edited with a house spelling list and a reader of that dialect.",
+    "source": "MFM ch142 s3, step 4, veterans 6",
+    "basis": "book",
+    "output_shape": "Revised text plus change list.",
+    "candidates": "1.",
+    "judged_by": {
+     "machine": "Adjective list; sentence length.",
+     "human": "Three readers restate the point."
+    },
+    "sent_back_by": "Two of three miss it."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post21",
+   "name": "Close",
+   "ingredient": "ask",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "check",
+   "function": "ASK",
+   "conditional": null,
+   "preparation": "The last line of a Facebook post, read after the scroll. The cheap reply on a page or in a group is a comment, and a message to the page is the next step.",
+   "prompt": {
+    "role": "What is the one next step?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "First line"
+    ],
+    "rule": "One action equal to the Goal's. A closing question only if it can be answered in a follow-up.",
+    "source": "MFM ch237 s7; ch130 s6",
+    "basis": "book",
+    "output_shape": "His line.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "One action.",
+     "human": "None."
+    },
+    "sent_back_by": "Two asks."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post22",
+   "name": "Link placement",
+   "ingredient": "link",
+   "hired_role": "Social media manager",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": "only when the post links out",
+   "preparation": "A bare address inside a Facebook post, or placed in the first comment. Facebook publishes no rule on which reaches more, so it is tested.",
+   "prompt": {
+    "role": "Link in the post, in a comment, or none?",
+    "may_read": [
+     "Goal",
+     "Platform"
+    ],
+    "rule": "Whether an outside link lowers reach is disputed and unpublished, so it is a test variable, one change at a time. A link is tagged.",
+    "source": "MFM ch237 s7, s10; ch173 s8",
+    "basis": "book",
+    "output_shape": "One placement.",
+    "candidates": "3.",
+    "judged_by": {
+     "machine": "Tag present.",
+     "human": "None."
+    },
+    "sent_back_by": "Untagged."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post23",
+   "name": "Attached image",
+   "ingredient": "attached_image",
+   "hired_role": "Art director",
+   "decided_by": "he decides",
+   "kind": "judgement",
+   "function": "FRAME",
+   "conditional": "only when an image is attached",
+   "preparation": "A photo beside a Facebook text post, often a local scene a neighbour recognises, which adds a fact the words do not carry.",
+   "prompt": {
+    "role": "Is a plain image attached?",
+    "may_read": [
+     "Promise"
+    ],
+    "rule": "At most a plain image, with no text the post depends on.",
+    "source": "MFM ch237 s7; ch182 step 4",
+    "basis": "book",
+    "output_shape": "Image or none.",
+    "candidates": "Up to 3.",
+    "judged_by": {
+     "machine": "No burned-in text.",
+     "human": "Adds anything or not."
+    },
+    "sent_back_by": "Image carries the claim."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post24",
+   "name": "Alt text",
+   "ingredient": "alt_text",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": "only when an image is attached",
+   "preparation": "One description for the single image beside a Facebook text post. Facebook's own alt-text field was not read, so the text travels with the post file.",
+   "prompt": {
+    "role": "What does a non-seeing reader get?",
+    "may_read": [
+     "Attached image"
+    ],
+    "rule": "Describe what a sighted reader gets; repeat words in it; not 'image of'; not a file name.",
+    "source": "MFM ch182 s5; https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
+    "basis": "book + external",
+    "output_shape": "His text.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "Not a file name.",
+     "human": "Equivalent or not."
+    },
+    "sent_back_by": "Starts 'image of'."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post25",
+   "name": "Slot",
+   "ingredient": "slot",
+   "hired_role": "Social media manager",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "One date, time, zone; local audience hours are his own record, not a Facebook figure.",
+   "prompt": {
+    "role": "When does it go out?",
+    "may_read": [
+     "Platform",
+     "Effort plan"
+    ],
+    "rule": "Exact slot with zone; no same-hour collision; cadence from capacity; lunar dates by period name.",
+    "source": "MFM ch153 s2, s4; ch238",
+    "basis": "book",
+    "output_shape": "Date, time, zone.",
+    "candidates": "3.",
+    "judged_by": {
+     "machine": "Collision.",
+     "human": "None."
+    },
+    "sent_back_by": "Collision."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post26",
+   "name": "Result link",
+   "ingredient": "result_link",
+   "hired_role": "Analyst",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "On Facebook the response arrives as a comment on the page or a Messenger message. Each is logged by hand with the post.",
+   "prompt": {
+    "role": "How is a result tied to this post?",
+    "may_read": [
+     "Goal"
+    ],
+    "rule": "One countable link: tagged address, code, message link, source-of-customer question. Many small sellers take orders in direct messages.",
+    "source": "MFM ch173 s8; ch435 s3; ch235 s4",
+    "basis": "book",
+    "output_shape": "One method.",
+    "candidates": "3.",
+    "judged_by": {
+     "machine": "Method chosen.",
+     "human": "None."
+    },
+    "sent_back_by": "None."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "facebook-text-post27",
+   "name": "Test",
+   "ingredient": "test",
+   "hired_role": "Analyst",
+   "decided_by": "tool decides",
+   "kind": "check",
+   "function": "MEASURE",
+   "conditional": null,
+   "preparation": "Compares comments and Messenger messages per Facebook post, holding the destination (page or group) constant between pairs.",
+   "prompt": {
+    "role": "Which one thing differs from his last Facebook text post?",
+    "may_read": [
+     "Goal",
+     "Hook shape",
+     "Slot"
+    ],
+    "rule": "One change: first-line shape, length, link placement, time. Pass mark first. Medians; four pairs.",
+    "source": "MFM ch237 s10; ch143 s9",
+    "basis": "book",
+    "output_shape": "Variable, mark, window.",
+    "candidates": "1.",
+    "judged_by": {
+     "machine": "One variable differs.",
+     "human": "None."
+    },
+    "sent_back_by": "Two variables."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "facebook-text-post28",
+   "name": "Disclosure",
+   "ingredient": "disclosure",
+   "hired_role": "Producer",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": "only when paid or generated material appears",
+   "preparation": "A branded-content label on a Facebook post. The label field was not read, so the rule is the tool's, with a line in the text as the fallback.",
+   "prompt": {
+    "role": "Does a paid or generated element need a label?",
+    "may_read": [
+     "Platform"
+    ],
+    "rule": "Paid partnership label; generated material labelled where Facebook asks.",
+    "source": "MFM ch237 s11",
+    "basis": "book",
+    "output_shape": "Yes or no.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "Trigger vs label.",
+     "human": "Legal not checked."
+    },
+    "sent_back_by": "Trigger, no label."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  }
+ ],
+ "steps_not_layers": [
+  "Claim ledger over Proof and Meaning (ch151 s3 item 2).",
+  "Proof pass: numbers, spelling, house list, Arabic points, mixed-script lines on a phone, then version freeze (ch142 s1, s5, s6).",
+  "Length: derived from the cut; Facebook publishes no limit or cut point, so no number is set.",
+  "Hashtags: standing brand rule.",
+  "Cold-reader test as assembly check (ch136 Diagram 4)."
+ ],
+ "order_by_goal": {
+  "unaware": "First line names a situation; Scene; Turn; Proof; Close (small).",
+  "problem aware": "First line in their words; Meaning shows the cost; Proof is the fix; Close.",
+  "solution aware": "First line says why yours fits; Meaning shows the after; Proof; Close.",
+  "product aware": "First line answers the doubt; Proof per answer; Close.",
+  "most aware": "First line states the offer and step; Proof short; Close."
+ },
+ "thin": null,
+ "who_decides_counts": {
+  "tool": 2,
+  "him": 23,
+  "both": 3
+ },
+ "counts": {
+  "layers": 28,
+  "conditional": 7,
+  "judgement": 8,
+  "mixed": 6,
+  "check": 14
+ },
+ "book": "The Marketing Field Manual (Drive docx, modified 2026-12-12, 478 chapters). Cited MFM chNNN section.",
+ "note_on_independence": "Authored on its own terms. Compared with other types only by the pair report in index.json, which reports and does not merge."
+}

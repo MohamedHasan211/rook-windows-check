@@ -1,0 +1,775 @@
+{
+ "file_version": "v0.4",
+ "built": "2026-12-16",
+ "piece_type": "Facebook event",
+ "platform": "Facebook",
+ "platform_name_in_research": "Event",
+ "definition": "A layer takes one decision no other layer takes; carries a sourced rule (book, named external source with URL and date, or tool rule with reason); produces an output that can pass or fail.",
+ "function_vocabulary": {
+  "SET": "fix an input the other layers read",
+  "PULL": "stop the viewer and promise something",
+  "BUILD": "confirm and extend what the pull promised",
+  "DRAW": "make the viewer read or watch what matters underneath",
+  "PROVE": "give the evidence for the claim",
+  "PAY OFF": "close the gap the pull opened",
+  "ASK": "ask for the one next step",
+  "FRAME": "hold the elements in the kit's box",
+  "MAKE": "produce the material",
+  "SHIP": "put it out under the right label and time",
+  "MEASURE": "read the result against a pass mark set earlier"
+ },
+ "layers": [
+  {
+   "id": "FE01",
+   "name": "Pillar",
+   "ingredient": "pillar",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "One pillar fixes what the event is for.",
+   "prompt": {
+    "role": "Which of his pillars does this piece serve?",
+    "may_read": [],
+    "rule": "Exactly one pillar from the strategy statement.",
+    "source": "MFM ch152 s6; ch153 s2",
+    "basis": "book",
+    "output_shape": "Pillar id.",
+    "candidates": "His pillars. Ceiling: all.",
+    "judged_by": {
+     "machine": "Pillar exists in his record; one only.",
+     "human": "None."
+    },
+    "sent_back_by": "Two pillars; not in the record."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FE02",
+   "name": "Goal",
+   "ingredient": "goal",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "One action, which is a commitment rather than a tap.",
+   "prompt": {
+    "role": "What should the viewer do next?",
+    "may_read": [
+     "Pillar"
+    ],
+    "rule": "One action: say yes, and then arrive.",
+    "source": "MFM ch130 s6; ch173 s8",
+    "basis": "book",
+    "output_shape": "One sentence.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "One action; number traced to his record.",
+     "human": "None."
+    },
+    "sent_back_by": "Two actions; a number with no source."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FE03",
+   "name": "Reader",
+   "ingredient": "reader",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A follower who would give an evening, not a second.",
+   "prompt": {
+    "role": "Who is it for, in what moment, how aware?",
+    "may_read": [
+     "Pillar",
+     "Goal"
+    ],
+    "rule": "One reader, by situation not age band, with awareness level. Evidence or 'unknown'.",
+    "source": "MFM ch136 steps 2, 3, 5; ch165 step 2",
+    "basis": "book",
+    "output_shape": "One line.",
+    "candidates": "Up to 3 saved readers. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "One reader; unknowns marked.",
+     "human": "Whether it is the right reader."
+    },
+    "sent_back_by": "Two readers; an unevidenced descriptor."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FE04",
+   "name": "Platform",
+   "ingredient": "platform",
+   "hired_role": "Social media manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "No published specs for event listings.",
+   "prompt": {
+    "role": "What does Facebook publish about events?",
+    "may_read": [
+     "Goal",
+     "Reader"
+    ],
+    "rule": "Events are listed as their own Help section. No publishing specs were published on the pages read, so they print 'unknown'.",
+    "source": "MFM ch171 step 2; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "Pick plus spec table; unpublished values print 'unknown'.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Each spec has a source URL and read date, or the word unknown.",
+     "human": "Whether the platform changed since the read date."
+    },
+    "sent_back_by": "A spec with no date; an ad-guide figure used as an organic rule."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FE05",
+   "name": "Language",
+   "ingredient": "language",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Listing in one language; a bilingual listing names the language of the event itself.",
+   "prompt": {
+    "role": "Which language, and which register?",
+    "may_read": [
+     "Reader",
+     "Platform"
+    ],
+    "rule": "One language. Arabic is written or spoken in the target variety, not translated from English; dialect or Modern Standard is named once. Mixed-direction lines are checked on the real output.",
+    "source": "MFM ch140 steps 1, 6; ch142 s6; https://www.w3.org/International/articles/inline-bidi-markup/",
+    "basis": "book + external",
+    "output_shape": "Language pick.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Script per text unit; bidi marks flagged.",
+     "human": "Whether the dialect reads natural. A native reader."
+    },
+    "sent_back_by": "A text unit in another script."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FE06",
+   "name": "Tone",
+   "ingredient": "tone",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Tone matches the room the guest will walk into, not the feed it is announced in.",
+   "prompt": {
+    "role": "Which tone-map row applies?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language"
+    ],
+    "rule": "One row from the kit. Arabic: dialect for warm updates, Modern Standard for formal ones; mixed registers look careless.",
+    "source": "MFM ch83 steps 6, 7; ch140 step 3; ch237 s7",
+    "basis": "book",
+    "output_shape": "Row id with his two sample lines.",
+    "candidates": "Up to 3 rows. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Row exists in the kit; banned words and sentence cap checked.",
+     "human": "Whether the lines sound like the row."
+    },
+    "sent_back_by": "Banned word; over the sentence cap."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FE07",
+   "name": "Promise",
+   "ingredient": "promise",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "The promise is what the evening gives, and the listing has to keep it.",
+   "prompt": {
+    "role": "What single thing does it promise?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Tone"
+    ],
+    "rule": "One promise, provable from his own evidence and keepable.",
+    "source": "MFM ch130 s3, step 5",
+    "basis": "book",
+    "output_shape": "One sentence plus evidence row.",
+    "candidates": "Up to 6 from his records (book: three to six).",
+    "judged_by": {
+     "machine": "One promise; evidence row present.",
+     "human": "Whether it is the best promise."
+    },
+    "sent_back_by": "Two promises; no evidence row."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FE08",
+   "name": "Arc",
+   "ingredient": "arc",
+   "hired_role": "Content strategist",
+   "decided_by": "tool proposes",
+   "kind": "mixed",
+   "function": "SET",
+   "conditional": "Naming functions and mapping them onto this type's parts is mine.",
+   "preparation": "The arc is the guest's evening: arrival, what happens, what they leave with.",
+   "prompt": {
+    "role": "In what order do the parts do their jobs?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Promise"
+    ],
+    "rule": "The awareness level allows certain skeletons: story, turn, proof; problem, cost, fix; before, after, bridge; question ladder; offer first. His reader's real question order beats a skeleton.",
+    "source": "MFM ch136 Diagram 3; ch138 s4, step 3; ch130 s6",
+    "basis": "book",
+    "output_shape": "Arc id plus a table: each part, its function, its position or 'omitted'.",
+    "candidates": "1 proposal plus 1 alternative. Ceiling 2 (tool rule).",
+    "judged_by": {
+     "machine": "Arc allowed for the awareness level; every part has a function or 'omitted'.",
+     "human": "Whether his reader's questions come in that order."
+    },
+    "sent_back_by": "Finished piece orders its parts differently from the arc."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "FE09",
+   "name": "Destination",
+   "ingredient": "destination",
+   "hired_role": "Community manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A page event is listed on the page and reaches followers; a group event reaches members. The listing is where people say they will come.",
+   "prompt": {
+    "role": "Page, group or profile?",
+    "may_read": [
+     "Pillar"
+    ],
+    "rule": "One destination. A page relies on the follower feed; a group shows the post only to its members under its own rules; a profile reaches friends. For a group, its rules are listed first; the book has no method for reading another group's rules.",
+    "source": "MFM ch235 s4; ch236 s6; ch435 s6",
+    "basis": "book",
+    "output_shape": "Destination pick plus group rules if any.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Pick made; rules listed for a group.",
+     "human": "Whether the list is complete."
+    },
+    "sent_back_by": "Group post with no rules listed."
+   },
+   "tool_rule_reason": "Group-rule handling is the tool's; ch236 s6 covers moderation rules for a community he runs, not reading another group's.",
+   "who_decides": "him"
+  },
+  {
+   "id": "FE10",
+   "name": "Goal and buyer",
+   "ingredient": "event_goal",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "An event listing asks for a commitment of an evening, not a tap, so the goal has to be worth that.",
+   "prompt": {
+    "role": "What is the primary goal, and who is the one buyer?",
+    "may_read": [
+     "Pillar",
+     "Destination"
+    ],
+    "rule": "One goal and one buyer, in one sentence each. Every later number is computed against that buyer, so two buyers make the costing impossible.",
+    "source": "MFM ch187 step 1",
+    "basis": "book",
+    "output_shape": "Two sentences.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "One goal; one buyer.",
+     "human": "Whether it is the right buyer."
+    },
+    "sent_back_by": "Two buyers; a goal of 'awareness'."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FE11",
+   "name": "Cost ceiling",
+   "ingredient": "cost_ceiling",
+   "hired_role": "Producer",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "An event is paid for before it happens, so the ceiling is fixed by his own margin, not by the venue's price.",
+   "prompt": {
+    "role": "What can be spent per customer reached?",
+    "may_read": [
+     "Goal and buyer"
+    ],
+    "rule": "First-year margin per customer, the share of it he will spend, then the allowable cost per customer. Every cost line listed, including staff hours and contingency, then break-even customers and the required conversion rate.",
+    "source": "MFM ch187 steps 2, 3, 4, 5, 6; s4",
+    "basis": "book",
+    "output_shape": "Cost table with the total and the break-even count.",
+    "candidates": "1 plan.",
+    "judged_by": {
+     "machine": "Every cost line present; break-even computed.",
+     "human": "Whether the estimate is honest."
+    },
+    "sent_back_by": "Staff hours left out."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FE12",
+   "name": "Format",
+   "ingredient": "event_format",
+   "hired_role": "Producer",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "An event takes place once, in a room or a stream, so the experience is designed as a sequence the guest moves through.",
+   "prompt": {
+    "role": "In person, online, or both, and what is the experience?",
+    "may_read": [
+     "Goal and buyer",
+     "Cost ceiling"
+    ],
+    "rule": "Choose the form that reaches the buyer most directly: host, attend, exhibit or sponsor. Then design the experience: what the guest does at each point, from arrival to leaving.",
+    "source": "MFM ch187 step 4; s3",
+    "basis": "book",
+    "output_shape": "Format pick plus the experience as a timeline.",
+    "candidates": "Pick list of four; 1 timeline.",
+    "judged_by": {
+     "machine": "Format matches the buyer; experience has each step.",
+     "human": "Whether the experience is worth attending."
+    },
+    "sent_back_by": "A format chosen for habit."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FE13",
+   "name": "Hook shape",
+   "ingredient": "hook_shape",
+   "hired_role": "Creative director",
+   "decided_by": "tool decides",
+   "kind": "mixed",
+   "function": "PULL",
+   "conditional": "Using the book's shapes for this type is mine; the tool deciding the hook is his instruction.",
+   "preparation": "The title is the pull; the shape names what the guest gets.",
+   "prompt": {
+    "role": "What shape does the opening take?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language",
+     "Tone",
+     "Promise",
+     "Arc"
+    ],
+    "rule": "One of six shapes, written for the listing title. No greeting.",
+    "source": "MFM ch173 s2; ch136 Diagram 3; ch237 s4",
+    "basis": "book + tool rule",
+    "output_shape": "Six shapes with reasons; one chosen.",
+    "candidates": "6, one chosen.",
+    "judged_by": {
+     "machine": "A shape is recorded and its reason printed.",
+     "human": "Whether the opening has the shape; stranger test."
+    },
+    "sent_back_by": "The opening fails the stranger test; the pay-off never comes."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "FE14",
+   "name": "Anchor date and plan",
+   "ingredient": "anchor_date",
+   "hired_role": "Producer",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "The date cannot move once the listing is public, so the plan is counted backwards from it.",
+   "prompt": {
+    "role": "What is the fixed date, and what has to happen before it?",
+    "may_read": [
+     "Format",
+     "Cost ceiling"
+    ],
+    "rule": "Fix the anchor date, then list tasks with dependencies and approvals backwards from it, with three-point estimates and buffers. Check the cultural calendar and the lunar-calendar periods by name.",
+    "source": "MFM ch187 step 7; ch153 s8",
+    "basis": "book",
+    "output_shape": "Task list with dates and owners.",
+    "candidates": "1 plan.",
+    "judged_by": {
+     "machine": "Every task has an owner and a date before the anchor.",
+     "human": "Whether the buffer is enough."
+    },
+    "sent_back_by": "A task with no owner."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FE15",
+   "name": "Listing copy",
+   "ingredient": "listing_copy",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "function": "BUILD",
+   "conditional": null,
+   "preparation": "The listing is read in the feed and on the event page, often by someone deciding alone.",
+   "prompt": {
+    "role": "What does the listing say?",
+    "may_read": [
+     "Promise",
+     "Language",
+     "Tone",
+     "Format",
+     "Anchor date and plan"
+    ],
+    "rule": "Title in the guest's words; what happens, when, where, what it costs and what to bring. No claim outside the ledger. The listing is what people decide from.",
+    "source": "MFM ch237 s7; ch138 s3; ch187 s3",
+    "basis": "book",
+    "output_shape": "His text.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "Banned words; date, place and price present.",
+     "human": "Whether it makes someone want to come."
+    },
+    "sent_back_by": "A listing with no time or place."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FE16",
+   "name": "Reminder plan",
+   "ingredient": "reminder_plan",
+   "hired_role": "Social media manager",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "A listing is seen once and then buried by the feed, so the reminder is what turns a maybe into an arrival.",
+   "prompt": {
+    "role": "How are people reminded, and when?",
+    "may_read": [
+     "Listing copy",
+     "Anchor date and plan"
+    ],
+    "rule": "Two touches before: an announcement and a reminder close to the day. Anyone who said yes is reminded once more on the day.",
+    "source": "MFM ch237 s6 mistakes; ch187 step 7",
+    "basis": "book",
+    "output_shape": "Reminder times with the channel for each.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "At least two reminders before the day.",
+     "human": "Whether the reminders are welcome."
+    },
+    "sent_back_by": "One post and silence."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FE17",
+   "name": "Risk check",
+   "ingredient": "risk_check",
+   "hired_role": "Producer",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "An event puts people in a room or a stream under his name, so the risk is his and is handled before the day.",
+   "prompt": {
+    "role": "What could go wrong, and what is written down?",
+    "may_read": [
+     "Format",
+     "Anchor date and plan"
+    ],
+    "rule": "Permits, insurance, consent, safety and a holding statement for anything that goes wrong. Rights for anyone filmed.",
+    "source": "MFM ch187 step 10; ch167 s4",
+    "basis": "book",
+    "output_shape": "Checklist with the document for each item.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "Each item has a document or a written 'not needed'.",
+     "human": "Whether the risks are the real ones."
+    },
+    "sent_back_by": "An unticked item."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FE18",
+   "name": "Attendance count",
+   "ingredient": "attendance_count",
+   "hired_role": "Analyst",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "MEASURE",
+   "conditional": null,
+   "preparation": "An online event is joined by a link, so a view and a guest are not the same thing and the count has to say which one it is.",
+   "prompt": {
+    "role": "How is attendance counted, especially online?",
+    "may_read": [
+     "Format",
+     "Reminder plan"
+    ],
+    "rule": "Count arrivals, not sign-ups. For an online or hybrid event, count the people who actually joined and stayed, and say how that was measured.",
+    "source": "MFM ch187 s8, veterans 5",
+    "basis": "book",
+    "output_shape": "Count method plus the number.",
+    "candidates": "1 method.",
+    "judged_by": {
+     "machine": "Method stated; joins and sign-ups reported separately.",
+     "human": "None."
+    },
+    "sent_back_by": "Sign-ups reported as attendance."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FE19",
+   "name": "Measurement plan",
+   "ingredient": "measurement",
+   "hired_role": "Analyst",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "MEASURE",
+   "conditional": null,
+   "preparation": "An event spends money on a fixed date, so the pass mark has to exist before the money is spent.",
+   "prompt": {
+    "role": "How will he know whether the attention was worth the cost?",
+    "may_read": [
+     "Cost ceiling",
+     "Goal and buyer",
+     "Attendance count"
+    ],
+    "rule": "Baseline, a holdout or comparison group, codes for the offer, a follow-up window and a pass mark set before the day.",
+    "source": "MFM ch187 step 9; s8",
+    "basis": "book",
+    "output_shape": "Plan with pass mark and window.",
+    "candidates": "1 plan.",
+    "judged_by": {
+     "machine": "Pass mark set before the event.",
+     "human": "None."
+    },
+    "sent_back_by": "No baseline; pass mark after the fact."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FE20",
+   "name": "Effort plan",
+   "ingredient": "effort",
+   "hired_role": "Producer",
+   "decided_by": "tool proposes",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Hours for the plan, the listing and the day itself, counted backwards from the anchor date.",
+   "prompt": {
+    "role": "Can he make it in the hours he has?",
+    "may_read": [
+     "Cost ceiling",
+     "Anchor date and plan"
+    ],
+    "rule": "Three-point estimate (optimistic + 4 x likely + pessimistic) / 6 per piece of work, with a reserve, against his logged hours. Reject the plan if it needs more.",
+    "source": "MFM ch153 s4, s5; ch156 s4",
+    "basis": "book",
+    "output_shape": "Hours estimate and hours available.",
+    "candidates": "1 plan.",
+    "judged_by": {
+     "machine": "Arithmetic against his logged hours.",
+     "human": "None."
+    },
+    "sent_back_by": "Estimate over his hours."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "FE21",
+   "name": "Slot",
+   "ingredient": "slot",
+   "hired_role": "Social media manager",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "The anchor date is fixed first; reminders are slotted around it.",
+   "prompt": {
+    "role": "When does it go out?",
+    "may_read": [
+     "Platform",
+     "Effort plan"
+    ],
+    "rule": "Exact slot with the time zone named. No same-hour collision. Cadence from capacity. Lunar-calendar events by period name only.",
+    "source": "MFM ch153 s2, s4, s8; ch238 steps 2, 6",
+    "basis": "book",
+    "output_shape": "Date, time, zone.",
+    "candidates": "Up to 3 free slots. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Collision; cadence against capacity.",
+     "human": "None."
+    },
+    "sent_back_by": "Collision."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FE22",
+   "name": "Result link",
+   "ingredient": "result_link",
+   "hired_role": "Analyst",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "Arrivals counted against sign-ups, with the offer coded so a sale can be traced.",
+   "prompt": {
+    "role": "How will a result be tied to this piece?",
+    "may_read": [
+     "Goal"
+    ],
+    "rule": "One countable link: a tagged web address, a spoken or written code, a message link, or the source-of-customer question. Many small sellers take orders in direct messages. Views and likes are not results.",
+    "source": "MFM ch173 s8; ch435 s3; ch235 s4",
+    "basis": "book",
+    "output_shape": "One method.",
+    "candidates": "Up to 3 methods.",
+    "judged_by": {
+     "machine": "A method is chosen and its tag exists.",
+     "human": "None."
+    },
+    "sent_back_by": "No method chosen."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "FE23",
+   "name": "Test",
+   "ingredient": "test",
+   "hired_role": "Analyst",
+   "decided_by": "tool decides",
+   "kind": "check",
+   "function": "MEASURE",
+   "conditional": null,
+   "preparation": "Compares arrivals and coded sales to his previous event.",
+   "prompt": {
+    "role": "Which one thing differs from his last piece of this type?",
+    "may_read": [
+     "Goal",
+     "Hook shape",
+     "Slot"
+    ],
+    "rule": "One change at a time: title, reminder timing or price. Pass mark before the day.",
+    "source": "MFM ch237 s10; ch173 s7; ch143 s9",
+    "basis": "book",
+    "output_shape": "Variable, pass mark, window.",
+    "candidates": "1 variable.",
+    "judged_by": {
+     "machine": "Exactly one variable differs from the previous record; pass mark stamped before publishing.",
+     "human": "None."
+    },
+    "sent_back_by": "Two variables; pass mark set after the result."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "FE24",
+   "name": "Disclosure",
+   "ingredient": "disclosure",
+   "hired_role": "Producer",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": "only when paid or generated material appears",
+   "preparation": "A branded-content label when a sponsor is paid; a sponsorship's exclusivity terms stated in writing.",
+   "prompt": {
+    "role": "Does a paid or generated element need a label?",
+    "may_read": [
+     "Platform"
+    ],
+    "rule": "A paid partnership uses the platform's own label. Generated or AI-made material is labelled where the platform asks. Rights to a creator's work are stated in writing.",
+    "source": "MFM ch237 s11; ch156 s9; ch173 s8",
+    "basis": "book",
+    "output_shape": "Yes or no per trigger, with the label used.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "Triggers he declares against labels set.",
+     "human": "Legal clearance is not checked."
+    },
+    "sent_back_by": "A trigger is true and no label is set."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  }
+ ],
+ "steps_not_layers": [
+  "Claim ledger over the listing (ch151 s3).",
+  "Cultural calendar and lunar-period check (ch153 s8).",
+  "Rights file gate for anyone filmed (ch167 s4).",
+  "Post-event review date set before the day (ch187 step 11)."
+ ],
+ "order_by_goal": {
+  "unaware": "The listing explains what the evening is, without assuming he knows the product.",
+  "problem aware": "The listing names the cost the evening addresses.",
+  "solution aware": "The listing shows what will be demonstrated.",
+  "product aware": "The listing answers the doubt in the description.",
+  "most aware": "The listing leads with the offer and the date."
+ },
+ "thin": null,
+ "who_decides_counts": {
+  "tool": 2,
+  "him": 20,
+  "both": 2
+ },
+ "counts": {
+  "layers": 24,
+  "conditional": 3,
+  "judgement": 3,
+  "mixed": 5,
+  "check": 16
+ },
+ "book": "The Marketing Field Manual (Drive docx, modified 2026-12-12, 478 chapters). Cited MFM chNNN section.",
+ "note_on_independence": "Authored on its own terms. Compared with other types only by the pair report in index.json, which reports and does not merge."
+}
