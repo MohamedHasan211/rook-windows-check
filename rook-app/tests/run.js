@@ -2513,12 +2513,31 @@ test('pillars: the book examples are named as examples and are choices until his
     }
     const chips = await app.js('(function(){var n=document.getElementById("piecePillarsWhy");' +
       'var card=n.closest(".card");return Array.from(card.querySelectorAll("button.chip")).map(function(x){return x.textContent.trim();});})()');
-    const titles = seed.pillars.map(function (x) { return x.title; });
+    /* the title the screen shows for each shipped row: the plain Egyptian one seed/pillar_titles.json
+       gives that id in this tree, and the row's own title where there is no plain one. A chip carrying
+       anything else is a fault, so this still fails on an English rendering or a renamed row. */
+    const plain = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed', 'pillar_titles.json'), 'utf8')).pillars || {};
+    const titles = seed.pillars.map(function (x) { return plain[x.id] || x.title; });
     titles.forEach(function (t) {
       if (chips.indexOf(t) < 0 && !chips.some(function (c) { return c.indexOf(t) === 0; })) {
-        throw new Error('an example pillar is not a choice he can pick: ' + t);
+        throw new Error('an example pillar is not a choice he can pick: ' + t + ' (the chips said: ' + JSON.stringify(chips) + ')');
       }
     });
+    /* and a chip that is drawn but does not take the pick is not a choice either: press each row's own
+       chip and read back the pressed state the screen itself draws */
+    for (let i = 0; i < titles.length; i++) {
+      const label = chips.filter(function (c) { return c.indexOf(titles[i]) === 0; })[0];
+      const press = await app.js('(function(){var n=document.getElementById("piecePillarsWhy");' +
+        'if(!n)return "no card";var bs=Array.from(n.closest(".card").querySelectorAll("button.chip"));' +
+        'var b=bs.filter(function(x){return x.textContent.trim()===' + JSON.stringify(label) + ';})[0];' +
+        'if(!b)return "missing";b.click();return "pressed";})()');
+      if (press !== 'pressed') throw new Error('an example pillar chip cannot be pressed: ' + titles[i] + ' (' + press + ')');
+      const on = await app.waitFor('(function(){var n=document.getElementById("piecePillarsWhy");' +
+        'if(!n)return "";var bs=Array.from(n.closest(".card").querySelectorAll("button.chip"));' +
+        'var b=bs.filter(function(x){return x.textContent.trim()===' + JSON.stringify(label) + ';})[0];' +
+        'return b && b.getAttribute("aria-pressed")==="true" ? "on" : "";})()', 10000);
+      if (on !== 'on') throw new Error('pressing an example pillar did not take the pick: ' + titles[i]);
+    }
   } finally { app.close(); }
 
   /* and his own kit still comes through, with its chapter named */
