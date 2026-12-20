@@ -3692,6 +3692,12 @@ test('connection: the run reads the chain again before every step, so step N car
 /* the fact is what the piece is built on. These two tests drive the app's own run against a fake
    provider, with the chain and the judge read from the core the app ships, so what they prove is
    what the real run does with the fact and what the real judge says about a piece that ignores it. */
+/* the helper below writes Arabic out of python, and a Windows pipe takes its encoding from the console
+   codepage (cp1252), so the child died on the first Arabic character with a UnicodeEncodeError before it
+   printed anything. The app's own bridge sets this for every core it starts (bridge.js, PYTHONIOENCODING);
+   a test that starts python itself has to set it too. */
+function pyEnv(extra) { return Object.assign({}, process.env, { PYTHONIOENCODING: 'utf-8' }, extra || {}); }
+
 function factHelper() {
   const os2 = require('os');
   const dir = fs.mkdtempSync(path.join(os2.tmpdir(), 'rook-fact-'));
@@ -3728,7 +3734,7 @@ test('connection: the fact he writes is in the piece prompt, reaches the provide
   const http = require('http');
   const FACT = 'كتبت 12 صفحة في أسبوعين ووقفت';
   const py = factHelper();
-  const made = spawnSync('python3', [py, ROOT, FACT, 'prompt'], { encoding: 'utf8' });
+  const made = spawnSync('python3', [py, ROOT, FACT, 'prompt'], { encoding: 'utf8', env: pyEnv() });
   if (made.status !== 0) throw new Error('the core could not make the chain: ' + String(made.stderr).slice(0, 400));
   const core = JSON.parse(made.stdout);
   if (!core.prompt) throw new Error('the piece step has no prompt');
@@ -3769,7 +3775,7 @@ test('connection: the fact he writes is in the piece prompt, reaches the provide
   }
   if (!kept) throw new Error('the piece came back empty');
 
-  const judged = spawnSync('python3', [py, ROOT, FACT, 'judge'], { encoding: 'utf8', input: kept });
+  const judged = spawnSync('python3', [py, ROOT, FACT, 'judge'], { encoding: 'utf8', env: pyEnv(), input: kept });
   if (judged.status !== 0) throw new Error('the judge did not run: ' + String(judged.stderr).slice(0, 400));
   const j = JSON.parse(judged.stdout).judge || {};
   if (j.fact !== FACT) throw new Error('the judge did not receive the fact: ' + JSON.stringify(j.fact));
@@ -3782,7 +3788,7 @@ test('connection: a piece that does not carry the fact is named by the judge, wi
   const FACT = 'كتبت 12 صفحة في أسبوعين ووقفت';
   const py = factHelper();
   const ignored = 'اكتب صفحة كل يوم وابعتلي كلمة هدف';
-  const judged = spawnSync('python3', [py, ROOT, FACT, 'judge'], { encoding: 'utf8', input: ignored });
+  const judged = spawnSync('python3', [py, ROOT, FACT, 'judge'], { encoding: 'utf8', env: pyEnv(), input: ignored });
   if (judged.status !== 0) throw new Error('the judge did not run: ' + String(judged.stderr).slice(0, 400));
   const j = JSON.parse(judged.stdout).judge || {};
   if (j.clean !== false) throw new Error('a piece that ignores the fact passed the judge');
@@ -3793,7 +3799,7 @@ test('connection: a piece that does not carry the fact is named by the judge, wi
     throw new Error('the judge did not say which part is unsupported: ' + JSON.stringify(j.missing_fact));
   }
   const carried = spawnSync('python3', [py, ROOT, FACT, 'judge'],
-    { encoding: 'utf8', input: 'كتبت 12 صفحة في أسبوعين ووقفت' });
+    { encoding: 'utf8', env: pyEnv(), input: 'كتبت 12 صفحة في أسبوعين ووقفت' });
   const j2 = JSON.parse(carried.stdout).judge || {};
   if (j2.missing_fact) throw new Error('a piece that carries the fact was still called unsupported');
 });
