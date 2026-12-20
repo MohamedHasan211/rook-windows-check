@@ -247,7 +247,7 @@ jobs:
           }
           Write-Host "one click, on Windows, with a live core in the folder: 2.6.11 in place, 2.6.7 kept, the core closed"
 
-      - name: 1b the python tests, all 48 files
+      - name: 1b the python tests, all 49 files
         shell: bash
         run: |
           # كل ملف في tests/py بيتشغّل لوحده وبيقول نتيجته؛ أي ملف بيفشل بيفشّل الخطوة بالاسم.
@@ -260,7 +260,7 @@ jobs:
             if ! python "$f"; then echo "FAILED: $f"; fail=$((fail+1)); fi
           done
           echo "python test files: $n, failed: $fail"
-          if [ "$n" -ne 48 ]; then echo "expected 46 python test files, found $n"; exit 1; fi
+          if [ "$n" -ne 49 ]; then echo "expected 49 python test files, found $n"; exit 1; fi
           if [ "$fail" -ne 0 ]; then exit 1; fi
 
       - name: every local require in the packaged app resolves
