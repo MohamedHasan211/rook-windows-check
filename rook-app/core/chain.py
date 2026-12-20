@@ -55,6 +55,8 @@ STEPS = {
     'effort': ('الجهد', 'الوقت اللي محتاجه، والوقت اللي متاح'),
     'slot': ('الميعاد', 'الميعاد اللي القطعة بتنزل فيه'),
     'test': ('الاختبار', 'المتغير اللي بتقيسه، وعلامة النجاح، والمدة'),
+    'type': ('الخط', 'عائلة الخط ووزنه ومقاسه والمسافات بين السطور'),
+    'layout': ('الترتيب والخلفية', 'ترتيب العناصر والخلفية'),
     'piece': ('القطعة', 'القطعة الجاهزة للنشر: سطر الافتتاح، المقاطع واللي بيتقال فيها، '
                         'الكابشن، والقفل'),
 }
@@ -66,6 +68,29 @@ INPUTS = {'platform': 'المنصة', 'language': 'اللغة', 'length': 'ال�
           'effort': 'الجهد', 'slot': 'الميعاد', 'test': 'الاختبار'}
 
 LAST = 'piece'
+
+# Who is responsible for each piece of the chain: a writer, a designer, an analyst, or Rook itself.
+# His rule: every piece has a man responsible for creating it.
+WHO = {
+    'analysis': 'analyst', 'seo': 'analyst', 'reader': 'analyst', 'goal': 'analyst',
+    'test': 'analyst', 'measurement': 'analyst',
+    'colours': 'designer', 'type': 'designer', 'layout': 'designer', 'vertical_frame': 'designer',
+    'cover_frame': 'designer', 'cover_image': 'designer', 'image_brief': 'designer',
+    'shot_list': 'designer', 'music': 'designer', 'sound': 'designer',
+    'platform': 'rook', 'language': 'rook', 'length': 'rook', 'slot': 'rook', 'effort': 'rook',
+    'result_link': 'rook', 'disclosure': 'rook', LAST: 'rook',
+}
+RESPONSIBLE = {'writer': 'كاتب', 'designer': 'مصمم', 'analyst': 'محلل', 'rook': 'روك'}
+
+# The form of what a step returns: words, numbers, or an image. The design steps return numbers and
+# Rook draws the image; no step returns a picture from a model.
+FORM = {'colours': 'numbers', 'type': 'numbers', 'layout': 'numbers', 'vertical_frame': 'numbers',
+        'cover_frame': 'numbers', 'cover_image': 'numbers', 'image_brief': 'numbers',
+        'shot_list': 'numbers', 'music': 'numbers', 'sound': 'numbers'}
+FORM_WORDS = 'كلام'
+FORM_NUMBERS = 'أرقام'
+FORM_IMAGE = 'صورة'
+
 
 
 def _table_ingredients(table):
@@ -79,7 +104,7 @@ def _table_ingredients(table):
 
 # The three steps he named on 20 December are not in any type's table: they are added to every
 # chain, after the layer that writes the words, because they read those words.
-NEW_STEPS = ['analysis', 'seo', 'colours']
+NEW_STEPS = ['analysis', 'seo', 'colours', 'type', 'layout']
 AFTER = 'beat_plan'
 
 
@@ -235,23 +260,47 @@ def step_prompt(table, step, n, of, piece, brand=None):
 
 
 def state(table, piece=None, brand=None):
-    """The whole chain for one piece: every step, its prompt, and what he put back for it."""
+    """The whole chain for one piece: every step with its four fields, and where it stops.
+
+    His rule: the chain is ordered and nothing may be skipped, and a chain with a piece missing is
+    not a chain. So a step that something later needs and produced nothing stops the chain at the
+    step that needs it, and the missing piece is named.
+    """
     if not piece:
         return {'ok': False, 'why': 'No piece is open, so there is no chain to run.',
-                'steps': [], 'of': 0, 'done': 0, 'piece': ''}
+                'steps': [], 'of': 0, 'done': 0, 'piece': '', 'stop': None}
     steps_ = steps(table)
     out = []
     done = 0
+    stop = None
     for i, s in enumerate(steps_, 1):
         a = answer_for(piece, s['id'])
         if a:
             done += 1
+        before = steps_[:i - 1]
+        gaps = [x for x in before if not answer_for(piece, x['id'])]
+        who = WHO.get(s['key'], 'writer')
+        form = FORM.get(s['key'], 'words')
         out.append({'id': s['id'], 'key': s['key'], 'title': s['title'],
-                    'label': 'الخطوة %d من %d · %s' % (i, len(steps_), s['title']),
                     'produces': s['produces'], 'n': i, 'of': len(steps_),
+                    'label': 'الخطوة %d من %d · %s' % (i, len(steps_), s['title']),
+                    'who': who, 'who_ar': RESPONSIBLE[who],
+                    'form': form,
+                    'form_ar': {'words': FORM_WORDS, 'numbers': FORM_NUMBERS,
+                                'image': FORM_IMAGE}[form],
+                    'prep': [x['title'] for x in before],
+                    'reads': ([x['title'] for x in before] if before else ['البراند والموضوع']),
+                    'blocked_by': [x['title'] for x in gaps],
+                    'blocked_line': (('السلسلة واقفة هنا: ناقص «%s»' % '»، «'.join(x['title'] for x in gaps))
+                                     if gaps else ''),
+                    'ready': not gaps,
                     'prompt': step_prompt(table, s, i, len(steps_), piece, brand),
                     'answer': a})
+        if gaps and stop is None:
+            stop = {'at': s['title'], 'id': s['id'], 'missing': [x['title'] for x in gaps],
+                    'line': 'السلسلة واقفة عند «%s»: ناقص «%s»'
+                            % (s['title'], '»، «'.join(x['title'] for x in gaps))}
     return {'ok': True, 'steps': out, 'of': len(steps_), 'done': done,
-            'last': LAST, 'piece': answer_for(piece, LAST),
+            'last': LAST, 'piece': answer_for(piece, LAST), 'stop': stop,
             'inputs': [INPUTS[k] for k in ('platform', 'language', 'length')
                        if k in INPUTS]}

@@ -52,7 +52,7 @@ st = chain.state(table, first, None)
 
 # ---- the chain
 check(st.get('ok') is True, 'the chain for an open piece is not ok')
-check(st.get('of') == 28, 'the reel chain is %r steps, not 28 (24 of the table, the 3 he named, and the piece)'
+check(st.get('of') == 30, 'the reel chain is %r steps, not 30 (24 of the table, the 5 he named, and the piece)'
       % (st.get('of'),))
 ids = [s['id'] for s in st['steps']]
 check(ids[-1] == 'piece', 'the last step is %r, not the piece' % (ids[-1],))
@@ -117,7 +117,65 @@ check(st.get('piece') == '', 'a piece with no answer already reports a finished 
 piece_state.answer(first, 'piece', 'افتتاحية: اللي بيتدرب بيفرق\nالكابشن: جرب بنفسك')
 st3 = chain.state(table, first, None)
 check(st3.get('piece', '').startswith('افتتاحية'), 'the finished piece is not kept against the piece')
-check(st3.get('of') == 28, 'answering the piece changed the number of steps')
+check(st3.get('of') == 30, 'answering the piece changed the number of steps')
+
+
+# ---- every step carries the four things: the responsible, the preparation, the form, what reads it
+WHO = ('كاتب', 'مصمم', 'محلل', 'روك')
+FORMS = ('كلام', 'أرقام')
+for s_ in st['steps']:
+    check(s_.get('who_ar') in WHO, 'step %s names no responsible: %r' % (s_['id'], s_.get('who_ar')))
+    check(s_.get('form_ar') in FORMS, 'step %s names no output form: %r' % (s_['id'], s_.get('form_ar')))
+    check(isinstance(s_.get('prep'), list), 'step %s carries no preparation' % s_['id'])
+    if s_['n'] > 1:
+        check(len(s_['prep']) == s_['n'] - 1, 'step %s does not carry what has to exist before it' % s_['id'])
+    check(bool(s_.get('reads')), 'step %s does not say what reads it' % s_['id'])
+
+# ---- the design steps return values, not pictures
+import design  # noqa: E402
+for design_id in ('colours', 'type', 'layout', 'vertical_frame'):
+    step = next((x for x in st['steps'] if x['id'] == design_id), None)
+    check(step is not None, 'the design step %r is not in the chain' % design_id)
+    if step:
+        check(step['who_ar'] == 'مصمم', 'the design step %r has no designer' % design_id)
+        check(step['form_ar'] == 'أرقام', 'the design step %r does not return numbers' % design_id)
+
+# ---- a chain with a piece missing stops, and names what is missing
+fresh = piece_state.new(TYPE, platform='facebook', pillar='03', topic='03', subject='موضوع تالت')
+st_fresh = chain.state(table, fresh, None)
+check(st_fresh.get('stop') is not None, 'a chain with nothing answered does not stop anywhere')
+check(st_fresh['stop']['at'] == st_fresh['steps'][1]['title'],
+      'the chain does not stop at the first step whose preparation is missing: %r' % (st_fresh['stop'],))
+check(st_fresh['stop']['missing'] == [st_fresh['steps'][0]['title']],
+      'the stop does not name the piece that is missing: %r' % (st_fresh['stop'],))
+check(not st_fresh['steps'][1]['ready'], 'the step after an empty one is ready to run')
+check(st_fresh['steps'][1]['blocked_line'], 'the blocked step does not say what it waits for')
+check(st_fresh['steps'][0]['ready'], 'the first step is blocked with nothing before it')
+
+# ---- the design values come back as data, and Rook draws them
+piece_state.answer(fresh, 'colours', 'background: #0B0B0F\ntext: #FFFFFF\naccent: #E8B44A')
+piece_state.answer(fresh, 'type', 'family: Cairo\nweight: 700\nsize: 64\nleading: 88')
+piece_state.answer(fresh, 'layout', 'order: hook, beats, caption')
+vals = design.values(fresh)
+check(vals.get('background') == '#0B0B0F', 'the background colour was not read back as a value: %r' % (vals,))
+check(vals.get('family') == 'Cairo', 'the font family was not read back as a value: %r' % (vals,))
+check(vals.get('size') == '64', 'the size was not read back as a value: %r' % (vals,))
+out = design.render(fresh, None, 'افتتاحية\nالمقطع الأول\nالكابشن', '/tmp/rook-chain-test.svg')
+check(out.get('ok') is True, 'the renderer did not draw the values: %r' % (out,))
+check(out.get('plan', {}).get('width') == 1080 and out['plan'].get('height') == 1920,
+      'the image is not at the platform size: %r' % (out.get('plan'),))
+
+# ---- a font or a colour the kit does not have is named, not substituted
+kit = {'fonts': [{'family': 'Cairo'}], 'colors': {'bg': '#0B0B0F', 'text': '#FFFFFF'}}
+piece_state.answer(fresh, 'type', 'family: Helvetica\nweight: 700\nsize: 64')
+refused = design.render(fresh, kit, 'افتتاحية', '/tmp/rook-chain-test-2.svg')
+check(refused.get('ok') is False, 'a font the kit does not have was drawn anyway: %r' % (refused,))
+check(any('Helvetica' in x for x in refused.get('missing') or []),
+      'the refusal does not name the font: %r' % (refused,))
+piece_state.answer(fresh, 'type', 'family: Cairo\nweight: 700\nsize: 64')
+piece_state.answer(fresh, 'colours', 'background: #0B0B0F\ntext: #123456')
+refused2 = design.render(fresh, kit, 'افتتاحية', '/tmp/rook-chain-test-3.svg')
+check(refused2.get('ok') is False, 'a colour the kit does not have was drawn anyway: %r' % (refused2,))
 
 # ---- and with no piece open there is no chain
 none = chain.state(table, None, None)
@@ -128,7 +186,7 @@ if fails:
     if len(fails) > 40:
         print('... and %d more' % (len(fails) - 40))
     sys.exit(1)
-print('the reel is made in 28 steps ending in the piece; every step says what it produces and what '
+print('the reel is made in 30 steps ending in the piece; every step says what it produces and what '
       'reads it and carries the answers before it; no step asks him a question; the platform, the '
       'language and the length are inputs and the effort, the slot and the test stay on the record; '
       'the three he named are steps; the type keeps its 24 layers and its 24 layer prompts; two '

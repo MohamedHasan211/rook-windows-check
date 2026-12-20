@@ -996,11 +996,21 @@ function screenPiece() {
         } }, ['Use this subject']));
       cc2.appendChild(el('p', { class: 'src', id: 'chainCount',
         text: ch.done + ' of ' + ch.of + ' steps done.' }));
+      if (ch.stop && ch.stop.line) {
+        cc2.appendChild(el('p', { class: 'hint bad', id: 'chainStop', text: ch.stop.line }));
+      }
       let opened = false;
       (ch.steps || []).forEach(function (s) {
         const d = el('details', { class: 'trace', id: 'chainStep-' + s.id });
         if (!s.answer && !opened) { d.setAttribute('open', 'open'); opened = true; }
-        d.appendChild(el('summary', { text: (s.label || s.title) + (s.answer ? ' · done' : '') }));
+        d.appendChild(el('summary', { text: (s.label || s.title) + ' · ' + (s.who_ar || '') +
+          ' · ' + (s.form_ar || '') + (s.answer ? ' · done' : '') }));
+        if (!s.ready) {
+          /* the chain cannot skip a piece: this step waits for what it is made from, and says so */
+          d.appendChild(el('p', { class: 'hint bad', id: 'chainBlocked-' + s.id, text: s.blocked_line }));
+          cc2.appendChild(d);
+          return;
+        }
         const pre = el('pre', { class: 'layerPrompt', id: 'chainPrompt-' + s.id });
         promptInto(pre, s.prompt);
         pre.style.cssText = 'white-space:pre-wrap;font:12px/1.6 ui-monospace,monospace;' +

@@ -2541,7 +2541,45 @@ test('chain: the steps are on the screen above the layers, the last one is the p
       throw new Error('the type says ' + counts.said + ' layers but draws ' + counts.cards + ' layer cards');
     }
 
-    /* the last step answered: the piece is on the screen, and nothing else moved */
+    /* nothing is skippable: with the steps before it empty, the last step is not a box to type in,
+       it says what it is waiting for */
+    const blocked = JSON.parse(await app.js('(function(){' +
+      'var s=document.getElementById("chainStep-piece");' +
+      'return JSON.stringify({there:!!s, box:!!document.getElementById("chainAnswer-piece"),' +
+      'said:(document.getElementById("chainBlocked-piece")||{}).textContent||""});})()'));
+    if (!blocked.there) throw new Error('the chain has no piece step on the screen');
+    if (blocked.box) throw new Error('the piece step takes an answer while the steps before it are empty');
+    if (!/ناقص/.test(blocked.said)) {
+      throw new Error('the piece step does not say what it is waiting for: ' + JSON.stringify(blocked.said));
+    }
+
+    /* the steps answered in order: every step says who is responsible and what form its output takes,
+       and once they are answered the last step opens and the piece is on the screen */
+    const order = JSON.parse(await app.js('(function(){var out=[];' +
+      'var all=document.querySelectorAll("[id^=chainStep-]");' +
+      'for(var i=0;i<all.length;i++){out.push(all[i].id.slice("chainStep-".length));}return JSON.stringify(out);})()'));
+    /* answered the way he answers them: in the step's own box, in order, the first step first */
+    for (let i = 0; i < order.length - 1; i++) {
+      const id = order[i];
+      const box = await app.js('(function(){var b=document.getElementById("chainAnswer-' + id + '");' +
+        'return b?1:0;})()');
+      if (!box) throw new Error('step ' + id + ' has no box although every step before it is answered');
+      await app.js('(function(){document.getElementById("chainAnswer-' + id + '").value=' +
+        JSON.stringify('جواب الخطوة ' + (i + 1)) + ';' +
+        'document.getElementById("chainSave-' + id + '").click();return 1;})()');
+      await new Promise(function (r) { setTimeout(r, 400); });
+    }
+    await app.js('(function(){var b=document.querySelectorAll(".step");for(var i=0;i<b.length;i++){if(b[i].textContent.trim()==="Piece"){b[i].click();return 1;}}return 0;})()');
+    await new Promise(function (r) { setTimeout(r, 900); });
+    const fields = JSON.parse(await app.js('(function(){var s=document.getElementById("chainStep-goal");' +
+      'if(!s)return JSON.stringify({there:false});var t=s.querySelector("summary").textContent;' +
+      'return JSON.stringify({there:true,label:t,box:!!document.getElementById("chainAnswer-goal")});})()'));
+    if (!fields.there) throw new Error('a step of the chain is not on the screen');
+    if (!/كاتب|محلل|مصمم|روك/.test(fields.label) || !/كلام|أرقام|صورة/.test(fields.label)) {
+      throw new Error('a step does not show who is responsible and what form its output takes: ' + JSON.stringify(fields.label));
+    }
+    if (!fields.box) throw new Error('a step whose preparation is answered still has no box');
+
     const PIECE = 'افتتاحية: اللي بيتدرب بيفرق\nالمقطع الأول: بيتكلم عن الفرق\nالكابشن: جرب بنفسك\nالقفل: ابعتلي كلمة هدف';
     await app.js('(function(){var b=document.getElementById("chainAnswer-piece");b.value=' + JSON.stringify(PIECE) + ';return 1;})()');
     await app.js('document.getElementById("chainSave-piece").click();1');
