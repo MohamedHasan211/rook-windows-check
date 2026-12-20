@@ -156,9 +156,9 @@ check("n.tagName !== 'H2'" in APP,
       'a closed aim card loses its heading and leaves an unnamed card behind')
 check('No owner pillars or topics are loaded. Bring the source chapters before deriving options.' in APP,
       'the piece card does not say that no owner pillar is loaded and what is needed')
-check('No owner pillar choices are loaded. The four shipped rows are examples from the book, not choices for your pieces.' in APP
+check('These are the examples Rook ships with, not your pillars' in APP
       and 'if (piecePillars.length) {' in APP,
-      'the layer card offers example pickers or an open button with no owner pillar')
+      'the layer card does not say that the pillars it offers are the examples, not his')
 check(APP.count('Four questions, in order.') == 1,
       'the four-question line is repeated outside the branch that checks the kit is in')
 

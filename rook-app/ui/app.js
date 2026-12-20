@@ -362,6 +362,9 @@ async function answerDecision(did, answer, missing) {
   S.answerPick = ''; S.missingPick = '';
   S.today = await api('today');
   S.state = await api('state');
+  /* the answer changes the record the brief is built from, so the set is read again before Today is
+     drawn: the same staleness the numbers had */
+  await loadBriefSet();
   toast('Recorded. That is how the tool learns whether it was right.');
   render();
 }
@@ -639,6 +642,10 @@ function screenReadings() {
     if (!r.ok) { toast(r.error || 'Not recorded.'); return; }
     S.state = await api('state');
     S.today = await api('today');
+    /* the brief set is read again here: the numbers are what the brief is built on, so a set drawn
+       before they were saved is a set about the record as it was. Today used to show the old prompts
+       until a chip was pressed, and the first thing he saw after saving was the prompt from before. */
+    await loadBriefSet();
     toast('Recorded.');
     go('today');
   } }, ['Save the numbers']));
@@ -696,15 +703,19 @@ function screenPiece() {
      "your own" over a list he never wrote, which is a claim about his own data and not true. */
   const pilSrc = (st.pillars || {}).source || '';
   const pilWhy = (st.pillars || {}).why || '';
-  /* Only his own pillars are choices. The four shipped rows are examples from the book: they are
-     named as what they are, with the line saying what is missing, and they are never a chip he can
-     pick, because a chip is a claim that this is his. */
-  const ownerPillars = pilSrc === 'his' ? pillars : [];
+  /* Every pillar on the list is a choice, including the four examples that ship with Rook. They used
+     to be named and refused: the card said what they were and then offered nothing to pick, so a
+     person with no kit of his own could not log a piece at all, and the gate, the record, the
+     judgment and the review stayed empty for ever. The line above the chips says which list this is,
+     so an example is never taken for his. */
+  const ownerPillars = pillars;
   const noOwner = pilSrc === 'examples'
-    ? 'No owner pillars or topics are loaded. The four shipped rows are examples from the book, not your choices. Load the source chapters before deriving your own options.'
+    ? 'No owner pillars or topics are loaded. The four shipped rows are examples from the book: pick '
+      + 'one to log this piece against, and load your source chapters to replace them with your own.'
     : 'No owner pillars or topics are loaded. Bring the source chapters before deriving options.';
   const c = card('What you published', ownerPillars.length
-    ? 'Your pillars, from the kit you loaded. Pick one below.'
+    ? (pilSrc === 'his' ? 'Your pillars, from the kit you loaded. Pick one below.'
+                        : 'The examples Rook ships with, not yours. Pick one to log this piece against.')
     : noOwner);
   /* with his own pillars the line is the state's own explanation; with none it is the sentence that
      says what the four shipped rows are and what is missing before one can be picked */
@@ -813,7 +824,7 @@ function screenPiece() {
      card carries its subject and the answers the layers above settled; with none, every card carries
      the layer's rule and says so on its own line. Nothing here spends anything. */
   const pillarState = (S.state || {}).pillars || {};
-  const piecePillars = pillarState.source === 'his' ? (pillarState.pillars || []) : [];
+  const piecePillars = (pillarState.pillars || []);
   let pickPillar = (S.layerPiece && S.layerPiece.pillar) || (piecePillars[0] && piecePillars[0].id) || '';
   const topicsOf = function (pid) {
     const p = piecePillars.filter(function (x) { return x.id === pid; })[0];
@@ -840,7 +851,9 @@ function screenPiece() {
     if (piecePillars.length) {
     pieceRow.appendChild(el('p', { class: 'src', id: 'layerPillarWhy', text:
       pillarState.source === 'examples'
-        ? 'No owner pillar choices are loaded. The four shipped rows are examples from the book, not choices for your pieces. Bring the source chapters before deriving owner options.'
+        ? 'These are the examples Rook ships with, not your pillars: a piece opened against one is '
+          + 'recorded against an example, and the record says so. Load your source chapters to '
+          + 'replace them.'
         : (pillarState.why || 'No owner pillar is loaded. Bring the source chapters before deriving one.') }));
     const pilSel = el('select', { id: 'layerPillar' }, piecePillars.map(function (p) {
       return el('option', { value: p.id, text: withChapter(p.title, p.chapter), selected: p.id === pickPillar });
@@ -1027,6 +1040,11 @@ function screenPiece() {
   /* four states, four sentences, and the closed sentence belongs to one of them: a card that is
      reading says so instead of claiming there is no brand, and a read that failed says why */
   startCard.appendChild(el('p', { class: 'hint', id: 'startHint', text: A.hint }));
+  /* when the list on this card is the examples, the card says so in its own line, above the picks:
+     a fresh install has something to choose from, and it is never taken for his own brand */
+  if (step('aim').aim_note) {
+    startCard.appendChild(el('p', { class: 'src', id: 'startAimExample', text: step('aim').aim_note }));
+  }
   const sPlat = el('select', { id: 'startPlatform' }, (step('platform').choices || []).map(function (c) {
     return el('option', { value: c.id, text: c.label, selected: c.id === S.platform }); }));
   startCard.appendChild(field(step('platform').ask || 'Where does this post go?', sPlat));

@@ -47,12 +47,32 @@ SEED = ('be known', 'save', 'reply', 'buy')
 FLOOR = 'floor'
 HIS = 'his'
 GENERATED = 'generated'
+EXAMPLE = 'example'
 
 SOURCE_TEXT = {
     FLOOR: 'the goal words the brief already uses',
     HIS: 'added by him',
     GENERATED: 'generated from the brand',
+    EXAMPLE: 'an example that ships with Rook',
 }
+
+# A fresh install used to have no aims at all, and no route to an opened piece: the aim question was
+# closed until a brand kit was loaded, so a person who knew nothing about the brand could not get
+# past the first screen. Rook now offers its own examples instead - the goal words the brief already
+# uses, with two example aims under each - and says on every screen that they are examples. They are
+# replaced the moment a kit is loaded, and nothing here claims to be his.
+EXAMPLE_KIT = {'kit': "Rook's example brand", 'kit_sha': 'rook-examples'}
+EXAMPLE_AIMS = (
+    ('be known', ('reach a new reader', 'be the one they think of first')),
+    ('save', ('be worth saving for later', 'be the one they screenshot')),
+    ('reply', ('get a reply from a past client', 'start a conversation in the comments')),
+    ('buy', ('get the first message', 'get a booking this week')),
+)
+EXAMPLE_LINE = ('No brand kit is loaded, so these are Rook\u2019s examples, not yours: the goal words '
+                'the brief already uses, with two example aims under each. Load your own kit and they '
+                'are replaced by aims generated from your brand.')
+EXAMPLE_ADDED = ('Kept, with the examples: these are your own words, and they stay when your kit is '
+                 'loaded.')
 
 MAX_LEN = 120
 WORD = re.compile(r"[a-z0-9']+")
@@ -160,16 +180,20 @@ def _sha(kit):
 def _all(kit=None):
     """The aims that belong to the loaded brand, with no aim twice and no parent lost.
 
-    No kit, no aims: the floor is the brand's floor, not a list that stands on its own. A generated
-    aim from another kit is not here at all - it belongs to that brand and is shown apart."""
+    No kit: the examples Rook ships with are the list, marked as examples, plus any aim he added
+    himself. A generated aim from another kit is not here at all - it belongs to that brand and is
+    shown apart."""
     ks = _sha(kit)
-    if not ks:
-        return []
     out, seen = [], set()
     for g in SEED:
         r = _row(g, FLOOR)
         out.append(r)
         seen.add(r['id'])
+    if not ks:
+        for r in example_rows():
+            if r['id'] not in seen:
+                out.append(r)
+                seen.add(r['id'])
     stored = _read()
     for want in (HIS, GENERATED, FLOOR):
         for r in stored:
@@ -187,6 +211,16 @@ def _all(kit=None):
             r['parent'] = ''
         if r['parent'] == r['id']:
             r['parent'] = ''
+    return out
+
+
+def example_rows():
+    """The example aims that ship with Rook, each under the goal word it belongs to."""
+    out = []
+    for main, kids in EXAMPLE_AIMS:
+        parent = _row(main, FLOOR)
+        for k in kids:
+            out.append(_row(k, EXAMPLE, parent['id'], EXAMPLE_KIT['kit'], EXAMPLE_KIT['kit_sha']))
     return out
 
 
@@ -227,12 +261,9 @@ def _mark(rows, current_sha=''):
 def tree(kit=None):
     """The picker's groups: each main aim with the sub-aims under it, and the gate in front of them.
 
-    With no kit loaded there are no groups at all, and the reason comes back with them: a fresh
-    install says it has nothing rather than showing aims that are not his brand's."""
+    With no kit loaded the groups are the examples Rook ships with, and the line with them says they
+    are examples: a fresh install says what it is showing instead of showing nothing."""
     ks = _sha(kit)
-    if not ks:
-        return {'ok': True, 'loaded': False, 'groups': [], 'earlier': [],
-                'why': kit_state(kit if isinstance(kit, dict) else {'folder': kit}).get('why')}
     rows = _mark(_all(kit), ks)
     mains = [r for r in rows if not r['parent']]
     kids = {}
@@ -245,7 +276,9 @@ def tree(kit=None):
         g['children'] = kids.get(m['id'], [])
         out.append(g)
     # a sub-aim whose parent is there always shows under it, so nothing is lost from the picker
-    return {'ok': True, 'loaded': True, 'groups': out, 'earlier': earlier(kit), 'why': ''}
+    return {'ok': True, 'loaded': bool(ks), 'example': not ks, 'ready': True, 'groups': out,
+            'earlier': earlier(kit), 'why': '' if ks else EXAMPLE_LINE,
+            'line': '' if ks else EXAMPLE_LINE}
 
 
 def all_aims(kit=None):
@@ -291,11 +324,8 @@ def add(aim, parent='', kit=None):
     """Keep an aim he typed, under a main aim when he says which. The same aim twice is the one aim
     already there, not a second row.
 
-    With no kit loaded there is no list to add to: the working set is generated from the kit, and an
-    aim kept in front of a list that does not exist is how a fresh install starts with a leftover."""
-    if not _sha(kit):
-        return {'ok': False, 'loaded': False,
-                'why': kit_state(kit if isinstance(kit, dict) else {'folder': kit}).get('why')}
+    With no kit the examples are the list, and an aim he types is still his own words: it is kept,
+    under the example group he is in, and it stays when a kit is loaded."""
     text = _norm(aim)
     if not text:
         return {'ok': False, 'why': 'An aim with no words in it was not kept.'}
@@ -316,6 +346,7 @@ def add(aim, parent='', kit=None):
     _write(rows)
     got = find(text, kit=kit)
     return {'ok': True, 'kept': True, 'aim': text, 'entry': got,
+            'why': '' if _sha(kit) else EXAMPLE_ADDED,
             'tree': tree(kit)['groups'], 'aims': all_aims(kit)}
 
 
@@ -410,9 +441,11 @@ def state(kit=None):
     counts = {FLOOR: 0, HIS: 0, GENERATED: 0}
     for r in rows:
         counts[r['source']] = counts.get(r['source'], 0) + 1
-    return {'ok': True, 'loaded': loaded, 'count': len(rows), 'mains': len(groups['groups']),
+    return {'ok': True, 'loaded': loaded, 'example': not loaded, 'ready': True, 'count': len(rows),
+            'mains': len(groups['groups']),
             'counts': counts, 'aims': rows, 'tree': groups['groups'],
             'earlier': groups['earlier'], 'earlier_count': len(groups['earlier']),
+            'line': '' if loaded else EXAMPLE_LINE,
             'stale': 0 if not loaded else sum(1 for r in rows if r['stale']),
             'why': (groups['why'] or
                     'The goal words the brief already uses, the aims he added, and the aims generated '

@@ -1823,18 +1823,18 @@ test('Record: a brand kit folder is loaded from the window and the aim list foll
   const app = await boot({ fixture: FIXTURE });
   try {
     await app.waitFor('document.querySelectorAll(".step").length >= 5', 30000);
-    /* with no kit inside Rook the Write a post card is closed and says so, and it says where the kit
-       comes in rather than showing pickers with nothing in them */
+    /* with no kit inside Rook the Write a post card is open on the examples Rook ships with, and the card says
+       they are examples. It used to be closed here, which left a person with no kit unable to start a post at all. */
     await app.js('(function(){var b=Array.from(document.querySelectorAll(".step")).find(function(x){return /Piece/.test(x.textContent);});b.click();return 1;})()');
     const closed = await app.waitFor('(function(){var n=document.getElementById("startHint");' +
-      'return (n&&/Closed:/.test(n.textContent))?n.textContent:"";}())', 25000);
+      'var e=document.getElementById("startAimExample");var g=document.getElementById("startGo");return (n&&!/Closed:/.test(n.textContent)&&e&&/example/.test(e.textContent)&&g&&!g.disabled)?n.textContent:"";}())', 25000);
     if (!closed || closed === ' ') {
       const seen = await app.js('(function(){var c=document.getElementById("startCard");' +
         'var h=document.getElementById("startHint");' +
         'var d=window.rookAimDebug?window.rookAimDebug():"no debug hook";' +
         'return JSON.stringify({state:d,card: c?c.innerText.slice(0,120):"missing",' +
         'hint: h?h.textContent:"missing"});})()');
-      throw new Error('a fresh install does not say the post card is closed, or does not say why: ' + seen);
+      throw new Error('a fresh install does not open the post card on the examples it ships with: ' + seen);
     }
     /* the way to load a kit is on the record screen, and the folder is pointed at there */
     await app.js('(function(){var b=Array.from(document.querySelectorAll(".step")).find(function(x){return /Record/.test(x.textContent);});b.click();return 1;})()');
@@ -1857,7 +1857,7 @@ test('Record: a brand kit folder is loaded from the window and the aim list foll
     await app.js('(function(){var b=Array.from(document.querySelectorAll(".step")).find(function(x){return /Piece/.test(x.textContent);});b.click();return 1;})()');
     const open = await app.waitFor('(function(){var l=document.getElementById("startAimList");' +
       'var g=document.getElementById("startGo");var h=document.getElementById("startHint");' +
-      'return (l&&l.innerText.length>20&&g&&!g.disabled&&h&&!/Closed:/.test(h.textContent))?l.innerText.slice(0,120):"";})()', 30000);
+      'return (l&&l.innerText.length>20&&g&&!g.disabled&&h&&!/Closed:/.test(h.textContent)&&!document.getElementById("startAimExample"))?l.innerText.slice(0,120):"";})()', 30000);
     if (!open) throw new Error('loading a brand kit left the post card closed or the aim list empty');
   } finally { app.close(); }
 });
@@ -2487,9 +2487,13 @@ test('bridge: the core is stopped and waited for, which is what the swap needs b
   }
 });
 
-test('pillars: the book examples are not offered as his pillar or topic choices', async function () {
+test('pillars: the book examples are named as examples and are choices until his own kit is loaded', async function () {
+  /* 20 December, on his order. This test used to hold the opposite: the four shipped rows were named
+     and then refused, so a person with no kit could not log a piece, and the gate, the record, the
+     judgment and the review stayed empty for ever. They are choices now, and the line above them says
+     what they are. */
   const os2 = require('os');
-  const fixture = fs.mkdtempSync(path.join(os2.tmpdir(), 'rook-no-owner-pillars-'));
+  const fixture = fs.mkdtempSync(path.join(os2.tmpdir(), 'rook-example-pillars-'));
   fs.writeFileSync(path.join(fixture, 'settings.json'), JSON.stringify({}));
   const seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed', 'pillars.json'), 'utf8'));
   const app = await boot({ fixture: fixture });
@@ -2504,22 +2508,17 @@ test('pillars: the book examples are not offered as his pillar or topic choices'
     await goTo('Piece');
     const why = await app.waitFor('(function(){var n=document.getElementById("piecePillarsWhy");return n?n.textContent:"";})()', 20000);
     if (!why) throw new Error('the Piece screen has no source line about the pillars');
-    if (!/examples from the book/.test(why) || !/source chapters/.test(why)) {
-      throw new Error('the Piece screen does not name the examples and the chapters it needs: ' + why);
+    if (!/example/.test(why) || !/not yours/.test(why)) {
+      throw new Error('the Piece screen does not say the rows are examples: ' + why);
     }
     const chips = await app.js('(function(){var n=document.getElementById("piecePillarsWhy");' +
-      'var card=n.closest(".card");return Array.from(card.querySelectorAll("button.chip")).map(function(x){return x.textContent.trim();}).join(" | ");})()');
-    const seedTitles = seed.pillars.map(function (x) { return x.title; })
-      .concat.apply(seed.pillars.map(function (x) { return x.title; }), seed.pillars.map(function (x) { return x.topics.map(function (t) { return t.title; }); }));
-    seedTitles.forEach(function (t) {
-      if (chips && chips.indexOf(t) >= 0) throw new Error('a book example is still a chip he can pick: ' + t);
+      'var card=n.closest(".card");return Array.from(card.querySelectorAll("button.chip")).map(function(x){return x.textContent.trim();});})()');
+    const titles = seed.pillars.map(function (x) { return x.title; });
+    titles.forEach(function (t) {
+      if (chips.indexOf(t) < 0 && !chips.some(function (c) { return c.indexOf(t) === 0; })) {
+        throw new Error('an example pillar is not a choice he can pick: ' + t);
+      }
     });
-    await goTo('Plan');
-    const month = await app.waitFor('(function(){var n=document.getElementById("planNoTopics");return n?n.textContent:"";})()', 20000);
-    if (!month) throw new Error('the month card does not say there is nothing of his to pick');
-    if (!/examples from the book/.test(month) || !/source chapters/.test(month)) {
-      throw new Error('the month card does not explain the missing owner source: ' + month);
-    }
   } finally { app.close(); }
 
   /* and his own kit still comes through, with its chapter named */
@@ -2575,6 +2574,121 @@ test('ui/app.js: a folder chosen in the picker is the folder the kit is loaded f
     if (card.indexOf('Loaded from') < 0) {
       throw new Error('the kit card does not name the folder it loaded: ' + JSON.stringify(card));
     }
+  } finally { app.close(); }
+});
+
+/* 90 - a person who has never heard of the brand, on a fresh install: the seven faults of the
+   independent review began here. Nothing is loaded, nothing is published, and the only thing this
+   test does is what a stranger can see on the screen: open a piece, log it, and read it on the four
+   screens that were empty for ever because the way in was closed. */
+test('cold start: from an empty install, a piece is opened, logged, and read in Gate, Record, Judgment and Review', async function () {
+  const app = await boot({ fixture: path.join(__dirname, 'fixture-empty') });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 40000);
+    const goTo = async function (name) {
+      await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()===' + JSON.stringify(name) + '){s[i].click();return 1;}}return 0;})()');
+      await new Promise(function (r) { setTimeout(r, 900); });
+    };
+    await goTo('Piece');
+
+    /* 1 - the four questions are open on a fresh install, and the card says the aims are examples */
+    const note = await app.waitFor('(function(){var n=document.getElementById("startAimExample");return n?n.textContent:"";})()', 25000);
+    if (!note) throw new Error('the start card does not say where the aim list came from on a fresh install. The page said: ' +
+      JSON.stringify(String(await app.js('document.body.innerText')).slice(0, 500)));
+    if (!/example/.test(note) || !/not yours/.test(note)) {
+      throw new Error('the aim list is not named as examples: ' + note);
+    }
+    const goDisabled = await app.js('(function(){var b=document.getElementById("startGo");return b?!!b.disabled:null;})()');
+    if (goDisabled !== false) throw new Error('Start this post is still disabled on a fresh install');
+
+    /* pick the aim, then open the piece */
+    const picked = await app.js('(function(){var box=document.getElementById("startAimList");' +
+      'if(!box)return 0;var c=box.querySelectorAll("button.chip");if(!c.length)return 0;c[0].click();return 1;})()');
+    if (!picked) throw new Error('the aim list holds no aim to pick on a fresh install');
+    await new Promise(function (r) { setTimeout(r, 500); });
+    await app.js('document.getElementById("startGo").click();1');
+    const opened = await app.waitFor('(function(){var n=document.getElementById("layerPieceOpen");return n?n.textContent:"";})()', 30000);
+    if (!opened) throw new Error('pressing Start this post did not open a piece. The page said: ' +
+      JSON.stringify(String(await app.js('document.body.innerText')).slice(0, 500)));
+
+    /* 2 - log it against the labelled examples, which used to be refused */
+    const why = await app.waitFor('(function(){var n=document.getElementById("piecePillarsWhy");return n?n.textContent:"";})()', 20000);
+    if (!why || !/example/.test(why)) throw new Error('the log card does not say the pillars are examples: ' + why);
+    const chips = await app.js('(function(){var n=document.getElementById("piecePillarsWhy");var card=n.closest(".card");' +
+      'var c=card.querySelectorAll("button.chip");if(c.length<2)return 0;c[0].click();return 1;})()');
+    if (!chips) throw new Error('the log card offers no example pillar to pick');
+    await new Promise(function (r) { setTimeout(r, 900); });
+    await app.js('(function(){var n=document.getElementById("piecePillarsWhy");var card=n.closest(".card");' +
+      'var c=card.querySelectorAll("button.chip");if(c.length>1)c[1].click();return 1;})()');
+    await new Promise(function (r) { setTimeout(r, 900); });
+    await app.js('(function(){var c=Array.from(document.querySelectorAll(".chip")).find(function(x){return x.textContent.trim()==="Published";});if(c)c.click();return 1;})()');
+    await new Promise(function (r) { setTimeout(r, 600); });
+    const WORDS = 'اللي بيتدرب على هدفه بيفرق عن اللي بيقرا عنه. مفيش رقم مسجل على المنصة دي لحد دلوقتي. ابعتلي كلمة هدف وانا اقولك تبدأ منين؟';
+    await app.js('(function(){document.getElementById("pWords").value=' + JSON.stringify(WORDS) + ';return 1;})()');
+    await app.js('(function(){var b=Array.from(document.querySelectorAll("button")).find(function(x){return /^Log it$/.test(x.textContent.trim());});if(b)b.click();return 1;})()');
+    await new Promise(function (r) { setTimeout(r, 3000); });
+
+    const ev = fs.readFileSync(path.join(app.home.data, 'events.jsonl'), 'utf8').trim().split('\n').map(function (l) { return JSON.parse(l); });
+    const logged = ev.filter(function (e) { return e.kind === 'piece'; });
+    if (!logged.length) throw new Error('the piece was not logged from an empty install. The toast said: ' +
+      JSON.stringify(await app.js('(function(){var t=document.getElementById("toast");return t?t.textContent:"";})()')));
+    const one = logged[logged.length - 1];
+    if (one.pillar_source !== 'examples') throw new Error('the piece does not record that its pillar was an example: ' + JSON.stringify(one.pillar_source));
+
+    /* Gate: the copy goes in cold, and the one-line notice counts as the proof */
+    await goTo('Gate');
+    await app.waitFor('!!document.getElementById("gateText")', 15000);
+    await app.js('(function(){document.getElementById("gateText").value=' + JSON.stringify(WORDS) + ';return 1;})()');
+    await app.js('(function(){var b=Array.from(document.querySelectorAll("button")).find(function(x){return /^Check it$/.test(x.textContent.trim());});if(b)b.click();return 1;})()');
+    const gate = await app.waitFor('(function(){var t=document.body.innerText;return /The proof number/.test(t)?t:"";})()', 20000);
+    if (!gate) throw new Error('the gate did not read the notice line as the proof. The page said: ' +
+      JSON.stringify(String(await app.js('document.body.innerText')).slice(0, 600)));
+
+    /* Record and Review: both read the piece from the record, and the record counts it */
+    await goTo('Record');
+    const rec = await app.waitFor('(function(){return /What it remembers/.test(document.body.innerText)?document.body.innerText:"";})()', 15000);
+    if (!rec) throw new Error('Record did not draw what it remembers: ' +
+      JSON.stringify(String(await app.js('document.body.innerText')).slice(0, 400)));
+    const counts = JSON.parse(await app.js('(async function(){var r=await window.rook.call("state",{});' +
+      'return JSON.stringify((r&&r.result&&r.result.memory&&r.result.memory.counts)||{});})()'));
+    if (counts.pieces !== 1) throw new Error('the record does not count the piece logged from an empty install: ' +
+      JSON.stringify(counts));
+    await goTo('Review');
+    await app.js('(function(){var b=Array.from(document.querySelectorAll("button")).find(function(x){return /Read the week/.test(x.textContent);});if(b)b.click();return 1;})()');
+    const rev = await app.waitFor('(function(){var t=document.body.innerText;return /Pieces published/.test(t)?t:"";})()', 15000);
+    if (!rev) throw new Error('Review does not count what was published: ' +
+      JSON.stringify(String(await app.js('document.body.innerText')).slice(0, 400)));
+
+    /* Judgment: the piece can be picked for a reading */
+    await goTo('Judgment');
+    const offered = await app.waitFor('(function(){var s=document.getElementById("jrPid");if(!s)return 0;' +
+      'return Array.from(s.options).some(function(x){return x.value===' + JSON.stringify(one.pid) + ';})?1:0;})()', 15000);
+    if (!offered) throw new Error('the reading form does not offer the piece logged from an empty install');
+  } finally { app.close(); }
+});
+
+/* 91 - Today went stale after the numbers were saved: the brief set was drawn before them and never
+   read again, so the prompt card still showed the record as it was until a chip was pressed. */
+test('Today: a new brief appears as soon as the two numbers are saved, without pressing anything', async function () {
+  const app = await boot({ fixture: path.join(__dirname, 'fixture-empty') });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 40000);
+    const goTo = async function (name) {
+      await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()===' + JSON.stringify(name) + '){s[i].click();return 1;}}return 0;})()');
+      await new Promise(function (r) { setTimeout(r, 900); });
+    };
+    await goTo('Today');
+    const before = await app.js('(function(){return Array.from(document.querySelectorAll("main h2")).filter(function(h){return /^Piece 1 of/.test(h.textContent);}).length;})()');
+    if (before) throw new Error('a prompt is on Today before the numbers were saved, so this test proves nothing');
+    await goTo('Readings');
+    await app.waitFor('!!document.getElementById("rStrangers")', 15000);
+    await app.js('(function(){document.getElementById("rStrangers").value="3";' +
+      'document.getElementById("rRepeats").value="2";return 1;})()');
+    await app.js('(function(){var b=Array.from(document.querySelectorAll("button")).find(function(x){return /Save the numbers/.test(x.textContent);});if(b)b.click();return 1;})()');
+    const brief = await app.waitFor('(function(){var h=Array.from(document.querySelectorAll("main h2")).filter(function(x){return /^Piece 1 of/.test(x.textContent);});' +
+      'return h.length?h[0].textContent:"";})()', 25000);
+    if (!brief) throw new Error('Today shows no prompt after the numbers were saved. The page said: ' +
+      JSON.stringify(String(await app.js('document.body.innerText')).slice(0, 500)));
   } finally { app.close(); }
 });
 

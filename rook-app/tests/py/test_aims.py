@@ -31,15 +31,34 @@ PLATS = rooklib.PLATFORMS
 KIT = {'kit': 'Rook', 'kit_sha': 'aaaa1111'}
 OTHER = {'kit': 'Another brand', 'kit_sha': 'bbbb2222'}
 
-# ---- no kit, nothing: a fresh install has no aims and says so
+# ---- no kit: the examples Rook ships with are the list, and it says so on the state itself
+#
+# 20 December, on his order. This block used to hold the opposite - a fresh install had no aims at all
+# and said so - and the effect was that a person who knew nothing about the brand could not get past
+# the aim question, so nothing downstream ever filled. The examples are the list now, they are named
+# as examples, and a kit of his own replaces them.
 bare = aims.state()
-check(bare['loaded'] is False and bare['count'] == 0 and bare['aims'] == [],
-      'a machine with no brand kit started with aims in the list: %r' % (bare['count'],))
-check('brand kit' in (bare['why'] or '') and 'generates' in (bare['why'] or ''),
-      'the empty list does not say why it is empty: %r' % (bare['why'],))
-check(aims.tree()['groups'] == [] and aims.tree()['loaded'] is False,
-      'the picker has groups with no kit loaded')
-check(aims.add('an aim with no kit')['ok'] is False, 'an aim was kept with no kit loaded')
+check(bare['loaded'] is False and bare['example'] is True and bare['ready'] is True,
+      'a fresh install is not offering its examples: %r' % ({k: bare.get(k) for k in
+                                                            ('loaded', 'example', 'ready')},))
+check(bare['count'] == len(aims.SEED) + len(aims.example_rows()),
+      'a fresh install does not hold the goal words and the example aims under them: %r'
+      % (bare['count'],))
+check('examples' in (bare['line'] or '') and 'not yours' in (bare['line'] or ''),
+      'the example list does not say it is examples and not his: %r' % (bare.get('line'),))
+check(len(aims.tree()['groups']) == len(aims.SEED) and aims.tree()['loaded'] is False,
+      'the picker has no groups with no kit loaded, so nothing can be picked')
+check(all(a['source'] in (aims.FLOOR, aims.EXAMPLE) for a in bare['aims']),
+      'an aim in the example list claims another source: %r'
+      % ([a['source'] for a in bare['aims'] if a['source'] not in (aims.FLOOR, aims.EXAMPLE)],))
+# an aim he types is his own words, and it is kept beside the examples rather than refused
+kept_bare = aims.add('an aim with no kit')
+check(kept_bare['ok'] is True and kept_bare['kept'] is True,
+      'an aim he typed with no kit loaded was refused: %r' % (kept_bare.get('why'),))
+check(any(a['aim'] == 'an aim with no kit' and a['source'] == aims.HIS for a in aims.all_aims()),
+      'the aim he typed is not in the list with the examples')
+# and it is taken back out of the store here, so the rest of this file is about the kit and not about it
+aims._write([r for r in aims._read() if r['aim'] != 'an aim with no kit'])
 check(aims.add_generated([{'aim': 'a generated aim'}])['count'] == 0,
       'an aim was generated with no kit loaded')
 
@@ -165,14 +184,21 @@ check(sorted([e['aim'] for e in step['aim_earlier']] +
       ['be the one they think of first', 'get a reply from a past client'],
       'the question does not carry the aims kept apart from the other brand')
 bare_step = [s for s in start_flow.steps(PLATS, PILLARS, REND, aims.state()) if s['id'] == 'aim'][0]
-check(bare_step['aim_loaded'] is False and bare_step['aims'] == [] and bare_step['aim_gate'],
-      'the question does not carry the reason there are no aims')
+check(bare_step['aim_loaded'] is True and bare_step['aim_example'] is True,
+      'the question is closed on a fresh install, so nothing can be picked')
+check(len(bare_step['aims']) >= len(aims.SEED) and bare_step['aim_note'],
+      'the question carries no aims and no line saying they are examples')
 
 # ---- with no kit a piece cannot be opened at all; with one, the aim is what the piece records
 base = {'platform': 'facebook', 'type': 'Facebook photo post', 'topic': PILLARS[0]['topics'][0]['id']}
-refused = start_flow.begin(dict(base, aim='save'), PLATS, PILLARS, REND, aims.state())
-check(refused.get('ok') is False and 'brand kit' in (refused.get('why') or ''),
-      'a piece was opened with no brand kit loaded: %r' % (refused,))
+opened_bare = start_flow.begin(dict(base, aim='save'), PLATS, PILLARS, REND, aims.state())
+check(opened_bare.get('ok') is True,
+      'a piece could not be opened on a fresh install, which is the fault he found: %r'
+      % (opened_bare.get('why'),))
+# and a state with no list at all is still refused, so nothing opens on a guess
+check(start_flow.begin(dict(base, aim='save'), PLATS, PILLARS, REND,
+                       {'loaded': False, 'ready': False, 'why': 'no list'}).get('ok') is False,
+      'a piece was opened with no aims to pick from at all')
 one = start_flow.begin(dict(base, aim='save', aim_id=aims.find('save', kit=KIT)['id'],
                             kit=KIT['kit'], kit_sha=KIT['kit_sha']),
                        PLATS, PILLARS, REND, aims.state(KIT))
@@ -256,13 +282,19 @@ check(all(a['kit_sha'] in ('', real['kit_sha'])
       % ([a['aim'] for a in aim_step['aims'] if a['source'] == aims.GENERATED],))
 check((steps_r.get('brand') or []) and isinstance(steps_r['brand'][0], str),
       'the questions do not carry the lines the screen prints about the kit: %r' % (steps_r.get('brand'),))
-# and with the kit taken away, the list is empty again and nothing can be opened
+# and with the kit taken away the examples are the list again, and a piece still opens: a kit is not
+# the only way in any more
 rooklib.save_config({'brand_kit': ''})
 gone = rooklib.dispatch('/api/start', {'action': 'aims'})
-check(gone['loaded'] is False and gone['count'] == 0,
-      'taking the kit away left aims in the list: %r' % (gone['count'],))
-check(rooklib.dispatch('/api/start', dict(base, action='begin', aim='save')).get('ok') is False,
-      'a piece was opened after the kit was taken away')
+check(gone['loaded'] is False and gone['example'] is True and gone['count'] > 0,
+      'taking the kit away left nothing to pick: %r' % (gone['count'],))
+check(gone['count'] >= len(aims.SEED) + len(aims.example_rows()),
+      'with the kit taken away the list is not the examples: %r' % (gone['count'],))
+check(all(a['source'] in (aims.FLOOR, aims.EXAMPLE, aims.HIS) for a in gone['aims']),
+      'with the kit taken away an aim from the brand is still in the list: %r'
+      % ([a['aim'] for a in gone['aims'] if a['source'] not in (aims.FLOOR, aims.EXAMPLE, aims.HIS)],))
+check(rooklib.dispatch('/api/start', dict(base, action='begin', aim='save')).get('ok') is True,
+      'a piece could not be opened with the examples after the kit was taken away')
 
 if fails:
     print('\n'.join(fails[:20]))

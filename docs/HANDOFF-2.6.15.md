@@ -19,7 +19,22 @@ So the shape of every screen is:
 - Where the tool cannot know, it says what it would need and offers the one step that gets it, rather
   than a blank box with a label on it.
 
-## The next body of work: Plan
+## The next body of work: the reader's numbers into the record
+
+He is right that the reader exists and reads, and the gap is the mapping. Today the reader window opens
+on its own profile, he signs in himself, `readerReadInner()` in `main.js` reads the page and the post
+cards, `core/reader.py read_page()` parses the screens it was taught, and `core/reader.py record()`
+writes the result to `reader.json` - its own ledger. Nothing the app decides from reads that ledger:
+the two numbers are events of kind `reading` written only by `/api/reading` from the two boxes, and the
+per-piece numbers are events of kind `piece_reading` written only by `/api/piece-reading` from the
+Judgment form. `piece_readings()`, `last_reading()`, the stage in `state_model()` and `_record_number()`
+all read those events and never the reader's ledger.
+
+So the work is: from a read in `reader.json` to the events the app decides from - a post's numbers to
+the piece that post is, by its link or its platform id, and the analytics screen to the two numbers on
+Readings. Until that exists, he types them.
+
+## After that: Plan
 
 Not started. Plan currently asks for the year, the month theme, the topics and the week as four
 separate empty decisions. Under the principle above, Plan proposes all four from what it already
@@ -27,8 +42,15 @@ holds - the pillars and topics from his kit, the month topic from the brief, the
 and the numbers - prints one line of reasoning per proposal with its source, and gives him approve and
 change on each. Nothing is empty on arrival, and nothing is decided without him.
 
-## What 2.6.15 carries (commit 00a726e, WIP on 2b4c054)
+## What 2.6.15 carries (commit 00a726e and after, WIP on 2b4c054)
 
+- Items 1, 2 and 3, the way in: a fresh install offers the examples Rook ships with as a pickable
+  working set (`core/aims.py` example rows and the ready/example flags, `core/start_flow.py`
+  `steps()`/`begin()`, the notice and the enabled Start button in `ui/app.js`), a piece logged against
+  those labelled examples is accepted and records `pillar_source`, and Today reads the brief set again
+  after the numbers are saved. Proven by two UI tests: "cold start: from an empty install, a piece is
+  opened, logged, and read in Gate, Record, Judgment and Review" and "Today: a new brief appears as
+  soon as the two numbers are saved".
 - Item 5, paste markers: `MARK_ID` reads every id shape the tables write. Proven in
   `tests/py/test_paste_check.py`.
 - Item 7, second person: `role_block()`/`piece_block()` address the model as "you" and name the
@@ -48,15 +70,6 @@ change on each. Nothing is empty on arrival, and nothing is decided without him.
 
 ## Still to do, one line each
 
-- **Item 1, empty install to an opened piece:** the shipped examples as a pickable working set -
-  example rows and a ready flag in `core/aims.py`, `core/start_flow.py` `steps()`/`begin()`, the
-  passthrough in `/api/start`, and the notice plus an enabled Start button in `ui/app.js`. Proof: a
-  `fixture-empty` UI test that opens a piece and writes a post.
-- **Item 2, Log it refuses without an owner pillar:** `screenPiece()`'s `ownerPillars` and the second
-  `piecePillars` gate must offer the labelled examples. Proof: log one sample piece from empty and read
-  it in Gate, Record, Judgment and Review.
-- **Item 3, Today stale after saving numbers:** `await loadBriefSet()` in the `screenReadings()` save
-  handler and in `answerDecision()`. Proof: a UI test where a new brief appears immediately.
 - **Item 8, plain Egyptian titles:** `seed/pillar_titles.json` keyed by the existing ids, applied on
   read in `core/pillars.py` so an already-loaded kit shows the new wording, and the label order in
   `start_flow._label` so the chips show the Arabic. Proof: a py test over every id plus a UI check.
@@ -65,5 +78,8 @@ change on each. Nothing is empty on arrival, and nothing is decided without him.
   other cards stay hidden until then.
 - **The nav bar:** `html,body{height:100%}` to `min-height:100%` in `ui/app.css`, plus an Electron
   scroll test that the header stays at the top.
-- **Housekeeping:** `VERSION` and `package.json` to 2.6.15, the charter entry for the five decisions
-  changed here, and the six red tests above.
+- **A local model:** he asked for one that fits a 32GB machine, chosen, wired and reported with its
+  download size. Not started; nothing in the tree names a model yet, and `generate-aims` says so.
+- **Housekeeping:** `VERSION` and `package.json` to 2.6.15, and the charter entry for the decisions
+  changed here (the examples as a way in, the no-number notice, the gate's not-applicable rows, the
+  second person in the prompts, the paste markers).

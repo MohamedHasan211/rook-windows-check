@@ -87,15 +87,18 @@ def steps(platforms=None, pillars=None, renderings=None, aim_state=None):
             if aim_state is None:
                 import aims as aim_list
                 aim_state = aim_list.state()
-            # no kit, no aims: the working set is generated from the brand, so a fresh install says it
-            # has nothing instead of showing a list that is not his brand's
+            # no kit, no aims of his own: the working set is generated from the brand, and until a kit
+            # is loaded the examples Rook ships with are the list. They are marked as examples on the
+            # question itself, so a fresh install has something to pick instead of a closed card.
             step['aims'] = list(aim_state.get('aims') or [])
             step['aim_groups'] = list(aim_state.get('tree') or [])
             step['aim_earlier'] = list(aim_state.get('earlier') or [])
-            step['aim_loaded'] = bool(aim_state.get('loaded'))
-            step['aim_gate'] = '' if aim_state.get('loaded') else (aim_state.get('why') or '')
-            step['picker'] = {'search': True, 'add': bool(aim_state.get('loaded')),
-                              'loaded': bool(aim_state.get('loaded'))}
+            step['aim_loaded'] = bool(aim_state.get('ready', aim_state.get('loaded')))
+            step['aim_example'] = bool(aim_state.get('example'))
+            step['aim_note'] = str(aim_state.get('line') or '')
+            step['aim_gate'] = '' if step['aim_loaded'] else (aim_state.get('why') or '')
+            step['picker'] = {'search': True, 'add': step['aim_loaded'],
+                              'loaded': step['aim_loaded']}
         out.append(step)
     return out
 
@@ -117,9 +120,10 @@ def begin(answers, platforms=None, pillars=None, renderings=None, aim_state=None
     asks for it, and nothing is created until all four are there.
     """
     answers = answers or {}
-    # no kit, no aims, so there is nothing to pick and no post to open: the working set is generated
-    # from the brand, and a fresh install says it has nothing rather than opening a piece on a guess
-    if aim_state is not None and not aim_state.get('loaded'):
+    # no kit and no examples is the only state where there is nothing to pick and no post to open.
+    # With the examples on offer there is a list, so a piece opens against it and the screen says
+    # what the aims came from.
+    if aim_state is not None and not (aim_state.get('ready') or aim_state.get('loaded')):
         return {'ok': False, 'loaded': False,
                 'missing': {'field': 'aim', 'ask': 'What should this post do?'},
                 'why': aim_state.get('why') or ('No brand kit is loaded, so there are no aims to pick '
