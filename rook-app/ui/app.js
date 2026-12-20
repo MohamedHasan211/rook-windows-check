@@ -1008,7 +1008,15 @@ function screenPieceRaw() {
       const pieceProgress = el('p', { class: 'src', id: 'pieceProgress', text: '' });
       const writeBtn = el('button', { class: 'btn', type: 'button', id: 'pieceWrite',
         text: (w.run || 'Write the piece') });
-      one.appendChild(el('div', { class: 'row' }, [writeBtn]));
+      /* one way to stop it: a request that hangs is not a dead button he has to sit in front of */
+      const stopBtn = el('button', { class: 'btn ghost', type: 'button', id: 'pieceStop',
+        text: 'Stop' });
+      stopBtn.style.display = 'none';
+      stopBtn.onclick = async function () {
+        await window.rook.chain.cancel();
+        pieceProgress.textContent = 'Stopping…';
+      };
+      one.appendChild(el('div', { class: 'row' }, [writeBtn, stopBtn]));
       one.appendChild(pieceProgress);
       one.appendChild(pieceOut);
 
@@ -1060,6 +1068,7 @@ function screenPieceRaw() {
         }
         const text = String(psub.value || '').trim();
         writeBtn.disabled = true;
+        stopBtn.style.display = '';
         pieceProgress.textContent = (w.running || 'Writing…');
         try {
           if (text !== String((S.layerPiece && S.layerPiece.subject) || '')) {
@@ -1083,6 +1092,7 @@ function screenPieceRaw() {
                       pid: (S.layerPiece && S.layerPiece.pid) || '' } });
           } finally { clearInterval(tick); }
           pieceProgress.textContent = '';
+          stopBtn.style.display = 'none';
           await loadLayers();
           if (r && r.ok) {
             const piece = (((S.layerPiece || {}).answers || {})[ch.last] || {}).text || '';
@@ -1160,7 +1170,8 @@ function screenPieceRaw() {
           const st = (r && r.stopped) || {};
           const why = st.why || (r && r.why) || 'no reason was recorded';
           if (r && r.ok) {
-            runState.textContent = 'All ' + (r.done || []).length + ' steps came back, and the piece is the last one.';
+            runState.textContent = 'All ' + (r.done || []).filter(function (x) { return !x.skipped; }).length
+              + ' steps came back, and the piece is the last one.';
             toast('The piece is ready.');
           } else {
             runState.textContent = 'Stopped at «' + (st.title || st.id || '?') + '»: ' + why;

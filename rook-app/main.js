@@ -1173,7 +1173,10 @@ const RUNS_FILE = path.join(USER_DIR, 'runs.jsonl');
 
 function keepRun(out) {
   const row = { ts: new Date().toISOString(), connection: (out && out.connection) || '',
-                ok: !!(out && out.ok), done: ((out && out.done) || []).length,
+                ok: !!(out && out.ok),
+                /* produced, not passed over: a step already answered is not a step this run wrote */
+                done: ((out && out.done) || []).filter(function (x) { return !x.skipped; }).length,
+                skipped: ((out && out.done) || []).filter(function (x) { return x.skipped; }).length,
                 stopped: (out && out.stopped) || null };
   try {
     ensureDirs();
@@ -1198,8 +1201,17 @@ ipcMain.handle('chain:last-run', function () { return { ok: true, run: lastRun()
 /* what the run is doing right now, one step at a time, in Arabic: the step's own title, its number
    and how many there are. The screen polls this while the button is busy. */
 let runProgress = null;
+let runAbort = null;
 
 ipcMain.handle('chain:progress', function () { return { ok: true, progress: runProgress }; });
+
+/* one way to stop it: the request in flight is aborted, and the run stops where it stands */
+ipcMain.handle('chain:cancel', function () {
+  if (!runAbort) return { ok: false, why: 'There is no run to stop.' };
+  try { runAbort.abort(); } catch (e) { /* already stopped */ }
+  log('chain run stopped by the person at the screen');
+  return { ok: true };
+});
 
 ipcMain.handle('chain:run', async function (evt, payload) {
   const name = String((payload && payload.connection) || '').trim();
@@ -1216,8 +1228,15 @@ ipcMain.handle('chain:run', async function (evt, payload) {
     return { ok: false, why: 'The chain could not be read: ' + e.message };
   }
   if (!chain || !(chain.steps || []).length) return { ok: false, why: 'There is no chain for this piece.' };
+  /* the prompts are read again before every step: a prompt written before the step above it ran
+     cannot carry what it produced, and carrying it is the whole point of the chain */
+  async function freshChain() {
+    const res = await bridge.call('api', { route: 'layers', body: body }, 120000);
+    return (((res || {}).result) || res || {}).chain || null;
+  }
   const steps = chain.steps.map(function (x) {
-    return { id: x.id, title: x.title, prompt: x.prompt, answer: x.answer };
+    return { id: x.id, title: x.title, prompt: x.prompt, answer: x.answer, ready: x.ready,
+             blocked_line: x.blocked_line };
   });
   /* the piece has to be about something before a step can write about it: that is a stop with its
      own sentence, not a provider failure dressed up as one */
@@ -1225,6 +1244,7 @@ ipcMain.handle('chain:run', async function (evt, payload) {
   const ready = connect.preflight(((((pieceRes || {}).result) || pieceRes || {}).piece) || {});
   if (!ready.ok) return keepRun({ connection: name, ok: false, done: [], stopped: ready.stopped });
   runProgress = { step: 0, of: steps.length, title: '' };
+  runAbort = new AbortController();
   const out = await connect.run({
     connection: conn,
     onStep: function (step, at, total) {
@@ -1232,7 +1252,20 @@ ipcMain.handle('chain:run', async function (evt, payload) {
     },
     ctx: { connection: name, model: conn.model },
     steps: steps,
-    askStep: function (step) { return connect.ask(conn, key, step.prompt); },
+    askStep: async function (step) {
+      const now = await freshChain();
+      const here = ((now || {}).steps || []).filter(function (x) { return x.id === step.id; })[0];
+      if (!here) throw new Error('The step ' + step.id + ' is not in the chain any more.');
+      if (!here.ready) {
+        /* nothing is skipped and nothing runs on an assumption: a step whose preparation is not there
+           stops the run with the chain's own sentence */
+        const e = new Error(here.blocked_line || 'This step is waiting for the one before it.');
+        e.kind = 'blocked';
+        throw e;
+      }
+      return connect.ask(conn, key, here.prompt, { signal: runAbort ? runAbort.signal : undefined,
+                                                   timeoutMs: 120000 });
+    },
     check: function (step, text) {
       /* a step that asks him a question is not a step that produced the piece: the run stops rather
          than keeping it as an answer */
@@ -1254,6 +1287,7 @@ ipcMain.handle('chain:run', async function (evt, payload) {
     }
   });
   runProgress = null;
+  runAbort = null;
   return keepRun(Object.assign({ connection: name }, out));
 });
 

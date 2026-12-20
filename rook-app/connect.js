@@ -58,7 +58,13 @@ function makeStore(dir, safeStorage) {
     const base = trimBase(c && c.base_url);
     if (!name) return { ok: false, why: 'The connection needs a name.' };
     if (!base) return { ok: false, why: 'The connection needs a base URL.' };
-    if (!/^https?:\/\//i.test(base)) return { ok: false, why: 'The base URL has to start with https://' };
+    /* a key is a credential: it may only travel over TLS. The one exception is this machine talking to
+       itself, which is how the suite and a local model are reached. */
+    const loopback = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/i.test(base);
+    if (!/^https:\/\//i.test(base) && !loopback) {
+      return { ok: false, why: 'The base URL has to start with https:// so the key is not sent in the '
+                             + 'open. Only this machine (127.0.0.1 or localhost) may use http.' };
+    }
     /* a connection with no model id cannot answer a single step, so it is not saved as if it could */
     if (!String((c && c.model) || '').trim()) {
       return { ok: false, why: 'The connection needs a model: the id the provider answers with, or '
@@ -160,6 +166,11 @@ function whyOf(err, ctx) {
   const said = String((err && err.said) || (err && err.message) || '').trim();
   const kind = (err && err.kind) || 'provider';
   if (kind === 'unreachable') return 'The provider could not be reached: ' + said;
+  if (kind === 'cancelled') return 'Stopped by you. Nothing after that step was sent.';
+  if (kind === 'timeout') {
+    return 'The provider did not answer in time (' + said + '). The step was not kept, and nothing '
+      + 'after it was sent.';
+  }
   if (kind === 'auth') {
     return 'The key was refused' + (c.connection ? ' for ' + c.connection : '')
       + (said ? ': ' + said : ' (401 or 403, and the provider said nothing else).');
@@ -194,11 +205,13 @@ function classify(status, said, model) {
    or a model problem. */
 function preflight(piece) {
   const subject = String((piece || {}).subject || '').trim();
-  if (!subject) {
+  const fallback = [((piece || {}).pillar_name || (piece || {}).pillar || ''),
+                    ((piece || {}).topic_name || (piece || {}).topic || '')].filter(Boolean).join(' — ');
+  if (!subject && !fallback) {
     return { ok: false,
              stopped: { id: 'subject', title: 'الموضوع', kind: 'subject',
-                        why: 'The subject is empty: write what this piece is about in "What it is about" '
-                           + 'and press Use this subject before running the chain.' } };
+                        why: 'There is nothing to write about yet: this piece has no subject and no '
+                           + 'pillar or topic either. Pick a pillar and a topic, or write the subject.' } };
   }
   return { ok: true };
 }
@@ -207,18 +220,37 @@ function preflight(piece) {
 async function ask(conn, key, prompt, opts) {
   const f = (opts && opts.fetch) || fetch;
   const url = trimBase(conn.base_url) + '/chat/completions';
+  /* no call waits for ever: a request that hangs is a dead button, so it has a clock on it and a way
+     to be stopped by him */
+  const ms = Number((opts && opts.timeoutMs) || 0) || 120000;
+  const ctl = new AbortController();
+  const timer = setTimeout(function () { ctl.abort(); }, ms);
+  if (opts && opts.signal) {
+    if (opts.signal.aborted) ctl.abort();
+    else opts.signal.addEventListener('abort', function () { ctl.abort(); }, { once: true });
+  }
   let r;
   try {
-    r = await f(url, { method: 'POST',
+    r = await f(url, { method: 'POST', signal: ctl.signal,
                        headers: { 'content-type': 'application/json',
                                   authorization: 'Bearer ' + key },
                        body: JSON.stringify({ model: conn.model || 'arena-auto',
                                               messages: [{ role: 'user', content: String(prompt || '') }] }) });
   } catch (e) {
+    clearTimeout(timer);
     const dead = new Error(e && e.message ? e.message : String(e));
-    dead.kind = 'unreachable';
+    const stopped = (e && e.name === 'AbortError');
+    if (stopped) {
+      dead.kind = (opts && opts.signal && opts.signal.aborted) ? 'cancelled' : 'timeout';
+      dead.said = (opts && opts.signal && opts.signal.aborted)
+        ? 'you stopped it'
+        : ('no answer in ' + Math.round(ms / 1000) + ' seconds');
+    } else {
+      dead.kind = 'unreachable';
+    }
     throw dead;
   }
+  clearTimeout(timer);
   const text = await r.text();
   if (!r.ok) {
     /* what the provider actually said, kept whole: the sentence he reads is built from this, not

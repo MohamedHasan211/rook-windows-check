@@ -3377,7 +3377,7 @@ test('connection: a refused key, a wrong model and a provider error each say the
 test('connection: an empty subject has its own sentence, and the run record keeps it after a reopen', async function () {
   const empty = connect.preflight({ subject: '' });
   if (empty.ok) throw new Error('a piece with no subject was allowed to run');
-  if (!/subject is empty/i.test(empty.stopped.why)) {
+  if (!/nothing to write about/i.test(empty.stopped.why)) {
     throw new Error('the empty subject does not say so: ' + empty.stopped.why);
   }
   if (!connect.preflight({ subject: 'الكتابة اللي بتفرق' }).ok) {
@@ -3518,6 +3518,65 @@ test('piece: the screen is one field, one button and the piece, and the steps ar
       'steps:document.querySelectorAll("[id^=chainStep-]").length});})()'));
     if (count.steps < 20) throw new Error('the steps are not all behind the line: ' + count.steps);
   } finally { app.close(); }
+});
+
+test('connection: a call has a clock on it and a way to be stopped, and a key only travels over https', async function () {
+  /* a provider that never answers: the call must come back with a sentence, not hang for ever */
+  const http = require('http');
+  const server = http.createServer(function (req, res) { req.on('data', function () {}); /* never ends */ });
+  await new Promise(function (r) { server.listen(0, '127.0.0.1', r); });
+  const port = server.address().port;
+  const conn = { name: 'slow', base_url: 'http://127.0.0.1:' + port + '/v1', model: 'm' };
+  try {
+    let why = '';
+    try {
+      await connect.ask(conn, 'k', 'x', { timeoutMs: 400 });
+    } catch (e) { why = connect.whyOf(e, { connection: 'slow' }); }
+    if (!/did not answer in time/i.test(why)) throw new Error('a hanging call said: ' + JSON.stringify(why));
+
+    /* and he can stop it: the abort is his own, and the sentence says so */
+    const ctl = new AbortController();
+    setTimeout(function () { ctl.abort(); }, 200);
+    let stopped = '';
+    try {
+      await connect.ask(conn, 'k', 'x', { timeoutMs: 5000, signal: ctl.signal });
+    } catch (e) { stopped = connect.whyOf(e, { connection: 'slow' }); }
+    if (!/Stopped by you/i.test(stopped)) throw new Error('a stopped call said: ' + JSON.stringify(stopped));
+  } finally { server.close(); }
+
+  /* a key is a credential: https, except this machine talking to itself */
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rook-conn-'));
+  const store = connect.makeStore(dir, fakeSecret());
+  const open = store.save({ name: 'x', base_url: 'http://api.example.com/v1', model: 'm', key: 'k' });
+  if (open.ok) throw new Error('a key was saved for a plain http address on the open network');
+  if (!/https/i.test(open.why)) throw new Error('the refusal does not say https: ' + open.why);
+  const local = store.save({ name: 'y', base_url: 'http://127.0.0.1:1234/v1', model: 'm', key: 'k' });
+  if (!local.ok) throw new Error('this machine was refused its own loopback: ' + local.why);
+
+  /* the chain already carries a fallback from the pillar and the topic, so a piece with those is not
+     stopped for an empty subject */
+  const fb = connect.preflight({ subject: '', pillar_name: 'الكتابة', topic_name: 'التدريب' });
+  if (!fb.ok) throw new Error('a piece with a pillar and a topic was stopped for a missing subject');
+  const none = connect.preflight({ subject: '', pillar_name: '', topic_name: '' });
+  if (none.ok) throw new Error('a piece with nothing to write about was allowed to run');
+});
+
+test('connection: a step already answered is passed over and is not counted as written', async function () {
+  const kept = [];
+  const out = await connect.run({
+    steps: [{ id: 'a', title: 'A', prompt: 'one', answer: 'already there' },
+            { id: 'b', title: 'B', prompt: 'two' }],
+    askStep: function () { return Promise.resolve('كلام'); },
+    save: function (st, text) { kept.push(st.id); return { ok: true }; }
+  });
+  if (!out.ok) throw new Error('the run did not finish: ' + JSON.stringify(out));
+  if (kept.join(',') !== 'b') throw new Error('the run wrote a step that was already answered: ' + kept.join(','));
+  const produced = out.done.filter(function (x) { return !x.skipped; }).length;
+  const skipped = out.done.filter(function (x) { return x.skipped; }).length;
+  if (produced !== 1 || skipped !== 1) {
+    throw new Error('the count does not separate what came back from what was passed over: '
+      + JSON.stringify({ produced: produced, skipped: skipped }));
+  }
 });
 
 /* ---------- runner ---------- */

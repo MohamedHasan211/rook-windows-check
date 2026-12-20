@@ -47,7 +47,8 @@ contextBridge.exposeInMainWorld('rook', {
   chain: {
     run: (payload) => ipcRenderer.invoke('chain:run', payload || {}),
     lastRun: () => ipcRenderer.invoke('chain:last-run'),
-    progress: () => ipcRenderer.invoke('chain:progress')
+    progress: () => ipcRenderer.invoke('chain:progress'),
+    cancel: () => ipcRenderer.invoke('chain:cancel')
   },
   model: {
     run: (payload) => ipcRenderer.invoke('model:run', payload || {})
