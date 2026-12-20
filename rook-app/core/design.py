@@ -129,82 +129,146 @@ def _esc(x):
 
 
 
-def _positions(p, text):
-    """Where each line sits and how wide it may be: numbers the renderer draws, so the same renderer
-    serves every piece and only these numbers change."""
-    rows = [x for x in str(text or '').split('\n') if x.strip()]
-    try:
-        lead = int(re.sub(r'[^0-9]', '', str(p.get('leading'))) or 0)
-    except Exception:  # noqa: BLE001
-        lead = 0
-    if not lead:
-        try:
-            lead = int(re.sub(r'[^0-9]', '', str(p.get('size'))) or 64) + 24
-        except Exception:  # noqa: BLE001
-            lead = 88
-    try:
-        top = int(re.sub(r'[^0-9]', '', str(p.get('safe_top'))) or 160)
-    except Exception:  # noqa: BLE001
-        top = 160
-    side = 80
-    # a line wider than the frame is wrapped before it is drawn, so nothing runs off the edge
-    try:
-        size = int(re.sub(r'[^0-9]', '', str(p.get('size'))) or 64)
-    except Exception:  # noqa: BLE001
-        size = 64
-    per = max(1, int((p['width'] - 2 * side) / max(1.0, size * 0.56)))
-    wrapped = []
-    for row in rows:
-        if len(row) <= per:
-            wrapped.append(row)
+def parts(text):
+    """The piece as parts, each part contiguous: a blank line separates one part from the next.
+
+    A part is drawn whole and in one place, so no part can be split across another: the hook's lines
+    stay together, the beats stay together, the caption stays together.
+    """
+    out, cur = [], []
+    for raw in str(text or '').split('\n'):
+        line = raw.strip()
+        if not line:
+            if cur:
+                out.append(cur)
+                cur = []
             continue
-        words, line = row.split(' '), ''
-        for w in words:
-            if not line:
-                line = w
-            elif len(line) + 1 + len(w) <= per:
-                line = line + ' ' + w
-            else:
-                wrapped.append(line)
-                line = w
-        if line:
-            wrapped.append(line)
-    out = []
-    for i, row in enumerate(wrapped):
-        out.append({'line': row, 'y': top + i * lead,
-                    'x': p['width'] - side
-                    if str(p.get('align', 'right')).lower() in ('end', 'right') else side,
-                    'max_width': p['width'] - 2 * side})
+        cur.append(line)
+    if cur:
+        out.append(cur)
     return out
+
+
+# The words a part of a piece is called by the steps that make it. A line that opens with one of them
+# is a label from the chain, not a word on the design, and the renderer will not draw it.
+LABELS = ('الافتتاحية', 'الهوك', 'هوك', 'المقاطع', 'المقطع', 'المقطع الأول', 'الكابشن', 'كابشن',
+          'القفل', 'الخاتمة', 'التحليل', 'السيو', 'الألوان', 'الخط', 'الترتيب', 'الخلفية', 'الغلاف',
+          'التعليق', 'الجملة', 'السطر', 'النص', 'الصوت', 'اللقطات', 'الفكرة', 'الوعد', 'الصوت والنبرة')
+_NUM = re.compile(r'^\s*[\(\[]?\s*[0-9\u0660-\u0669]+\s*[\)\].:-]')
+
+
+def labelled(line):
+    """True when the line still carries a label or a number from the chain, not the words themselves."""
+    text = str(line or '').strip()
+    if _NUM.match(text):
+        return True
+    if ':' in text:
+        head = text.split(':', 1)[0].strip().strip('«»"\'')
+        if head and (head in LABELS or any(head == x for x in LABELS) or len(head) <= 24):
+            # a short opening word followed by a colon is the step's name, not a line of the piece
+            if head in LABELS:
+                return True
+            if len(head) <= 24 and not any(ch.isdigit() for ch in head):
+                return True
+    return False
+
+
+def check(piece_text, order=None):
+    """What stops the image from being drawn: a label in the words, or an order that splits a part."""
+    bad = []
+    blocks = parts(piece_text)
+    if not blocks:
+        bad.append('مفيش كلام في القطعة')
+        return bad
+    for block in blocks:
+        for line in block:
+            if labelled(line):
+                bad.append('السطر ده لسه شايل لافتة أو رقم من السلسلة: «%s»' % line[:60])
+    names = [x.strip() for x in str(order or '').split(',') if x.strip()]
+    # an order that names more parts than the piece has leaves a part of the design with nothing in it
+    if names and len(names) > len(blocks):
+        bad.append('الترتيب بيسمي %d أجزاء والقطعة فيها %d: الترتيب بيقسّم القطعة' % (len(names), len(blocks)))
+    return bad
+
+
+def _num(v, default=0):
+    try:
+        return int(re.sub(r'[^0-9]', '', str(v)) or default)
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def _positions(p, text):
+    """Where each line sits and how wide it may be.
+
+    The lines are wrapped inside the frame, the parts are kept whole, and the parts are spread between
+    safe_top and safe_bottom so the frame is used instead of the words crowding the top of it.
+    """
+    blocks = parts(text)
+    lead = _num(p.get('leading')) or (_num(p.get('size'), 64) + 24)
+    size = _num(p.get('size'), 64)
+    top = _num(p.get('safe_top'), 160)
+    bottom = _num(p.get('safe_bottom'), 160)
+    side = 80
+    right = str(p.get('align', 'right')).lower() in ('end', 'right')
+    x = p['width'] - side if right else side
+    max_width = p['width'] - 2 * side
+    per = max(1, int(max_width / max(1.0, size * 0.5)))
+    wrapped = []
+    for block in blocks:
+        lines = []
+        for row in block:
+            if len(row) <= per:
+                lines.append(row)
+                continue
+            words, line = row.split(' '), ''
+            for w in words:
+                if not line:
+                    line = w
+                elif len(line) + 1 + len(w) <= per:
+                    line = line + ' ' + w
+                else:
+                    lines.append(line)
+                    line = w
+            if line:
+                lines.append(line)
+        wrapped.append(lines)
+    floor = top
+    ceiling = p['height'] - bottom
+    usable = max(0, ceiling - floor)
+    # the spacing the design asked for, spread so the parts run from safe_top to safe_bottom: the
+    # leading grows into the empty frame, and shrinks when the words would run past the bottom
+    base = lead
+    count = sum(len(b) for b in wrapped)
+    gaps = max(0, len(wrapped) - 1)
+    lead = base
+    if count + gaps * 0.6 > 0:
+        lead = int(usable / (count + gaps * 0.6))
+    lead = max(min(base, int(base * 0.72)), min(lead, int(base * 1.9)))
+    gap = int(lead * 0.6) if gaps else 0
+    out = []
+    y = floor
+    for i, lines in enumerate(wrapped):
+        for j, row in enumerate(lines):
+            out.append({'line': row, 'y': y + j * lead, 'x': x, 'max_width': max_width})
+        y += len(lines) * lead + gap
+    filled = (out[-1]['y'] + size - floor) if out else 0
+    return {'lines': out, 'filled': filled, 'usable': usable}
 
 
 def svg(p, piece_text=''):
     """The image: the plan drawn at the platform's size. No font is named that the plan does not
     name, and no colour is drawn that the plan does not carry."""
     w, h = p['width'], p['height']
-    size = 64
-    try:
-        size = int(re.sub(r'[^0-9]', '', str(p['size'])) or 64)
-    except Exception:  # noqa: BLE001
-        size = 64
-    lead = size + 24
-    try:
-        lead = int(re.sub(r'[^0-9]', '', str(p['leading'])) or lead)
-    except Exception:  # noqa: BLE001
-        lead = size + 24
-    rows = [x for x in str(piece_text or p['lines'] or '').split('\n') if x.strip()]
-    pos = p.get('positions') or _positions(p, piece_text or p['lines'])
+    size = _num(p.get('size'), 64)
+    pos = p.get('positions') or _positions(p, piece_text or p['lines']).get('lines') or []
     anchor = {'right': 'end', 'left': 'start'}.get(str(p['align']).lower(), 'middle')
-    x = w - 80 if anchor == 'end' else (80 if anchor == 'start' else w // 2)
     body = []
-    # the wrapped lines are what is drawn: a line that did not fit is broken before it reaches here
-    draw = [q['line'] for q in pos] if pos else rows
-    for i, row in enumerate(draw[:24]):
-        at = pos[i] if i < len(pos) else {'x': x, 'y': 160 + i * lead}
+    for at in pos[:40]:
         body.append('<text x="%d" y="%d" font-family="%s" font-weight="%s" font-size="%d" '
                     'fill="%s" text-anchor="%s">%s</text>'
                     % (at['x'], at['y'], _esc(p['family']), _esc(p['weight']), size,
-                       _esc(p['text']), anchor, _esc(row)))
+                       _esc(p['text']), anchor, _esc(at['line'])))
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">'
             '<rect width="%d" height="%d" fill="%s"/>%s</svg>'
             % (w, h, w, h, w, h, _esc(p['background']), ''.join(body)))
@@ -217,8 +281,19 @@ def render(piece, brand, piece_text, out_path):
         return {'ok': False, 'why': '؛ '.join(gone), 'missing': gone}
     spec = plan(piece, brand, 1080, 1920)
     spec['lines'] = str(piece_text or '')
-    spec['positions'] = _positions(spec, spec['lines'])
-    data = svg(spec, piece_text)
+    spec['order'] = str(spec.get('order') or '')
+    bad = check(spec['lines'], spec['order'])
+    if bad:
+        return {'ok': False, 'why': '؛ '.join(bad), 'missing': bad}
+    laid = _positions(spec, spec['lines'])
+    spec['positions'] = laid['lines']
+    spec['filled'] = laid['filled']
+    spec['usable'] = laid['usable']
+    # a layout that leaves more than a third of the frame empty is refused, not shipped
+    if laid['usable'] and laid['filled'] and (laid['usable'] - laid['filled']) > laid['usable'] / 3.0:
+        why = 'الترتيب سايب أكتر من تلث الكادر فاضي: %d من %d' % (laid['usable'] - laid['filled'], laid['usable'])
+        return {'ok': False, 'why': why, 'missing': [why]}
+    data = svg(spec, spec['lines'])
     try:
         d = os.path.dirname(out_path)
         if d and not os.path.isdir(d):

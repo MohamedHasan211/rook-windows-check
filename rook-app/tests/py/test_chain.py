@@ -155,19 +155,56 @@ check(st_fresh['steps'][0]['ready'], 'the first step is blocked with nothing bef
 # ---- the design values come back as data, and Rook draws them
 piece_state.answer(fresh, 'colours', 'background: #0B0B0F\ntext: #FFFFFF\naccent: #E8B44A')
 piece_state.answer(fresh, 'type', 'family: Cairo\nweight: 700\nsize: 64\nleading: 88')
-piece_state.answer(fresh, 'layout', 'order: hook, beats, caption')
+piece_state.answer(fresh, 'layout', 'order: hook, beats, caption\nbackground: full')
+piece_state.answer(fresh, 'vertical_frame', 'safe_top: 200\nsafe_bottom: 220')
 vals = design.values(fresh)
 check(vals.get('background') == '#0B0B0F', 'the background colour was not read back as a value: %r' % (vals,))
 check(vals.get('family') == 'Cairo', 'the font family was not read back as a value: %r' % (vals,))
 check(vals.get('size') == '64', 'the size was not read back as a value: %r' % (vals,))
-out = design.render(fresh, None, 'افتتاحية\nالمقطع الأول\nالكابشن', '/tmp/rook-chain-test.svg')
+
+PIECE = ('اللي بيتدرب على الكتابة\nبيفرق عن اللي بيقرا عنها\n\n'
+         'الفرق مش في الكمية اللي بتقراها\nالفرق في إنك تكتب كل يوم صفحة\n\n'
+         'لو بتكتب ومش بتعرض إنت لسه بتتعلم\n\n'
+         'اكتب صفحة النهاردة وابعتلي كلمة هدف')
+out = design.render(fresh, None, PIECE, '/tmp/rook-chain-test.svg')
 check(out.get('ok') is True, 'the renderer did not draw the values: %r' % (out,))
 check(out.get('plan', {}).get('width') == 1080 and out['plan'].get('height') == 1920,
       'the image is not at the platform size: %r' % (out.get('plan'),))
 
+# ---- the labels of the chain are not words on the design
+for labelled in ('المقطع الأول: الفرق في التكرار', 'الكابشن: جرب بنفسك', '1. الفرق في التكرار'):
+    piece_state.answer(fresh, 'layout', 'order: hook, beats, caption\nbackground: full')
+    bad = design.render(fresh, None, labelled + '\n\nسطر تاني', '/tmp/rook-chain-test-label.svg')
+    check(bad.get('ok') is False, 'a line that still carries a label was drawn: %r' % (labelled,))
+    check(any('لافتة' in x for x in bad.get('missing') or []),
+          'the refusal does not say the line carries a label: %r' % (bad,))
+
+# ---- the words on the design are the words, in their own parts, never split
+check(design.labelled('المقطع الأول: الفرق') is True, 'a label was taken for a word on the design')
+check(design.labelled('الفرق في إنك تكتب كل يوم') is False, 'a plain line was called a label')
+piece_state.answer(fresh, 'layout', 'order: hook, beats\nbackground: full')
+split = design.render(fresh, None, 'سطر واحد بس من غير أجزاء', '/tmp/rook-chain-test-split.svg')
+check(split.get('ok') is False, 'an order that does not match the parts of the piece was drawn: %r' % (split,))
+check(any('يقسّم' in x or 'أجزاء' in x for x in split.get('missing') or []),
+      'the refusal does not say the order splits the piece: %r' % (split,))
+
+# ---- the frame is used: the parts run between safe_top and safe_bottom
+piece_state.answer(fresh, 'layout', 'order: hook, beats, caption, close\nbackground: full')
+good = design.render(fresh, None, PIECE, '/tmp/rook-chain-test-frame.svg')
+check(good.get('ok') is True, 'a piece that fits the frame was not drawn: %r' % (good,))
+check(good['plan']['filled'] >= good['plan']['usable'] * 2 / 3,
+      'the image leaves more than a third of the frame empty: %r' % (good['plan'],))
+check(good['plan']['positions'][0]['y'] >= 200, 'the first line sits above safe_top')
+check(good['plan']['positions'][-1]['y'] <= 1920 - 220, 'the last line runs past safe_bottom')
+hook_lines = [q['line'] for q in good['plan']['positions']][:2]
+check(hook_lines == ['اللي بيتدرب على الكتابة', 'بيفرق عن اللي بيقرا عنها'],
+      'the hook is not drawn whole and in order: %r' % (hook_lines,))
+
 # ---- a line wider than the frame is broken before it is drawn, and every line sits inside the frame
-long_one = design.render(fresh, None, 'سطر طويل جدا ' * 6, '/tmp/rook-chain-test-long.svg')
-check(long_one.get('ok') is True, 'a long line was not drawn: %r' % (long_one,))
+piece_state.answer(fresh, 'layout', 'order: hook\nbackground: full')
+long_line = ' '.join(['سطر طويل جدا'] * 30)
+long_one = design.render(fresh, None, long_line, '/tmp/rook-chain-test-long.svg')
+check(long_one.get('ok') is True, 'a long piece was not drawn: %r' % (long_one,))
 spots = long_one['plan']['positions']
 check(len(spots) > 1, 'a line wider than the frame was not broken: %r' % (spots,))
 for q in spots:
@@ -177,13 +214,13 @@ for q in spots:
 # ---- a font or a colour the kit does not have is named, not substituted
 kit = {'fonts': [{'family': 'Cairo'}], 'colors': {'bg': '#0B0B0F', 'text': '#FFFFFF'}}
 piece_state.answer(fresh, 'type', 'family: Helvetica\nweight: 700\nsize: 64')
-refused = design.render(fresh, kit, 'افتتاحية', '/tmp/rook-chain-test-2.svg')
+refused = design.render(fresh, kit, PIECE, '/tmp/rook-chain-test-2.svg')
 check(refused.get('ok') is False, 'a font the kit does not have was drawn anyway: %r' % (refused,))
 check(any('Helvetica' in x for x in refused.get('missing') or []),
       'the refusal does not name the font: %r' % (refused,))
 piece_state.answer(fresh, 'type', 'family: Cairo\nweight: 700\nsize: 64')
 piece_state.answer(fresh, 'colours', 'background: #0B0B0F\ntext: #123456')
-refused2 = design.render(fresh, kit, 'افتتاحية', '/tmp/rook-chain-test-3.svg')
+refused2 = design.render(fresh, kit, PIECE, '/tmp/rook-chain-test-3.svg')
 check(refused2.get('ok') is False, 'a colour the kit does not have was drawn anyway: %r' % (refused2,))
 
 # ---- and with no piece open there is no chain
