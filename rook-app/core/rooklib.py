@@ -4702,6 +4702,13 @@ def dispatch(path, payload):
             piece = piece_state.load(pid)
             log_event(kind='piece_state', pid=pid, what='answered',
                       layer=(payload.get('layer') or '').strip())
+        if action == 'subject':
+            # the subject the piece is written about, in his words: the write prompt carries it, and
+            # an empty one clears it rather than leaving the last subject on the piece
+            piece['subject'] = str(payload.get('subject') or '').strip()[:400]
+            piece_state.save(piece)
+            piece = piece_state.load(pid)
+            log_event(kind='piece_state', pid=pid, what='subject')
         return _json_passthrough({'ok': True, 'piece': piece})
 
     if path == '/api/layer-prompt':

@@ -967,6 +967,84 @@ function screenPiece() {
       });
       body.appendChild(box2);
     }
+    /* The thing he came for, above the layers and not instead of them. The 24 decide what the piece
+       must be and the assembly collects them; neither writes anything, which is how he did all 24
+       for a reel and got a production plan. This is one prompt that asks a model for the piece
+       itself, in the language he judges in, standing on the brand, the pillar, the platform, the
+       length and the subject he gives - so it works in Arena with nothing to follow it up - and the
+       one box the answer goes in. It is not a layer and is not counted as one: the table stays 24. */
+    if (S.layers.write && S.layerPiece) {
+      const wc = el('div', { class: 'card', id: 'writeCard' });
+      wc.appendChild(el('h2', { id: 'writeTitle', text: S.layers.write_title || 'Write the piece' }));
+      /* the subject, in his words: it is what the prompt is about, and it is the one thing the
+         prompt cannot read from anywhere else */
+      const wsub = el('input', { type: 'text', id: 'writeSubject', placeholder: 'The subject, in your words' });
+      wsub.value = (S.layerPiece && S.layerPiece.subject) || '';
+      wc.appendChild(field('What it is about', wsub));
+      wc.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'writeSubjectSave',
+        onclick: async function () {
+          const r = await route('piece-state', { action: 'subject', pid: S.layerPiece.pid,
+                                                 subject: wsub.value });
+          if (r && r.piece) {
+            S.layerPiece = r.piece;
+            await loadLayers();
+            render();
+            toast('The subject is on the piece.');
+          } else {
+            toast((r && r.why) || 'The subject was not saved.');
+          }
+        } }, ['Use this subject']));
+      wc.appendChild(el('p', { class: 'hint', id: 'writeHow', text: S.layers.write_how || '' }));
+      const wpre = el('pre', { class: 'layerPrompt', id: 'writePrompt' });
+      promptInto(wpre, S.layers.write);
+      wpre.style.cssText = 'white-space:pre-wrap;font:12px/1.6 ui-monospace,monospace;' +
+        'direction:rtl;text-align:right;unicode-bidi:plaintext;margin:8px 0 0';
+      wc.appendChild(wpre);
+      wc.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'writeCopy',
+        onclick: function () {
+          navigator.clipboard.writeText(S.layers.write).then(function () {
+            toast('The prompt is on the clipboard.');
+          });
+        } }, ['Copy this prompt']));
+      const wbox = el('textarea', { id: 'writeAnswer', rows: '8',
+                                    placeholder: 'The piece the model gave back' });
+      wbox.value = S.layers.write_answer || '';
+      wbox.style.cssText = 'width:100%;min-height:140px;margin:6px 0 0;font:13px/1.6 inherit;' +
+        'direction:rtl;text-align:right;unicode-bidi:plaintext';
+      wc.appendChild(el('div', { class: 'field' }, [
+        el('label', { text: 'The piece' }), wbox]));
+      wc.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'writeSave',
+        onclick: async function () {
+          const r = await route('piece-state', { action: 'answer', pid: S.layerPiece.pid,
+                                                 layer: 'write', text: wbox.value });
+          if (r && r.piece) {
+            S.layerPiece = r.piece;
+            await loadLayers();
+            render();
+            toast('Saved. The piece is on the piece it belongs to.');
+          } else {
+            toast((r && r.why) || 'The piece was not saved.');
+          }
+        } }, ['Save the piece']));
+      body.appendChild(wc);
+      /* and once there is an answer, the piece itself is on the screen with its own copy button.
+         Empty until then: a card that says "the piece" and holds nothing reads as a piece. */
+      const done = String(S.layers.write_answer || '');
+      if (done) {
+        const pc2 = el('div', { class: 'card', id: 'pieceFinal' });
+        pc2.appendChild(el('h2', { text: 'The piece' }));
+        const fpre = el('pre', { class: 'layerPrompt', id: 'pieceFinalText' });
+        promptInto(fpre, done);
+        fpre.style.cssText = 'white-space:pre-wrap;font:14px/1.8 inherit;direction:rtl;' +
+          'text-align:right;unicode-bidi:plaintext;margin:8px 0 0';
+        pc2.appendChild(fpre);
+        pc2.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'pieceFinalCopy',
+          onclick: function () {
+            navigator.clipboard.writeText(done).then(function () { toast('The piece is on the clipboard.'); });
+          } }, ['Copy the piece']));
+        body.appendChild(pc2);
+      }
+    }
     (S.layers.prompts || []).forEach(function (text, i) {
       const first = String(text).split('\n')[0];
       const d = el('details', { class: 'trace', id: 'layerCard-' + (i + 1) });

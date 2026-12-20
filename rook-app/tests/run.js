@@ -912,6 +912,12 @@ test('layers: every prompt says it is this layer, names one action, and its ques
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_layer_role.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
 });
+/* he did all 24 layers of a reel and got no post: the chain ended in a production plan. The write is
+   the step after the assembly, it carries the settled answers, and it is not a layer of the type. */
+test('write: the prompt after the assembly asks for the piece itself, and is not a layer of the type', function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_write.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
 test('kit: Arabic titles fall back correctly and kit renderings take precedence while seed rows remain', async function () {
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_kit_topic_labels.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
@@ -2473,6 +2479,89 @@ test('main.js: the update is looked for once at launch, said in one line, and ne
     if (wasApi === undefined) delete process.env.ROOK_UPDATE_API; else process.env.ROOK_UPDATE_API = wasApi;
     second.close();
   }
+});
+
+
+/* The thing he came for, on the screen: one prompt after the assembly that asks a model for the piece
+   itself, the one box the answer goes in, and the piece itself at the end once there is one. The
+   type keeps its layer count and the write is not one of its cards. */
+test('piece: the write prompt is the last step, the piece card is empty until an answer, and the layer count does not move', async function () {
+  const app = await boot({ fixture: path.join(__dirname, 'fixture-empty') });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 40000);
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()==="Piece"){s[i].click();return 1;}}return 0;})()');
+    await new Promise(function (r) { setTimeout(r, 1200); });
+    const picked = await app.js('(function(){var box=document.getElementById("startAimList");' +
+      'if(!box)return 0;var c=box.querySelectorAll("button.chip");if(!c.length)return 0;c[0].click();return 1;})()');
+    if (!picked) throw new Error('the aim list holds no aim to pick, so no piece could be opened');
+    await new Promise(function (r) { setTimeout(r, 500); });
+    await app.js('document.getElementById("startGo").click();1');
+    const opened = await app.waitFor('(function(){var n=document.getElementById("layerPieceOpen");return n?n.textContent:"";})()', 30000);
+    if (!opened) throw new Error('pressing Start this post did not open a piece. The page said: ' +
+      JSON.stringify(String(await app.js('document.body.innerText')).slice(0, 500)));
+
+    /* the write is on the screen, after the assembly, in Arabic */
+    const card = JSON.parse(await app.js('(function(){' +
+      'var w=document.getElementById("writeCard");if(!w)return JSON.stringify({there:false});' +
+      'var p=document.getElementById("writePrompt");var how=document.getElementById("writeHow");' +
+      'var box=document.getElementById("writeAnswer");' +
+      'var lib=document.getElementById("layerLibrary");' +
+      'return JSON.stringify({there:true, prompt:p?p.textContent:"", how:how?how.textContent:"",' +
+      'box:!!box, save:!!document.getElementById("writeSave"),' +
+      'subject:!!document.getElementById("writeSubject"),' +
+      'above: !!(function(){var f=document.getElementById("layerCard-1");' +
+      'return f && (w.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING);})(),' +
+      'final:!!document.getElementById("pieceFinal")});})()'));
+    if (!card.there) throw new Error('the piece screen has no write card. The page said: ' +
+      JSON.stringify(String(await app.js('document.body.innerText')).slice(-700)));
+    if (!card.box || !card.save) throw new Error('the write card has no box to put the piece in');
+    if (!card.subject) throw new Error('the write card has no subject field for the piece');
+    if (!card.above) throw new Error('the write card is not above the layers');
+    if (!/سطر الافتتاح/.test(card.prompt) || !/الكابشن/.test(card.prompt) || !/مقطع القفل/.test(card.prompt)) {
+      throw new Error('the write prompt does not ask for the hook line, the caption and the close beat: ' +
+        JSON.stringify(card.prompt.slice(0, 400)));
+    }
+    if (!/ممنوع ترد بملخص/.test(card.prompt) || !/ممنوع تسأل سؤال/.test(card.prompt)) {
+      throw new Error('the write prompt does not forbid a summary of the specification and a question');
+    }
+    if (/FR\d\d/.test(card.prompt) || /Post caption/.test(card.prompt)) {
+      throw new Error('the write prompt depends on the layer answers: ' + JSON.stringify(card.prompt.slice(0, 500)));
+    }
+    if (!/paste/i.test(card.how) || !/box/i.test(card.how)) {
+      throw new Error('the write card does not say what to do with the prompt and where the result goes: ' + card.how);
+    }
+    if (card.final) throw new Error('the piece card is on the screen before there is a piece');
+
+    /* the write is not a layer: the count is the table's, and the write card is not one of its cards */
+    const counts = JSON.parse(await app.js('(function(){' +
+      'var n=document.getElementById("layerCount");' +
+      'var m=n?(n.textContent.match(/(\\d+)\\s+layers/)||[]):[];' +
+      'var cards=document.querySelectorAll("[id^=layerCard-]").length;' +
+      'return JSON.stringify({said:m[1]?Number(m[1]):0, cards:cards});})()'));
+    if (!counts.said) throw new Error('the screen does not say how many layers the type has');
+    if (counts.cards !== counts.said) {
+      throw new Error('the type says ' + counts.said + ' layers but draws ' + counts.cards + ' layer cards');
+    }
+
+    /* put the piece in: the card appears with what he pasted, and the count does not move */
+    const PIECE = 'افتتاحية: اللي بيتدرب بيفرق\nالمقطع الأول: بيتكلم عن الفرق\nالكابشن: جرب بنفسك\nالقفل: ابعتلي كلمة هدف';
+    await app.js('(function(){var b=document.getElementById("writeAnswer");b.value=' + JSON.stringify(PIECE) + ';return 1;})()');
+    await app.js('document.getElementById("writeSave").click();1');
+    const got = await app.waitFor('(function(){var n=document.getElementById("pieceFinalText");' +
+      'return n && n.textContent.indexOf("اللي بيتدرب بيفرق") >= 0 ? JSON.stringify({' +
+      'text:n.textContent, copy:!!document.getElementById("pieceFinalCopy")}) : "";})()', 20000);
+    if (!got) throw new Error('saving the piece did not put it on the screen. The page said: ' +
+      JSON.stringify(String(await app.js('document.body.innerText')).slice(-700)));
+    const fin = JSON.parse(got);
+    if (fin.text.indexOf('الكابشن') < 0) throw new Error('the piece card lost part of what he pasted: ' + fin.text);
+    if (!fin.copy) throw new Error('the piece card has no copy button');
+    const after = JSON.parse(await app.js('(function(){var n=document.getElementById("layerCount");' +
+      'var m=n?(n.textContent.match(/(\\d+)\\s+layers/)||[]):[];' +
+      'return JSON.stringify({said:m[1]?Number(m[1]):0, cards:document.querySelectorAll("[id^=layerCard-]").length});})()'));
+    if (after.said !== counts.said || after.cards !== counts.cards) {
+      throw new Error('saving the piece changed the layer count: ' + JSON.stringify([counts, after]));
+    }
+  } finally { app.close(); }
 });
 
 test('worker: the daily run reads the market and produces a line with no window of its own', async function () {

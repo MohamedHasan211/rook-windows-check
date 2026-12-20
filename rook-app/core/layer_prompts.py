@@ -448,6 +448,121 @@ def assembly_prompt(table):
     return '\n'.join(L)
 
 
+# ---------------------------------------------------------------- the write
+# The step after the assembly: the prompt that asks a model for the piece itself. It is not a layer
+# of the table and is never counted as one - the 24 decide what the piece must be, and this asks for
+# the thing he came for. He said it plainly on 20 December: "I wanted the prompt + the ai I'm using
+# (arena.ai), to give me the final piece." He did all 24 layers for a reel and the chain ended in a
+# production plan, because nothing in it wrote anything.
+WRITE_ID = 'write'
+WRITE_TITLE = 'Write the piece'
+WRITE_TAKEN = ('Copy this, paste it into the model you use, and put what comes back in the box '
+               'under it.')
+
+
+def _arabic_word(term):
+    """A trade word in the plain Arabic the tool already keeps for it."""
+    try:
+        import plain_words
+        got = (plain_words.plain(term) or {}).get('word') or ''
+        return got or str(term or '')
+    except Exception:  # noqa: BLE001
+        return str(term or '')
+
+
+def _cap_for_piece(piece):
+    """The word cap the type already carries, so the prompt states a length instead of a guess."""
+    try:
+        import rooklib
+        specs = rooklib.platform_specs()
+        spec = next((x for x in specs if x.get('id') == (piece or {}).get('platform')), None)
+        fm = None
+        if spec:
+            fm = next((f for f in (spec.get('formats') or [])
+                       if f.get('id') == (piece or {}).get('format')), None)
+            if fm is None and spec.get('formats'):
+                fm = spec['formats'][0]
+        cap, _what = rooklib.cap_for(fm or {})
+        return int(cap or 0)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def write_prompt(table, piece=None, brand=None):
+    """One prompt, for one piece, that asks a model for the piece itself.
+
+    It stands on what Rook already holds - the brand and its rules, the pillar, the platform, the
+    length and the subject he gave - and not on the 24 layers: he said on 20 December that the
+    prompts of the layers are useless to his outcome, and that what he wanted was one prompt and the
+    model he uses giving him the final piece. So the 24 are a library under this prompt, and this
+    works with none of them filled.
+
+    Written in Egyptian Arabic from the first line to the last, because he is the one who judges the
+    answer and a prompt he cannot read is a prompt he approves blind. The brand's own rules are
+    quoted under it as they are: they are the brand's words, and a paraphrase of them here would be
+    a claim this file is not entitled to make.
+    """
+    import piece_state
+    t = table.get('piece_type') or ''
+    L = ['اكتب القطعة نفسها · %s' % _arabic_word(t)]
+    if piece and piece.get('platform'):
+        L.append('بتتنشر على: %s' % piece.get('platform'))
+    L.append('')
+    L.append('شغلك في الرد ده حاجة واحدة: تكتب القطعة اللي هينشرها، مش تلخص تعليمات، ومش تسأل سؤال.')
+    L.append('')
+    name = ''
+    if brand:
+        ident = brand.get('identity') or {}
+        name = str(ident.get('name_ar') or ident.get('name_latin') or brand.get('name') or '').strip()
+    L.append('البراند: %s' % (name or 'البراند اللي القطعة دي بتتكلم بصوته'))
+    subj = ''
+    if piece:
+        subj = str(piece.get('subject') or '').strip()
+        if not subj:
+            bits = []
+            if piece.get('pillar_name') or piece.get('pillar'):
+                bits.append(str(piece.get('pillar_name') or piece.get('pillar')))
+            if piece.get('topic_name') or piece.get('topic'):
+                bits.append(str(piece.get('topic_name') or piece.get('topic')))
+            subj = ' — '.join([b for b in bits if b])
+    L.append('الموضوع: %s' % (subj or 'مكتوب تحت في الإجابات، ولو مش مكتوب اكتبه من غير ما تخترع رقم'))
+    if piece and piece.get('platform'):
+        L.append('المنصة: %s' % piece.get('platform'))
+    cap = _cap_for_piece(piece)
+    if cap:
+        L.append('الطول: %d كلمة كحد أقصى.' % cap)
+    aim = str((piece or {}).get('aim') or '').strip()
+    if aim:
+        L.append('الهدف: %s' % aim)
+    L.append('')
+    L.append('المطلوب، بالظبط:')
+    L.append('١. سطر الافتتاح زي ما هيظهر على الشاشة، بالكلمات اللي هتتكتب.')
+    L.append('٢. المقاطع بالترتيب، وكل مقطع فيه اللي بيتقال فيه بالكلمات نفسها.')
+    L.append('٣. الكابشن زي ما هيتلزق، جاهز للنشر.')
+    L.append('٤. مقطع القفل: آخر سطر، واللي عايز القارئ يعمله.')
+    L.append('')
+    L.append('قواعد:')
+    L.append('- عربي مصري، بصوت البراند وبنفس قواعده اللي تحت.')
+    L.append('- جاهز للنشر زي ما هو: مفيش أقواس، مفيش «اكتب هنا»، مفيش بدائل، مفيش شرح.')
+    L.append('- ممنوع ترد بملخص للمواصفات، أو بجدول، أو بإعادة التعليمات. الرد اللي مافيهوش '
+             'افتتاح ومقاطع وكابشن وقفل يبقى رد غلط، وابدأ من الأول.')
+    L.append('- ممنوع تسأل سؤال، وممنوع تقترح اختيارات. لو ناقصك حاجة، اكتب من اللي فوق.')
+    L.append('- الطول اللي فوق هو الحاكم.')
+    if brand:
+        rules = []
+        try:
+            import brand_exec
+            rules = [str(x) for x in brand_exec.prompt_lines(brand) if str(x).strip()]
+        except Exception:  # noqa: BLE001
+            rules = []
+        if rules:
+            L.append('')
+            L.append('قواعد البراند زي ما هي، وبتتكلم بصوتها:')
+            for line in rules:
+                L.append('- %s' % line)
+    return '\n'.join(L)
+
+
 def prompts_for(piece_type, directory=None, piece=None, brand=None, memory=None,
                 source_for=None):
     """Every layer prompt for a type, then the assembly prompt. A refused table gives none.
@@ -459,6 +574,7 @@ def prompts_for(piece_type, directory=None, piece=None, brand=None, memory=None,
     that came out identical for the same state is the tool being reproducible, which is what makes a
     result auditable.
     """
+    import piece_state
     table = layers.table_for(piece_type, directory)
     if table is None:
         return {'ok': False, 'why': 'There is no layer table for %r.' % piece_type}
@@ -479,6 +595,11 @@ def prompts_for(piece_type, directory=None, piece=None, brand=None, memory=None,
                         for L in table['layers']],
             'thin': thin,
             'assembly': assembly_prompt(table), 'layers': len(table['layers']),
+            # the write is the step after the assembly and is not a layer: it is not in 'prompts',
+            # it does not change 'layers', and the table is untouched
+            'write': (write_prompt(table, piece, brand) if piece else ''),
+            'write_id': WRITE_ID, 'write_title': WRITE_TITLE, 'write_how': WRITE_TAKEN,
+            'write_answer': (piece_state.answered(piece, WRITE_ID) if piece else ''),
             'states': states,
             'blocking': [x for x in states if x['blocks']],
             # a format the table says is gone is unavailable rather than merely blocked: the piece
