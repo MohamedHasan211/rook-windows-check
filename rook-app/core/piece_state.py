@@ -69,6 +69,9 @@ def new(piece_type, platform='', pillar='', topic='', identity='personal', forma
             'pillar': _clean(pillar, 20), 'topic': _clean(topic, 40),
             'pillar_name': _clean(pillar_name, 80), 'topic_name': _clean(topic_name, 200),
             'subject': _clean(subject, 400),
+            # the one thing only he has: what actually happened, in his words. The post is built on it,
+            # and a post that does not carry it is named by the judge rather than shipped.
+            'fact': '',
             'answers': {}, 'created': time.strftime('%Y-%m-%d %H:%M'),
             'updated': time.strftime('%Y-%m-%d %H:%M')}
 

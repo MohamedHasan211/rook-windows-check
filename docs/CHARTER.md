@@ -923,3 +923,17 @@ An independent read-only review of the repo landed with six findings, and he had
 - The pre-flight demanded a subject the chain can do without. The chain already falls back to the pillar and the topic, so the stop now happens only when there is nothing at all to write about. `connect.js preflight()`
 
 **What was not real.** Nothing in the review was wrong; each finding held when read against the code.
+
+## §26 20 December, evening: the piece is built on one fact, and the fact is his
+
+He cannot use the app while it asks him for a subject and nothing else. What a post is made of is what actually happened, and only he knows it: so the piece screen asks for it, and the whole piece hangs on it. `main → builder, 20 Dec 17:21`
+
+**The field.** The one-button screen carries one more field beside the subject: the fact, in his words, one or two lines. It is not optional and it is not silent. Pressing with it empty asks him one question, in that field, and nothing runs - no provider call, no step, no progress line. Pressing with it written saves it against the open piece before the run starts. `ui/app.js pieceCard pieceFact, pieceFactAsk; core/rooklib.py /api/piece-state action='fact'; core/piece_state.py new() 'fact'`
+
+**The prompt.** The piece step's prompt prints the fact as the thing the post is built on, quoted, with the rule that every line of the piece must carry it and no line may invent another fact; when no fact is recorded the prompt says so instead of inventing one. It stays in `piece_state`, so a later step and a re-run read the same fact. `core/chain.py step_prompt(); UI_WORDS fact_label, fact_ask`
+
+**The judge.** A piece that does not carry the fact fails, and the judge says which fact it left out and that the part is unsupported rather than calling the writing bad. The fact counts as a source for the number check, so a number he wrote in the fact is not read as one the model made up. `core/piece_judge.py judge(fact=); core/rooklib.py /api/judge-piece`
+
+**The tests.** The app's own run against a fake provider, with the chain and the judge read from the core it ships: the fact is in the piece step's prompt, in the prompt that reaches the provider, and in the judge's input, and a piece that carries it passes; a piece that ignores it is named with the fact it left out and the unsupported part. Both fail on 2.6.23, which had no fact at all. `tests "connection: the fact he writes is in the piece prompt…", "connection: a piece that does not carry the fact is named by the judge…"`
+
+**What is not proved.** No real model is reachable from where this was built, so no post has been written by a model on his key. What is proved is that the fact reaches the model's prompt, that the judge receives it, and what the judge says about a piece that ignores it. A run end to end on his machine is the proof that is still owed.

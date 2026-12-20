@@ -1004,6 +1004,14 @@ function screenPieceRaw() {
         || [S.layerPiece.pillar_name, S.layerPiece.topic_name].filter(Boolean).join(' — '))) || '');
       psub.value = sug;
       one.appendChild(field('', psub));
+      /* the one thing only he has: what actually happened. It is not optional-silent: an empty fact
+         asks him one question, in the field, and nothing runs. */
+      const pfact = el('input', { type: 'text', id: 'pieceFact',
+                                  placeholder: (w.fact_label || 'What actually happened?') });
+      pfact.value = String((S.layerPiece && S.layerPiece.fact) || '');
+      const factAsk = el('p', { class: 'hint bad', id: 'pieceFactAsk', text: '' });
+      one.appendChild(field('', pfact));
+      one.appendChild(factAsk);
       const pieceOut = el('div', { id: 'pieceOut' });
       const pieceProgress = el('p', { class: 'src', id: 'pieceProgress', text: '' });
       const writeBtn = el('button', { class: 'btn', type: 'button', id: 'pieceWrite',
@@ -1059,6 +1067,14 @@ function screenPieceRaw() {
       showPiece(answered);
 
       writeBtn.onclick = async function () {
+        const fact = String(pfact.value || '').trim();
+        if (!fact) {
+          /* exactly one question, in the field, and no run */
+          factAsk.textContent = (w.fact_ask || 'Write the fact first: what actually happened?');
+          pfact.focus();
+          return;
+        }
+        factAsk.textContent = '';
         const name = S.connName || ((S.connections || [])[0] || {}).name || '';
         if (!name) {
           pieceOut.innerHTML = '';
@@ -1071,6 +1087,10 @@ function screenPieceRaw() {
         stopBtn.style.display = '';
         pieceProgress.textContent = (w.running || 'Writing…');
         try {
+          if (fact !== String((S.layerPiece && S.layerPiece.fact) || '')) {
+            const rf = await route('piece-state', { action: 'fact', pid: S.layerPiece.pid, fact: fact });
+            if (rf && rf.piece) S.layerPiece = rf.piece;
+          }
           if (text !== String((S.layerPiece && S.layerPiece.subject) || '')) {
             const r0 = await route('piece-state', { action: 'subject', pid: S.layerPiece.pid, subject: text });
             if (r0 && r0.piece) S.layerPiece = r0.piece;

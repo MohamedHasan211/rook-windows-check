@@ -3318,6 +3318,46 @@ test('the piece screen says one number, and its subject is not the aim', async f
     if (aimText && aboutLine.indexOf(aimText) >= 0) {
       throw new Error('the aim was written in as the subject: ' + JSON.stringify(aboutLine));
     }
+    /* the fact: a field next to the subject, and an empty one asks one question and runs nothing */
+    const factRead = JSON.parse(await app.js('(function(){' +
+      'var f=document.getElementById("pieceFact");' +
+      'var s=document.getElementById("pieceSubject");' +
+      'var beside=!!(f&&s&&f.parentNode&&s.parentNode&&' +
+      'f.parentNode.parentNode===s.parentNode.parentNode&&' +
+      's.parentNode.nextElementSibling===f.parentNode);' +
+      'return JSON.stringify({field:!!f, nextToSubject:beside,' +
+      'ask:!!document.getElementById("pieceFactAsk"), btn:!!document.getElementById("pieceWrite"),' +
+      'value:f?f.value:"(none)"});})()'));
+    if (!factRead.field || !factRead.nextToSubject || !factRead.ask || !factRead.btn) {
+      throw new Error('the fact is not a field beside the subject on the piece screen: ' + JSON.stringify(factRead));
+    }
+    if (factRead.value !== '') throw new Error('the fact was filled in before he wrote it: ' + JSON.stringify(factRead.value));
+    /* pressing with an empty fact: one question, in the field, and no run */
+    await app.js('document.getElementById("pieceWrite").click();1');
+    await new Promise(function (r) { setTimeout(r, 700); });
+    const emptyPress = JSON.parse(await app.js('(function(){' +
+      'var a=document.getElementById("pieceFactAsk");' +
+      'var why=document.getElementById("pieceWhy");' +
+      'return JSON.stringify({ask:a?a.textContent.trim():"", why:why?why.textContent.trim():"",' +
+      'progress:(document.getElementById("pieceProgress")||{}).textContent||""});})()'));
+    if (!emptyPress.ask) throw new Error('pressing with an empty fact asked nothing: ' + JSON.stringify(emptyPress));
+    if (emptyPress.progress) {
+      throw new Error('the run started with an empty fact: ' + JSON.stringify(emptyPress));
+    }
+    /* with a fact in the box it goes past that gate: with no connection the next stop is the
+       connection, which is the proof that the fact was no longer what stopped it */
+    await app.js('(function(){var f=document.getElementById("pieceFact");' +
+      'f.value="كتبت 12 صفحة في أسبوعين ووقفت";return 1;})()');
+    await app.js('document.getElementById("pieceWrite").click();1');
+    await new Promise(function (r) { setTimeout(r, 900); });
+    const withFact = JSON.parse(await app.js('(function(){' +
+      'var a=document.getElementById("pieceFactAsk");' +
+      'var why=document.getElementById("pieceWhy");' +
+      'return JSON.stringify({ask:a?a.textContent.trim():"", why:why?why.textContent.trim():""});})()'));
+    if (withFact.ask) throw new Error('the fact was still asked for after he wrote one: ' + JSON.stringify(withFact));
+    if (!/connection/i.test(withFact.why)) {
+      throw new Error('a piece with a fact and no connection did not reach the connection stop: ' + JSON.stringify(withFact));
+    }
   } finally { app.close(); }
 });
 
@@ -3375,13 +3415,22 @@ test('connection: a refused key, a wrong model and a provider error each say the
 });
 
 test('connection: an empty subject has its own sentence, and the run record keeps it after a reopen', async function () {
-  const empty = connect.preflight({ subject: '' });
+  const FACT = 'كتبت 12 صفحة في أسبوعين ووقفت';
+  /* the fact is required as well, so the subject is checked with a fact in place: this test is about
+     the subject's own sentence, not about the fact's */
+  const empty = connect.preflight({ subject: '', fact: FACT });
   if (empty.ok) throw new Error('a piece with no subject was allowed to run');
   if (!/nothing to write about/i.test(empty.stopped.why)) {
     throw new Error('the empty subject does not say so: ' + empty.stopped.why);
   }
-  if (!connect.preflight({ subject: 'الكتابة اللي بتفرق' }).ok) {
+  if (!connect.preflight({ subject: 'الكتابة اللي بتفرق', fact: FACT }).ok) {
     throw new Error('a piece with a subject was refused');
+  }
+  /* and with no fact it stops on the fact, before anything else */
+  const noFact = connect.preflight({ subject: 'الكتابة اللي بتفرق', pillar_name: 'الكتابة', topic_name: 'التدريب' });
+  if (noFact.ok) throw new Error('a piece with no fact was allowed to run');
+  if (noFact.stopped.kind !== 'fact' || !/fact/i.test(noFact.stopped.why)) {
+    throw new Error('a piece with no fact does not stop on the fact: ' + JSON.stringify(noFact.stopped));
   }
   /* the sentence is kept against the run on disk: reopening the screen reads it back, not a toast */
   const app = await boot({ fixture: path.join(__dirname, 'fixture-empty') });
@@ -3506,6 +3555,13 @@ test('piece: the screen is one field, one button and the piece, and the steps ar
     if (/[A-Za-z]{4,}/.test(screen.subject)) {
       throw new Error('the suggestion in the subject box is not in his language: ' + screen.subject);
     }
+    /* the fact is one more field on that screen, and it is written before the press: the screen is
+       still one subject, one fact, one button and the piece */
+    if (!JSON.parse(await app.js('(function(){return JSON.stringify(!!document.getElementById("pieceFact"));})()'))) {
+      throw new Error('the fact field is not on the piece screen');
+    }
+    await app.js('(function(){var f=document.getElementById("pieceFact");' +
+      'f.value="كتبت 12 صفحة في أسبوعين ووقفت";return 1;})()');
     /* a press with no connection puts the sentence where the piece would be, not in a toast */
     await app.js('document.getElementById("pieceWrite").click();1');
     await new Promise(function (r) { setTimeout(r, 1200); });
@@ -3555,9 +3611,11 @@ test('connection: a call has a clock on it and a way to be stopped, and a key on
 
   /* the chain already carries a fallback from the pillar and the topic, so a piece with those is not
      stopped for an empty subject */
-  const fb = connect.preflight({ subject: '', pillar_name: 'الكتابة', topic_name: 'التدريب' });
+  const fb = connect.preflight({ subject: '', pillar_name: 'الكتابة', topic_name: 'التدريب',
+                                 fact: 'كتبت 12 صفحة في أسبوعين ووقفت' });
   if (!fb.ok) throw new Error('a piece with a pillar and a topic was stopped for a missing subject');
-  const none = connect.preflight({ subject: '', pillar_name: '', topic_name: '' });
+  const none = connect.preflight({ subject: '', pillar_name: '', topic_name: '',
+                                   fact: 'كتبت 12 صفحة في أسبوعين ووقفت' });
   if (none.ok) throw new Error('a piece with nothing to write about was allowed to run');
 });
 
@@ -3629,6 +3687,115 @@ test('connection: the run reads the chain again before every step, so step N car
   if (!/مفيش حاجة لسه/.test(sent[0].prompt)) {
     throw new Error('the first step was told something above it produced something');
   }
+});
+
+/* the fact is what the piece is built on. These two tests drive the app's own run against a fake
+   provider, with the chain and the judge read from the core the app ships, so what they prove is
+   what the real run does with the fact and what the real judge says about a piece that ignores it. */
+function factHelper() {
+  const os2 = require('os');
+  const dir = fs.mkdtempSync(path.join(os2.tmpdir(), 'rook-fact-'));
+  const file = path.join(dir, 'fact_core.py');
+  fs.writeFileSync(file, [
+    '# -*- coding: utf-8 -*-',
+    'import json, os, sys',
+    'ROOT = sys.argv[1]',
+    'sys.path.insert(0, os.path.join(ROOT, "core"))',
+    'import chain, layers, piece_state, piece_judge  # noqa: E402',
+    'fact = sys.argv[2]',
+    'mode = sys.argv[3]',
+    'p = piece_state.new("facebook reel", platform="facebook", pillar="01", topic="01",',
+    '                    subject="الفرق بين اللي بيتدرب واللي بيقرأ عنه")',
+    'p["fact"] = fact',
+    'table = layers.table_for("facebook reel")',
+    'st = chain.state(table, p, None)',
+    'piece = [x for x in st["steps"] if x.get("id") == "piece"][0]',
+    'out = {"of": st.get("of"), "prompt": piece.get("prompt") or "", "words": chain.ui_words(),',
+    '       "stored": p.get("fact")}',
+    'if mode == "judge":',
+    '    text = sys.stdin.read()',
+    '    j = piece_judge.judge("facebook reel", "facebook", {},',
+    '                          words={"on_screen": text, "caption": ""},',
+    '                          action="", sources="", fact=fact)',
+    '    out["judge"] = (j or {}).get("writing") or {}',
+    'print(json.dumps(out, ensure_ascii=False))',
+    ''
+  ].join('\n'));
+  return file;
+}
+
+test('connection: the fact he writes is in the piece prompt, reaches the provider, and the judge reads it', async function () {
+  const http = require('http');
+  const FACT = 'كتبت 12 صفحة في أسبوعين ووقفت';
+  const py = factHelper();
+  const made = spawnSync('python3', [py, ROOT, FACT, 'prompt'], { encoding: 'utf8' });
+  if (made.status !== 0) throw new Error('the core could not make the chain: ' + String(made.stderr).slice(0, 400));
+  const core = JSON.parse(made.stdout);
+  if (!core.prompt) throw new Error('the piece step has no prompt');
+  if (core.prompt.indexOf(FACT) < 0) {
+    throw new Error('the fact he wrote is not in the piece step\'s prompt: '
+      + JSON.stringify(core.prompt.slice(-400)));
+  }
+  if (core.stored !== FACT) throw new Error('the fact is not kept against the piece: ' + JSON.stringify(core.stored));
+
+  const seen = [];
+  const server = http.createServer(function (req, res) {
+    let body = '';
+    req.on('data', function (c) { body += c; });
+    req.on('end', function () {
+      const prompt = (((JSON.parse(body || '{}').messages || [])[0]) || {}).content || '';
+      seen.push(prompt);
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ choices: [{ message: { role: 'assistant',
+        content: 'كتبت 12 صفحة في أسبوعين ووقفت\nاللي وقف مش الإيد، اللي وقف إن مفيش حد شاف' } }] }));
+    });
+  });
+  await new Promise(function (r) { server.listen(0, '127.0.0.1', r); });
+  const port = server.address().port;
+  let kept = null;
+  try {
+    const conn = { name: 'fake', base_url: 'http://127.0.0.1:' + port + '/v1', model: 'arena-auto' };
+    const out = await connect.run({
+      steps: [{ id: 'piece', title: 'القطعة', prompt: core.prompt }],
+      askStep: function (st) { return connect.ask(conn, 'sk-test-fact', st.prompt); },
+      check: function () { return { ok: true }; },
+      save: function (st, text) { kept = text; return { ok: true }; }
+    });
+    if (!out.ok) throw new Error('the run did not finish: ' + JSON.stringify(out));
+  } finally { server.close(); }
+  if (!seen.length) throw new Error('the provider was never called');
+  if (seen[0].indexOf(FACT) < 0) {
+    throw new Error('the prompt that went to the provider did not carry the fact');
+  }
+  if (!kept) throw new Error('the piece came back empty');
+
+  const judged = spawnSync('python3', [py, ROOT, FACT, 'judge'], { encoding: 'utf8', input: kept });
+  if (judged.status !== 0) throw new Error('the judge did not run: ' + String(judged.stderr).slice(0, 400));
+  const j = JSON.parse(judged.stdout).judge || {};
+  if (j.fact !== FACT) throw new Error('the judge did not receive the fact: ' + JSON.stringify(j.fact));
+  if (j.clean !== true) {
+    throw new Error('a piece built on the fact was failed by the judge: ' + JSON.stringify(j.said));
+  }
+});
+
+test('connection: a piece that does not carry the fact is named by the judge, with the unsupported part', async function () {
+  const FACT = 'كتبت 12 صفحة في أسبوعين ووقفت';
+  const py = factHelper();
+  const ignored = 'اكتب صفحة كل يوم وابعتلي كلمة هدف';
+  const judged = spawnSync('python3', [py, ROOT, FACT, 'judge'], { encoding: 'utf8', input: ignored });
+  if (judged.status !== 0) throw new Error('the judge did not run: ' + String(judged.stderr).slice(0, 400));
+  const j = JSON.parse(judged.stdout).judge || {};
+  if (j.clean !== false) throw new Error('a piece that ignores the fact passed the judge');
+  if (!j.said || j.said.indexOf(FACT) < 0) {
+    throw new Error('the judge did not name the fact the piece left out: ' + JSON.stringify(j.said));
+  }
+  if (!j.missing_fact || j.missing_fact.indexOf('مش مسنود') < 0) {
+    throw new Error('the judge did not say which part is unsupported: ' + JSON.stringify(j.missing_fact));
+  }
+  const carried = spawnSync('python3', [py, ROOT, FACT, 'judge'],
+    { encoding: 'utf8', input: 'كتبت 12 صفحة في أسبوعين ووقفت' });
+  const j2 = JSON.parse(carried.stdout).judge || {};
+  if (j2.missing_fact) throw new Error('a piece that carries the fact was still called unsupported');
 });
 
 /* ---------- runner ---------- */

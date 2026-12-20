@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import re
 """Judging the finished piece: the file goes in, the table's own layers judge it.
 
 The measurements come from the renderer, which is the only part of the app that can decode an
@@ -348,7 +349,7 @@ def _default_state(layer, facts):
                    'guessed.'}
 
 
-def judge(piece_type, platform, facts, words=None, directory=None, action='', sources=''):
+def judge(piece_type, platform, facts, words=None, directory=None, action='', sources='', fact=''):
     """Every layer of the type's own table, judged against the measurements it was given."""
     table = layers.table_for(piece_type, directory)
     if table is None:
@@ -390,10 +391,29 @@ def judge(piece_type, platform, facts, words=None, directory=None, action='', so
     import humanizer
     spoken = '\n'.join([str((words or {}).get('on_screen') or ''),
                         str((words or {}).get('caption') or '')]).strip()
-    said = humanizer.judge(spoken, action=action, sources=sources) if spoken else ''
+    # the fact he wrote is a source like the answers above: a number in the piece may come from it
+    source_text = (str(sources or '') + '\n' + str(fact or '')).strip()
+    said = humanizer.judge(spoken, action=action, sources=source_text) if spoken else ''
+    # a post that does not carry the fact he gave is not the post he asked for, however well it reads
+    missing_fact = ''
+    if fact and spoken:
+        # the fact is carried when its distinctive words are there: at least two of them, and any
+        # number it names. One shared word is not the fact, it is a coincidence.
+        words_in_fact = [w for w in re.findall(r'\S+', str(fact)) if len(w) > 3]
+        nums = re.findall(r'[0-9]+', str(fact))
+        carried = sum(1 for w in words_in_fact if w in spoken)
+        enough = carried >= min(2, len(words_in_fact)) if words_in_fact else False
+        if nums:
+            enough = enough and all(n in spoken for n in nums)
+        if not enough:
+            missing_fact = ('القطعة مش فيها الحقيقة اللي انت كتبتها: «%s». الجزء ده مش مسنود على حاجة '
+                            'حصلت، فهو مش من القطعة.' % str(fact)[:160])
+            if not said:
+                said = missing_fact
     return {'ok': True, 'piece_type': table.get('piece_type'), 'platform': platform or '',
             'measured_on': _today(),
             'writing': {'checked': bool(spoken), 'clean': not said, 'said': said,
+                        'fact': str(fact or ''), 'missing_fact': missing_fact,
                         'hits': (humanizer.check(spoken, action)
                                  + humanizer.protect(spoken, sources, action)) if spoken else [],
                         'action': action},

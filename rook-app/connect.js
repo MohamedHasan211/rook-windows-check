@@ -204,6 +204,16 @@ function classify(status, said, model) {
    sentence, and it is checked before the provider is called, so it can never be mistaken for a key
    or a model problem. */
 function preflight(piece) {
+  /* the fact comes first: the post is built on what actually happened, and nothing else in the app
+     knows it. Without it there is nothing to write about, whatever the subject says. */
+  const fact = String((piece || {}).fact || '').trim();
+  if (!fact) {
+    return { ok: false,
+             stopped: { id: 'fact', title: 'الحقيقة', kind: 'fact',
+                        why: 'There is nothing to build the piece on yet: this piece has no fact - '
+                           + 'what actually happened. Write one or two lines in the fact field, then '
+                           + 'press again.' } };
+  }
   const subject = String((piece || {}).subject || '').trim();
   const fallback = [((piece || {}).pillar_name || (piece || {}).pillar || ''),
                     ((piece || {}).topic_name || (piece || {}).topic || '')].filter(Boolean).join(' — ');

@@ -4714,6 +4714,13 @@ def dispatch(path, payload):
             piece_state.save(piece)
             piece = piece_state.load(pid)
             log_event(kind='piece_state', pid=pid, what='subject')
+        if action == 'fact':
+            # the one thing only he has: what actually happened, in his own words. The piece step is
+            # built on it and the judge names a post that does not carry it.
+            piece['fact'] = str(payload.get('fact') or '').strip()[:600]
+            piece_state.save(piece)
+            piece = piece_state.load(pid)
+            log_event(kind='piece_state', pid=pid, what='fact')
         return _json_passthrough({'ok': True, 'piece': piece})
 
     if path == '/api/layer-prompt':
@@ -5102,13 +5109,14 @@ def dispatch(path, payload):
         if isinstance(_use, dict) and _use.get('ok') is False:
             _use['file_name'] = str(payload.get('file_name') or '')
             return _json_passthrough(_use)
-        _goal, _sources = '', ''
+        _goal, _sources, _fact = '', '', ''
         _pid = str(payload.get('pid') or '').strip()
         if _pid:
             try:
                 import chain as _chain, piece_state as _ps
                 _p = _ps.load(_pid)
                 _goal = _chain.answer_for(_p, 'goal')
+                _fact = str(_p.get('fact') or '')
                 _sources = '\n'.join(str(((_p.get('answers') or {}).get(k) or {}).get('text') or '')
                                      for k in (_p.get('answers') or {}))
             except Exception:  # noqa: BLE001
@@ -5117,7 +5125,7 @@ def dispatch(path, payload):
                                (payload.get('platform') or '').strip(),
                                payload.get('facts') or {},
                                payload.get('words') or {},
-                               action=_goal, sources=_sources)
+                               action=_goal, sources=_sources, fact=_fact)
         if isinstance(_j, dict):
             _j['file_name'] = str(payload.get('file_name') or '')
             try:
