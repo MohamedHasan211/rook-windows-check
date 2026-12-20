@@ -1476,16 +1476,19 @@ ipcMain.handle('notify:status', function () {
 ipcMain.handle('update:check', async function () {
   const s = settings();
   const folder = s.update_dir || '';
-  /* the folder is an override; with none, Rook reads its own release feed */
+  /* the feed is the source and the folder is the fallback: both are read on every check, whatever
+     folder is set, so a folder can never hide a newer build on the feed */
   const res = await updater.check({ current: app.getVersion(), folder: folder,
-                                    repo: folder ? '' : (process.env.ROOK_UPDATE_REPO || updater.DEFAULT_REPO) });
+                                    repo: process.env.ROOK_UPDATE_REPO || updater.DEFAULT_REPO,
+                                    api: process.env.ROOK_UPDATE_API || '' });
   const last = Object.assign({ at: new Date().toISOString() }, res, {
-    source: folder ? 'folder' : (res.source || 'feed')
+    source: res.source || (folder ? 'folder' : 'feed')
   });
-  s.update_last = { at: last.at, ok: !!last.ok, code: last.code || '', feed: last.feed || (folder ? '' : 'github.com/' + updater.DEFAULT_REPO),
+  s.update_last = { at: last.at, ok: !!last.ok, code: last.code || '',
+                    feed: last.feed || 'github.com/' + updater.DEFAULT_REPO,
                     folder: folder, version: (last.update && last.update.version) || '',
-                    error: last.error || '', advice: last.advice || '',
-                    read_at: last.read_at || last.at };
+                    source: last.source || '', error: last.error || '', advice: last.advice || '',
+                    read_at: last.read_at || last.at, sources: last.sources || null };
   writeJson(SETTINGS_FILE, s);
   return last;
 });
@@ -1504,7 +1507,8 @@ ipcMain.handle('update:run', async function () {
   };
   step('check', 'looking for a newer version');
   const chk = await updater.check({ current: app.getVersion(), folder: folder,
-                                    repo: folder ? '' : (process.env.ROOK_UPDATE_REPO || updater.DEFAULT_REPO) });
+                                    repo: process.env.ROOK_UPDATE_REPO || updater.DEFAULT_REPO,
+                                    api: process.env.ROOK_UPDATE_API || '' });
   if (!chk || !chk.ok) {
     updater.clearProgress(resourcesDir);
     return { ok: false, step: 'check', error: (chk && chk.error) || 'The check did not answer.',
@@ -1591,6 +1595,7 @@ ipcMain.handle('update:status', function () {
   return { ok: true, status: updater.readStatus(res), version: app.getVersion(),
            pending: updater.swapPending(res), progress: updater.readProgress(res),
            folder: st.update_dir || '', feed: 'github.com/' + updater.DEFAULT_REPO,
+           kept: updater.keptFolder(res),
            last_check: st.update_last || null };
 });
 
@@ -1645,13 +1650,16 @@ function checkUpdateOnLaunch() {
     try {
       const folder = s.update_dir || '';
       const res = await updater.check({ current: app.getVersion(), folder: folder,
-                                        repo: folder ? '' : (process.env.ROOK_UPDATE_REPO || updater.DEFAULT_REPO) });
+                                        repo: process.env.ROOK_UPDATE_REPO || updater.DEFAULT_REPO,
+                                        api: process.env.ROOK_UPDATE_API || '' });
       if (!res || !res.ok || !res.update) { log('update on launch: nothing newer, and nothing said'); return; }
       const v = String(res.update.version || '');
       if (!v || s.update_seen === v) { log('update on launch: ' + v + ' was already said'); return; }
       s.update_seen = v;
-      s.update_last = { at: new Date().toISOString(), ok: true, version: v, source: folder ? 'folder' : 'feed',
-                        feed: folder ? '' : 'github.com/' + updater.DEFAULT_REPO, folder: folder };
+      s.update_last = { at: new Date().toISOString(), ok: true, version: v,
+                        source: res.source || (folder ? 'folder' : 'feed'),
+                        feed: res.feed || 'github.com/' + updater.DEFAULT_REPO, folder: folder,
+                        read_at: res.read_at || '', sources: res.sources || null };
       writeJson(SETTINGS_FILE, s);
       const line = 'Version ' + v + ' is out. Setup → Update installs it.';
       toastToWindow(line);

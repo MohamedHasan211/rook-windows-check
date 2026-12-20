@@ -4,9 +4,10 @@
    close, moves the old app folder aside, puts the new one in, and starts it again.
    If any step fails the old folder goes back and the app says so on its next start.
 
-   Rook knows its own source: his release feed on GitHub, read through the releases API. A
-   folder stays as an override for a machine with no feed. A release marked prerelease is never
-   installed, and a file whose sha256 does not match the one the feed published is refused. */
+   Rook knows its own source: his release feed on GitHub, read through the releases API. A folder
+   is a fallback for a machine that cannot reach the feed, never an override of it. A release marked
+   prerelease is never installed, and a file whose sha256 does not match the one the feed published
+   is refused. */
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -71,8 +72,14 @@ function request(url, opts, redirects) {
 }
 
 /* 1. what is offered */
-/* Rook knows where its own updates come from: his release feed. The folder route stays as an
-   override for a machine with no feed. */
+/* Rook knows where its own updates come from: his release feed. The folder route is the fallback
+   for a machine that cannot reach the feed.
+   Both sources are read on every check, whatever folder is set, and both are reported as they
+   stand. The fault this closes, 20 December: a folder set once in Advanced held his old zips, the
+   card read only the folder, and it said "Nothing newer is offered." while the feed carried three
+   versions he never saw. So: the feed is used whenever it has something newer, the folder is used
+   only when the feed cannot be read or holds nothing newer, and the answer says what each one
+   holds, so the screen can print it without opening Advanced. */
 const DEFAULT_REPO = 'MohamedHasan211/rook-windows-check';
 
 /* one release list, one answer: newest non-prerelease above the current version, with its digest */
@@ -91,6 +98,109 @@ function pickRelease(list, current) {
     }
   });
   return best;
+}
+
+/* the newest build the feed carries at all, whether or not it is newer than this copy: what the
+   card names when it says what the feed holds */
+function newestOnFeed(list) {
+  let newest = '';
+  (Array.isArray(list) ? list : []).forEach(function (rel) {
+    if (!rel || rel.draft || rel.prerelease) return;
+    const v = String(rel.tag_name || '').replace(/^v/i, '');
+    if (!/^\d+\.\d+\.\d+$/.test(v)) return;
+    if (!newest || cmpVer(v, newest) > 0) newest = v;
+  });
+  return newest;
+}
+
+async function readFeed(repo, api, token) {
+  const readAt = new Date().toISOString();
+  const url = (api || 'https://api.github.com') + '/repos/' + repo + '/releases?per_page=20';
+  let res;
+  try { res = await request(url, { token: token }); } catch (e) {
+    return { ok: false, code: 'NETWORK', read_at: readAt,
+             error: 'The release feed could not be reached: ' + (e.message || 'network error') };
+  }
+  if (res.status !== 200) {
+    return { ok: false, code: 'HTTP', status: res.status, read_at: readAt,
+             error: 'The release feed answered ' + res.status };
+  }
+  let list;
+  try { list = JSON.parse(res.body); } catch (e) {
+    return { ok: false, code: 'PARSE', read_at: readAt, error: 'The release feed did not answer with JSON' };
+  }
+  if (!Array.isArray(list)) {
+    return { ok: false, code: 'PARSE', read_at: readAt, error: 'The release feed is not a list' };
+  }
+  return { ok: true, list: list, read_at: readAt };
+}
+
+/* what the folder holds, read as it stands: the newest zip in it, and the newest one above this
+   copy. A folder that cannot be read says so rather than reading as an empty one. */
+function readFolder(folder, current) {
+  const out = { set: !!folder, path: String(folder || ''), readable: false, newest: '', update: null, error: '' };
+  if (!folder) return out;
+  let names;
+  try { names = fs.readdirSync(folder); } catch (e) {
+    out.error = 'The update folder cannot be read: ' + folder;
+    return out;
+  }
+  out.readable = true;
+  let best = null;
+  names.forEach(function (n) {
+    const m = ASSET_RE.exec(n);
+    if (!m) return;
+    const full = path.join(folder, n);
+    let size = 0;
+    try { size = fs.statSync(full).size; } catch (e) { return; }
+    if (!out.newest || cmpVer(m[1], out.newest) > 0) out.newest = m[1];
+    if (cmpVer(m[1], current) <= 0) return;
+    if (!best || cmpVer(m[1], best.version) > 0) {
+      best = { version: m[1], name: n, size: size, file: full };
+    }
+  });
+  out.update = best;
+  return out;
+}
+
+async function read(opts) {
+  opts = opts || {};
+  const current = opts.current || '0.0.0';
+  const folder = String(opts.folder || '');
+  const repo = opts.repo || DEFAULT_REPO;
+  const feedTry = await readFeed(repo, opts.api, opts.token);
+  const feed = { repo: repo, name: 'github.com/' + repo, reachable: !!feedTry.ok,
+                 read_at: feedTry.read_at || new Date().toISOString(),
+                 code: feedTry.code || '', status: feedTry.status || 0,
+                 error: feedTry.error || '', newest: '', update: null };
+  if (feedTry.ok) {
+    feed.newest = newestOnFeed(feedTry.list);
+    feed.update = pickRelease(feedTry.list, current);
+  }
+  const fol = readFolder(folder, current);
+  /* the one shape every answer carries: what each source holds, and which one was used */
+  const facts = { current: current, feed: feed.name, read_at: feed.read_at,
+                  sources: { feed: { reachable: feed.reachable, newest: feed.newest,
+                                     error: feed.error, code: feed.code, status: feed.status },
+                             folder: { set: fol.set, path: fol.path, readable: fol.readable,
+                                       newest: fol.newest, error: fol.error } } };
+  /* the feed is the source: it is used whenever it has something newer, whatever folder is set */
+  if (feed.update) {
+    return Object.assign({ ok: true, update: feed.update, source: 'feed' }, facts);
+  }
+  /* the folder is the fallback: the feed could not be read, or it holds nothing newer than this copy */
+  if (fol.update) {
+    return Object.assign({ ok: true, update: fol.update, source: 'folder',
+                           fell_back: !feed.reachable }, facts);
+  }
+  /* nothing newer in anything the app could read */
+  if (!feed.reachable && !fol.readable) {
+    const fail = Object.assign({ ok: false, code: feed.code, status: feed.status,
+                                 error: feed.error }, facts);
+    if (fol.set) fail.error = feed.error + ' The folder you set could not be read either: ' + fol.path;
+    return fail;
+  }
+  return Object.assign({ ok: true, update: null, source: feed.reachable ? 'feed' : 'folder' }, facts);
 }
 
 /* the digest the feed published, against the bytes that arrived */
@@ -148,50 +258,6 @@ function adviceFor(res) {
   if (code === 'PARSE') return 'The feed answered with something that is not a release list: try again, and if it does it twice, set the update folder.';
   if (code === 'FOLDER') return 'Choose the folder again: it cannot be read.';
   return 'Try again in a moment.';
-}
-
-async function read(opts) {
-  opts = opts || {};
-  const current = opts.current || '0.0.0';
-  const folder = opts.folder || '';
-  /* with no repo given and no folder set, the feed is the one it ships with: this was an
-     assignment to a const, which threw instead of falling back */
-  const repo = opts.repo || (folder ? '' : DEFAULT_REPO);
-  if (folder) {
-    let names;
-    try { names = fs.readdirSync(folder); } catch (e) {
-      return { ok: false, code: 'FOLDER', current: current, error: 'The update folder cannot be read: ' + folder };
-    }
-    let best = null;
-    names.forEach(function (n) {
-      const m = ASSET_RE.exec(n);
-      if (!m) return;
-      if (cmpVer(m[1], current) <= 0) return;
-      if (!best || cmpVer(m[1], best.version) > 0) {
-        const full = path.join(folder, n);
-        best = { version: m[1], name: n, size: fs.statSync(full).size, file: full };
-      }
-    });
-    return { ok: true, current: current, update: best, source: 'folder' };
-  }
-  const readAt = new Date().toISOString();
-  const api = (opts.api || 'https://api.github.com') + '/repos/' + repo + '/releases?per_page=20';
-  let res;
-  try { res = await request(api, { token: opts.token }); } catch (e) {
-    return { ok: false, code: 'NETWORK', current: current, feed: 'github.com/' + repo,
-             error: 'The release feed could not be reached: ' + (e.message || 'network error') };
-  }
-  if (res.status !== 200) return { ok: false, code: 'HTTP', status: res.status, current: current,
-                                   feed: 'github.com/' + repo,
-                                   error: 'The release feed answered ' + res.status };
-  let list;
-  try { list = JSON.parse(res.body); } catch (e) { return { ok: false, code: 'PARSE', current: current,
-                                     feed: 'github.com/' + repo, error: 'The release feed did not answer with JSON' }; }
-  if (!Array.isArray(list)) return { ok: false, code: 'PARSE', current: current, feed: 'github.com/' + repo,
-                                     error: 'The release feed is not a list' };
-  const best = pickRelease(list, current);
-  return { ok: true, current: current, update: best, source: 'feed', feed: 'github.com/' + repo,
-           read_at: readAt };
 }
 
 /* 2. bring it down, or take it from the folder as it is */
@@ -390,6 +456,23 @@ function readProgress(resourcesDir) {
 
 function clearProgress(resourcesDir) {
   try { fs.rmSync(progressFile(resourcesDir), { force: true }); } catch (e) {}
+}
+
+/* The folder the build that was replaced actually sits in. The card names it, so the name has to be
+   one that exists on this machine: a literal in the copy named a folder no update had ever made. */
+function keptFolder(resourcesDir) {
+  if (!resourcesDir || path.basename(resourcesDir) !== 'resources') return '';
+  let names = [];
+  try { names = fs.readdirSync(resourcesDir); } catch (e) { return ''; }
+  let best = '', at = -1;
+  names.forEach(function (n) {
+    if (n.indexOf('app.previous') !== 0) return;
+    let st = null;
+    try { st = fs.statSync(path.join(resourcesDir, n)); } catch (e) { return; }
+    if (!st.isDirectory()) return;
+    if (st.mtimeMs > at) { at = st.mtimeMs; best = n; }
+  });
+  return best;
 }
 
 /* A swap that started and never finished. Found at the next start, so a half-replaced folder does
@@ -680,5 +763,6 @@ module.exports = {
   swapPending: swapPending, helperScript: helperScript, adviceFor: adviceFor,
   coreStopScript: coreStopScript, progressFile: progressFile, writeProgress: writeProgress,
   readProgress: readProgress, clearProgress: clearProgress, startupRecovery: startupRecovery,
+  keptFolder: keptFolder, readFolder: readFolder, newestOnFeed: newestOnFeed,
   ASSET_RE: ASSET_RE, EXE_NAME: EXE_NAME
 };

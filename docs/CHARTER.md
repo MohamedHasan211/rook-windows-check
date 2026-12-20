@@ -852,3 +852,11 @@ An independent review walked Rook cold - an empty data folder, the real window, 
 **The top bar.** It scrolled away because `html,body{height:100%}` made the body exactly the viewport, which ended the sticky header's containing block at the fold. It is `min-height:100%`. `ui/app.css; the UI test "the top bar stays at the top…"`
 
 **What this file still does not have.** The reader's numbers are not in the record: the reader window reads his accounts and stores what it read in `reader.json`, and nothing the app decides from reads that file. The mapping from a read to the two numbers and to a piece's numbers is the next body of work, and it is written down in `docs/HANDOFF-2.6.15.md` above the Plan work. `docs/HANDOFF-2.6.15.md`
+
+## §19 20 December, midday: the feed is the source of updates, and a folder is a fallback
+
+He sat on 2.6.12 while the feed carried 2.6.15, and the card told him "Nothing newer is offered." The cause was a folder set once under Setup → Update → Advanced: with a folder set, the check read only the folder and never read the feed, and the line that said so sat under Advanced, where he does not go. `his screenshot, 20 Dec 12:23; main → builder, 20 Dec 12:24`
+
+**The rule now.** The release feed is the source of updates. A folder is a fallback for a machine that cannot reach the feed, never an override of it. Every check reads both, whatever folder is set: the feed is used whenever it holds something newer than this copy, and the folder is used when the feed cannot be read or holds nothing newer. The card says, in one line on the card itself and not behind Advanced, which sources were read and what each one holds — "Your folder has 2.6.12. Rook's own feed has 2.6.15." — and no line may say nothing newer while a source it read holds a newer build. `updater.js read(), readFeed(), readFolder(); main.js update:check, update:run, the launch check, update:status; ui/app.js updateSourceLine(), loadUpdateStatus(); tests/run.js`
+
+**The kept build is named as it is.** The card said the replaced build is kept in "(app.previous-2.0.0)", a literal no update on his machine had ever made. It now names the folder that is actually beside the app, and says nothing when there is none. `updater.js keptFolder(); ui/app.js screenSetup()`

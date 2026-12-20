@@ -823,6 +823,10 @@ test('Setup: the update folder can be set from inside the app, and the check the
   const os = require('os');
   const feed = fs.mkdtempSync(path.join(os.tmpdir(), 'rook-feed-'));
   fs.writeFileSync(path.join(feed, 'Rook-App-9.9.9.zip'), 'not a real zip, only its name matters here');
+  /* since 2.6.16 the folder is the fallback and the feed is read first, so this test is the machine
+     that cannot reach the feed: that is the case the folder exists for */
+  const wasApi = process.env.ROOK_UPDATE_API;
+  process.env.ROOK_UPDATE_API = 'http://127.0.0.1:9';
   const app = await boot({ fixture: FIXTURE });
   try {
     await app.waitFor('document.querySelectorAll(".step").length >= 5', 20000);
@@ -837,7 +841,10 @@ test('Setup: the update folder can be set from inside the app, and the check the
     const chk = JSON.parse(await app.js('window.rook.update.check().then(function(r){return JSON.stringify({ok:r.ok,version:((r.update||{}).version)||"",code:r.code||""});})'));
     if (!chk.ok) throw new Error('the check against the chosen folder failed: ' + JSON.stringify(chk));
     if (chk.version !== '9.9.9') throw new Error('the check did not find the zip in the chosen folder: ' + JSON.stringify(chk));
-  } finally { app.close(); }
+  } finally {
+    if (wasApi === undefined) delete process.env.ROOK_UPDATE_API; else process.env.ROOK_UPDATE_API = wasApi;
+    app.close();
+  }
 });
 
 /* 8 — a piece that breaks a rule must show the break on the gate, not an empty card */
@@ -1325,6 +1332,165 @@ test('updater.js: a 404 from the feed carries what to do next, and the line offe
     if (!/try again/i.test(g.said)) throw new Error('the line does not say what to do next: ' + JSON.stringify(g.said));
     if (!/try again/i.test(g.retry)) throw new Error('the failed check has no retry button: ' + JSON.stringify(g.retry));
   } finally { app.close(); }
+});
+
+
+/* The folder is a fallback, never an override. This is the fault he photographed on 20 December: a
+   folder set once under Advanced held the zips he had downloaded, so the card read only that folder,
+   said "Nothing newer is offered.", and the feed carried 2.6.15 while his copy sat on 2.6.12. Three
+   cases: a folder older than the feed, a feed that cannot be reached, and no folder at all. */
+test('updater.js: a folder holding older zips does not hide a newer build on the feed, and the card says both', async function () {
+  const http = require('http');
+  const os = require('os');
+  const u = require(path.join(ROOT, 'updater.js'));
+  const old = fs.mkdtempSync(path.join(os.tmpdir(), 'rook-oldfolder-'));
+  fs.writeFileSync(path.join(old, 'Rook-App-2.0.0.zip'), 'a zip he downloaded once; only its name matters here');
+  const feedBody = function () {
+    return JSON.stringify([{ tag_name: 'v9.9.9', draft: false, prerelease: false,
+      assets: [{ name: 'Rook-App-9.9.9.zip', size: 12345678,
+                 browser_download_url: 'http://127.0.0.1:9/Rook-App-9.9.9.zip',
+                 digest: 'sha256:' + new Array(65).join('a') }] }]);
+  };
+  const serve = function () {
+    return http.createServer(function (req, res) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(feedBody());
+    });
+  };
+  const srv = serve();
+  await new Promise(function (r) { srv.listen(0, '127.0.0.1', r); });
+  let res;
+  try { res = await u.check({ current: '2.6.15', folder: old, api: 'http://127.0.0.1:' + srv.address().port }); }
+  finally { srv.close(); }
+  if (!res.ok) throw new Error('the check failed with a folder set and a feed that answers: ' + JSON.stringify(res));
+  if (!res.update || res.update.version !== '9.9.9') {
+    throw new Error('a folder holding 2.0.0 hid the 9.9.9 the feed carries: ' + JSON.stringify(res.update));
+  }
+  if (res.source !== 'feed') throw new Error('the newer build was not taken from the feed: ' + JSON.stringify(res.source));
+  if (!res.sources || !res.sources.feed || !res.sources.folder) {
+    throw new Error('the check does not say what each source holds: ' + JSON.stringify(res.sources));
+  }
+  if (res.sources.feed.newest !== '9.9.9') throw new Error('the feed\u2019s newest build is not reported: ' + JSON.stringify(res.sources.feed));
+  if (res.sources.folder.newest !== '2.0.0') throw new Error('the folder\u2019s newest build is not reported: ' + JSON.stringify(res.sources.folder));
+
+  /* and the card, in a window: one plain line names both sources, and the words he read as "you are
+     current" are not on the card while the feed holds something newer */
+  const home = makeHome(FIXTURE);
+  const cfgFile = path.join(home.data, 'settings.json');
+  const cfg = fs.existsSync(cfgFile) ? JSON.parse(fs.readFileSync(cfgFile, 'utf8')) : {};
+  cfg.update_dir = old;
+  fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2));
+  const srv2 = serve();
+  await new Promise(function (r) { srv2.listen(0, '127.0.0.1', r); });
+  const wasApi = process.env.ROOK_UPDATE_API;
+  process.env.ROOK_UPDATE_API = 'http://127.0.0.1:' + srv2.address().port;
+  const app = await boot({ home: home });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
+    /* the launch check reads the feed on its own, six seconds in; the card then prints what it found,
+       which is the path he actually walks */
+    const said = await app.waitFor('(function(){var t=document.getElementById("toast");' +
+      'return t && /9\\.9\\.9/.test(t.textContent) ? t.textContent : "";})()', 30000);
+    if (!said) throw new Error('the launch check did not offer 9.9.9 from the feed. The log said: ' +
+      String(app.output()).slice(-600));
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()==="Setup"){s[i].click();return 1;}}return 0;})()');
+    const raw = await app.waitFor('(function(){var n=document.getElementById("updSource");if(!n)return "";' +
+      'var t=n.textContent;if(!/9\\.9\\.9/.test(t)||!/2\\.0\\.0/.test(t))return "";' +
+      'return JSON.stringify({line:t,card:(n.closest?n.closest(".card").innerText:t)});})()', 15000);
+    if (!raw) {
+      const said2 = await app.js('(function(){var n=document.getElementById("updSource");return n?n.textContent:"(no line)";})()');
+      throw new Error('the card does not name both sources and what each holds. It said: ' + JSON.stringify(said2));
+    }
+    const got = JSON.parse(raw);
+    if (/nothing newer/i.test(String(got.card))) {
+      throw new Error('the card says nothing newer while the feed holds 9.9.9: ' + JSON.stringify(String(got.card).slice(0, 500)));
+    }
+  } finally {
+    if (wasApi === undefined) delete process.env.ROOK_UPDATE_API; else process.env.ROOK_UPDATE_API = wasApi;
+    srv2.close();
+    app.close();
+  }
+});
+
+test('updater.js: when the feed cannot be reached the folder is used, and the card says so', async function () {
+  const os = require('os');
+  const u = require(path.join(ROOT, 'updater.js'));
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'rook-offline-'));
+  fs.writeFileSync(path.join(folder, 'Rook-App-9.9.9.zip'), 'the zip he put there for the machine with no route to GitHub');
+  const res = await u.check({ current: '2.6.15', folder: folder, api: 'http://127.0.0.1:9' });
+  if (!res.ok) throw new Error('an unreachable feed with a folder to fall back on was reported as a failure: ' + JSON.stringify(res));
+  if (!res.update || res.update.version !== '9.9.9') {
+    throw new Error('the folder was not read when the feed could not be: ' + JSON.stringify(res.update));
+  }
+  if (res.source !== 'folder') throw new Error('the answer does not say it came from the folder: ' + JSON.stringify(res.source));
+  if (!res.sources || res.sources.feed.reachable !== false) {
+    throw new Error('the answer does not say the feed was not reached: ' + JSON.stringify(res.sources));
+  }
+  if (!res.update.file) throw new Error('the build taken from the folder has no file to take: ' + JSON.stringify(res.update));
+
+  /* the card says which source it fell back to, in a line on the card itself rather than under Advanced */
+  const home = makeHome(FIXTURE);
+  const cfgFile = path.join(home.data, 'settings.json');
+  const cfg = fs.existsSync(cfgFile) ? JSON.parse(fs.readFileSync(cfgFile, 'utf8')) : {};
+  cfg.update_dir = folder;
+  fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2));
+  const wasApi = process.env.ROOK_UPDATE_API;
+  process.env.ROOK_UPDATE_API = 'http://127.0.0.1:9';
+  const app = await boot({ home: home });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
+    const said = await app.waitFor('(function(){var t=document.getElementById("toast");' +
+      'return t && /9\\.9\\.9/.test(t.textContent) ? t.textContent : "";})()', 30000);
+    if (!said) throw new Error('the launch check did not fall back to the folder. The log said: ' +
+      String(app.output()).slice(-600));
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()==="Setup"){s[i].click();return 1;}}return 0;})()');
+    const raw = await app.waitFor('(function(){var n=document.getElementById("updSource");if(!n)return "";' +
+      'var t=n.textContent;if(!/could not be read/i.test(t))return "";' +
+      'return JSON.stringify({line:t});})()', 15000);
+    if (!raw) {
+      const said2 = await app.js('(function(){var n=document.getElementById("updSource");return n?n.textContent:"(no line)";})()');
+      throw new Error('the card does not say the feed could not be read. It said: ' + JSON.stringify(said2));
+    }
+    const got = JSON.parse(raw);
+    if (String(got.line).indexOf(folder) < 0) throw new Error('the card does not name the folder it fell back to: ' + JSON.stringify(got.line));
+    if (String(got.line).indexOf('9.9.9') < 0) throw new Error('the card does not say what the folder holds: ' + JSON.stringify(got.line));
+  } finally {
+    if (wasApi === undefined) delete process.env.ROOK_UPDATE_API; else process.env.ROOK_UPDATE_API = wasApi;
+    app.close();
+  }
+});
+
+test('updater.js: with no folder set the feed is the only source, and the card names it', async function () {
+  const http = require('http');
+  const u = require(path.join(ROOT, 'updater.js'));
+  const srv = http.createServer(function (req, res) {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify([{ tag_name: 'v9.9.9', draft: false, prerelease: false,
+      assets: [{ name: 'Rook-App-9.9.9.zip', size: 12345678,
+                 browser_download_url: 'http://127.0.0.1:9/Rook-App-9.9.9.zip',
+                 digest: 'sha256:' + new Array(65).join('a') }] }]));
+  });
+  await new Promise(function (r) { srv.listen(0, '127.0.0.1', r); });
+  let res;
+  try { res = await u.check({ current: '2.6.15', api: 'http://127.0.0.1:' + srv.address().port }); }
+  finally { srv.close(); }
+  if (!res.ok) throw new Error('the check failed against a feed that answers: ' + JSON.stringify(res));
+  if (!res.update || res.update.version !== '9.9.9') throw new Error('the feed\u2019s build was not offered: ' + JSON.stringify(res.update));
+  if (res.source !== 'feed') throw new Error('with no folder the answer does not say the feed: ' + JSON.stringify(res.source));
+  if (res.sources && res.sources.folder && res.sources.folder.set) {
+    throw new Error('a folder is reported as set when none was: ' + JSON.stringify(res.sources.folder));
+  }
+  /* and a feed with nothing newer is a plain answer, not a failure */
+  const quiet = http.createServer(function (req, res) {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify([{ tag_name: 'v9.9.9', draft: false, prerelease: false,
+      assets: [{ name: 'Rook-App-9.9.9.zip', size: 1, browser_download_url: 'http://127.0.0.1:9/x', digest: 'sha256:' + new Array(65).join('a') }] }]));
+  });
+  await new Promise(function (r) { quiet.listen(0, '127.0.0.1', r); });
+  let same;
+  try { same = await u.check({ current: '9.9.9', api: 'http://127.0.0.1:' + quiet.address().port }); }
+  finally { quiet.close(); }
+  if (!same.ok || same.update !== null) throw new Error('a copy that is current was not reported as current: ' + JSON.stringify(same));
 });
 
 /* 13 — a record left in the 1.0.0 folder is brought in */
@@ -2276,6 +2442,10 @@ test('main.js: the update is looked for once at launch, said in one line, and ne
   cfg.update_dir = feed;
   fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2));
 
+  /* the folder is the fallback since 2.6.16: the launch check reads the feed first, so the feed is
+     made unreachable here, which is the machine the folder is for */
+  const wasApi = process.env.ROOK_UPDATE_API;
+  process.env.ROOK_UPDATE_API = 'http://127.0.0.1:9';
   const app = await boot({ home: home });
   try {
     await app.waitFor('document.querySelectorAll(".step").length >= 5', 25000);
@@ -2299,7 +2469,10 @@ test('main.js: the update is looked for once at launch, said in one line, and ne
     const said = await second.js('(function(){var t=document.getElementById("toast");' +
       'return !!(t && /Version 9\\.9\\.9 is out/.test(t.textContent));})()');
     if (said) throw new Error('the same version was said again at the next launch');
-  } finally { second.close(); }
+  } finally {
+    if (wasApi === undefined) delete process.env.ROOK_UPDATE_API; else process.env.ROOK_UPDATE_API = wasApi;
+    second.close();
+  }
 });
 
 test('worker: the daily run reads the market and produces a line with no window of its own', async function () {

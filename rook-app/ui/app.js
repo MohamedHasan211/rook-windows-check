@@ -2725,20 +2725,63 @@ function screenSetup() {
   cc.appendChild(out);
   s.appendChild(cc);
 
-  const uc = card('Update', 'Rook keeps the build it replaced, named by its version (app.previous-2.0.0), so it can put it back.');
+  /* One plain line at the top of the card: which sources were read and what each one holds. The
+     folder is a fallback for a machine that cannot reach the feed, never an override, so this line
+     cannot let a folder hide a newer build on the feed - and it is on the card itself, not behind
+     Advanced, because the line he needed to read was the one under Advanced. */
+  const updateSourceLine = function (u) {
+    u = u || {};
+    const lc = u.check || u.last_check || null;
+    const folder = String(u.folder || '');
+    const feedName = u.feed || 'github.com/MohamedHasan211/rook-windows-check';
+    const src = (lc && lc.sources) || null;
+    const feedSrc = src && src.feed ? src.feed : null;
+    const folSrc = src && src.folder ? src.folder : null;
+    const feedRead = feedSrc ? !!feedSrc.reachable : !!(lc && lc.ok !== false);
+    const folderRead = folSrc ? !!folSrc.readable : false;
+    const feedHas = feedSrc && feedSrc.newest ? ('has ' + feedSrc.newest) : 'has no Rook-App zip';
+    const folderHas = folSrc && folSrc.newest ? ('has ' + folSrc.newest) : 'has no Rook-App zip';
+    const why = function (r) {
+      const t = String((r && (r.error || r.code)) || '');
+      return t ? (' (' + t + ')') : '';
+    };
+    if (!lc) {
+      return folder
+        ? ('Your folder is set to ' + folder + '. Rook reads its own feed first and falls back to ' +
+           'the folder only when the feed cannot be reached.')
+        : ('The update comes from Rook\u2019s own feed: ' + feedName + '. It has not been read on this machine yet.');
+    }
+    if (folder && !feedRead) {
+      return 'Rook\u2019s own feed could not be read' + why(feedSrc || lc) + ', so Rook fell back to the ' +
+        'folder you set: ' + folder + '. It ' + folderHas + '.';
+    }
+    if (folder && !folderRead) {
+      return 'Rook\u2019s own feed ' + feedHas + '. The folder you set cannot be read: ' + folder + '.';
+    }
+    if (folder) {
+      const took = lc.version
+        ? (' Rook takes ' + lc.version + ' from ' + (lc.source === 'folder' ? 'your folder' : 'its own feed') + '.')
+        : (' Neither is newer than this copy' + (((u.version && u.version.version) || '') ? (', ' + u.version.version) : '') + '.');
+      return 'Your folder ' + folderHas + '. Rook\u2019s own feed ' + feedHas + '.' + took;
+    }
+    if (!feedRead) {
+      return 'The update comes from Rook\u2019s own feed: ' + feedName + ', and the last read failed' +
+        why(feedSrc || lc) + '.';
+    }
+    return 'The update comes from Rook\u2019s own feed: ' + feedName + '. It ' + feedHas + '.';
+  };
+  /* the build it replaced sits in a folder beside the app, named by the version it was: the card
+     names the folder that is actually there, and says nothing about one that is not */
+  const keptName = String((S.update && S.update.kept) || '');
+  const uc = card('Update', 'Rook keeps the build it replaced' +
+    (keptName ? (' in ' + keptName) : '') + ', named by its version, so it can put it back.');
   const u = S.update || {};
   uc.appendChild(el('p', { class: 'hint', text: 'This copy: ' + ((S.version && S.version.version) || '?') +
     ' · Electron ' + ((S.version && S.version.electron) || '?') }));
   /* where the update comes from is set here, in the app: a folder he chooses, or a path he types */
   /* Rook knows its own source; the card says which feed it read and what the last check found */
   uc.appendChild(el('p', { class: 'hint', id: 'updWhich', text: 'Two files come with a release and they do different jobs. Rook-Setup-<version>.zip is the one you run to install Rook on a machine that has none. Rook-App-<version>.zip is the update payload: the app takes it by itself and there is no program to double-click in it.' }));
-  uc.appendChild(el('p', { class: 'hint', id: 'updSource', text: u.folder
-    ? ('The update comes from the folder you set: ' + u.folder + '. That overrides the feed.')
-    : ('The update comes from Rook\u2019s own release feed: ' + (u.feed || 'github.com/MohamedHasan211/rook-windows-check') + '.' +
-       (u.last_check && u.last_check.at ? (' Last read ' + u.last_check.at.slice(0, 16).replace('T', ' ') + ': ' +
-         (u.last_check.ok ? (u.last_check.version ? ('version ' + u.last_check.version + ' is offered') : 'nothing newer is offered')
-                          : ('the check failed, ' + (u.last_check.error || u.last_check.code || 'no reason given') +
-                             (u.last_check.advice ? '. ' + u.last_check.advice : '')))) : ' It has not been read on this machine yet.')) }));
+  uc.appendChild(el('p', { class: 'hint', id: 'updSource', text: updateSourceLine(u) }));
   /* One press. The card asks by itself when it opens, and the only button that does anything is
      Update now: it downloads, checks, unpacks, checks again, swaps, closes and reopens. The folder
      is still there for a machine with no route to the feed, but it is under Advanced and it is not
@@ -2771,7 +2814,11 @@ function screenSetup() {
     setTimeout(poll, 700);
     const res = await window.rook.update.run();
     polling = false;
-    if (res && res.ok && res.update === null) { toast('Nothing newer is offered.'); render(); return; }
+    if (res && res.ok && res.update === null) {
+      toast('Nothing newer is offered by ' + ((S.update && S.update.folder) ? 'the feed or your folder.' : 'the feed.'));
+      render();
+      return;
+    }
     if (res && res.ok) { toast('Rook is closing to put ' + (res.version || 'the new version') + ' in. It starts again on its own.'); return; }
     S.update = Object.assign(S.update || {}, { run: res });
     toast((res && (res.error || res.step)) || 'The update stopped.');
@@ -2788,7 +2835,9 @@ function screenSetup() {
     const res = await window.rook.update.check();
     S.update = Object.assign(S.update || {}, { check: res });
     render();
-    toast(res.ok ? (res.update ? ('Version ' + res.update.version + ' is offered.') : 'Nothing newer is offered.')
+    toast(res.ok ? (res.update ? ('Version ' + res.update.version + ' is offered from ' +
+                                    (res.source === 'folder' ? 'your folder.' : 'Rook\u2019s own feed.'))
+                              : ('Nothing newer is offered by ' + (u.folder ? 'the feed or your folder.' : 'the feed.')))
                  : ((res.error || 'The check failed.') + (res.advice ? ' ' + res.advice : '')));
   };
   const failedCheck = (u.check && u.check.ok === false) ? u.check
@@ -2818,9 +2867,9 @@ function screenSetup() {
   ]));
   if (S.updateAdvanced) {
     uc.appendChild(el('p', { class: 'hint', id: 'updWhich', text: 'Two files come with a release and they do different jobs. Rook-Setup-<version>.zip is the one you run to install Rook on a machine that has none. Rook-App-<version>.zip is the update payload: the app takes it by itself and there is no program to double-click in it.' }));
-    uc.appendChild(el('p', { class: 'hint', id: 'updSource', text: u.folder
-      ? ('The update comes from the folder you set: ' + u.folder + '. That overrides the feed.')
-      : ('The update comes from Rook\u2019s own release feed: ' + (u.feed || 'github.com/MohamedHasan211/rook-windows-check') + '.') }));
+    uc.appendChild(el('p', { class: 'hint', id: 'updFolderWhy', text:
+      'The folder is for a machine that cannot reach the feed. Rook reads its own feed first, and ' +
+      'uses the folder only when the feed cannot be reached or holds nothing newer than this copy.' }));
     const uf = txt('updFolder', 'the folder that holds the update zip');
     uf.value = u.folder || '';
     uc.appendChild(field('The update folder', uf));
@@ -3412,6 +3461,17 @@ const STEPS = [
   ['plan', 'Plan'], ['gate', 'Gate'], ['record', 'Record'], ['review', 'Review'], ['market', 'Market'], ['setup', 'Setup']
 ];
 
+/* what the update card prints comes from the last check, kept in settings by the window that made
+   it: read again whenever the card is about to be looked at, so the line is never a stale one */
+function loadUpdateStatus() {
+  return window.rook.update.status().then(function (us) {
+    S.update = Object.assign(S.update || {}, { folder: (us && us.folder) || '',
+      feed: (us && us.feed) || '', kept: (us && us.kept) || '',
+      last_check: (us && us.last_check) || null });
+    if (S.screen === 'setup') render();
+  });
+}
+
 function go(screen) {
   S.screen = screen;
   if (screen === 'review' && !S.growth) {
@@ -3441,6 +3501,9 @@ function go(screen) {
     /* the reminder is kept by the window that stays open, so the screen asks it every time rather
        than trusting what was read at start: a fire since then has to show up here */
     loadReminder().then(function () { render(); });
+    /* the update card prints what the last check found, so the last check is asked for again when
+       the screen opens: a check made after the app started has to reach the card, not just settings */
+    loadUpdateStatus().catch(function () {});
   }
   if (screen === 'piece' && !S.layers) {
     /* the layer table is read once, when the screen opens, not on every render */
@@ -3840,7 +3903,8 @@ async function boot() {
   try {
     const u = await window.rook.update.status();
     S.update = Object.assign(S.update || {}, { status: u.status || '', progress: u.progress || null,
-                                               folder: u.folder || '', feed: u.feed || '' });
+                                               folder: u.folder || '', feed: u.feed || '',
+                                               kept: u.kept || '' });
   } catch (e) {}
   const w = await window.rook.worker.status();
   S.worker = w.status;
@@ -3860,7 +3924,9 @@ async function boot() {
   startLine('Checking the update folder.');
   const us = await window.rook.update.status();
   S.update = Object.assign(S.update || {}, { folder: (us && us.folder) || '',
-    feed: (us && us.feed) || '', last_check: (us && us.last_check) || null });
+    feed: (us && us.feed) || '', kept: (us && us.kept) || '',
+    last_check: (us && us.last_check) || null });
+  if (S.screen === 'setup') render();
   /* the word the swap helper left on its way out: said here, once, on the launch after it ran,
      rather than behind a button on Setup that he has to know about */
   /* a swap that was started and never finished leaves its mark and no word: said too, so a helper
