@@ -1243,6 +1243,34 @@ LINK_RE = re.compile(r'(https?://\S+|www\.\S+|[A-Za-z0-9][A-Za-z0-9-]*\.'
                      r'|@[A-Za-z0-9_]{3,})', re.I)
 CUST_RE = re.compile(r'(عميل|عملاء|نتايج|نتيجة|نتائج)')
 
+# When the platform has no reading on record there is no number to prove with, and the brief asks for
+# one line saying so. The gate then counted that line as a piece with no number and failed it, so the
+# first piece every user wrote failed a rule the brief had told them to satisfy. The line is written
+# here once, printed in the specification, and read back by the gate: the same sentence in both
+# places, so the brief and the gate cannot disagree about it.
+NO_NUMBER_LINE = 'مفيش رقم مسجل على المنصة دي لحد دلوقتي.'
+# A notice has to name the number and its absence, in one short line. Narrow on purpose: a piece that
+# simply forgot the number, or dropped it while cutting for length, carries none of these.
+ABSENCE_NOTICE = ('مفيش رقم', 'مافيش رقم', 'مش فيه رقم', 'لا يوجد رقم', 'مفيش ارقام',
+                  'لا توجد ارقام', 'مفيش رقم مسجل', 'مش مسجل رقم', 'الرقم مش مسجل',
+                  'no number is recorded', 'no recorded number', 'no number yet')
+
+
+def absence_notice(words):
+    """The one-line notice that this platform has no number yet, or ''.
+
+    Read sentence by sentence, not only line by line: the brief asks for one line, and a writer who
+    puts that sentence in the middle of a paragraph has still said it. A sentence long enough to be
+    an argument rather than a notice is not read as one.
+    """
+    for line in re.split(r'[\n.!?\u061f]+', str(words or '')):
+        l = nrm(line)
+        if not l or len(l.split()) > 14:
+            continue
+        if any(nrm(p) in l for p in ABSENCE_NOTICE):
+            return line.strip()
+    return ''
+
 
 def nrm(s):
     """تطبيع عربي للمقارنة: من غير تشكيل ولا علامات، وة=ه وى=ي."""
@@ -1369,14 +1397,22 @@ def accent_plan(words):
                    'holds it.' % uses}
 
 
-def brand_check(words, colors, shape, report, ask=''):
-    """بيفحص القطعة على القواعد المقفولة. بيرجّع اللي كسره واللي مش قادر يشوفه."""
+def brand_check(words, colors, shape, report, ask='', platform=None, surface=False):
+    """بيفحص القطعة على القواعد المقفولة. بيرجّع اللي كسره واللي مش قادر يشوفه.
+
+    `surface` says whether the gate was given a picture of the surface. A piece that is copy only has
+    no picture, so the rules about the picture (the mark's geometry, the photo) do not apply to it and
+    are said to be not applicable rather than unreadable: a rule counted as unreadable on every copy
+    is a piece that can never pass, which is what the copy path was.
+    """
     b = brand()
     if not b.get('ok'):
-        return {'ok': False, 'why': b.get('why'), 'breaks': [], 'unchecked': []}
+        return {'ok': False, 'why': b.get('why'), 'breaks': [], 'unchecked': [], 'na': [],
+                'noticed': ''}
     w = str(words or '')
     nw = nrm(w)
-    breaks, unchecked = [], []
+    breaks, unchecked, na, mine = [], [], [], []
+    noticed = ''
 
     def brk(rule, line, kind='locked', short=None, rtl=None):
         row = {'rule': rule, 'line': line, 'kind': kind, 'short': short or line}
@@ -1388,10 +1424,14 @@ def brand_check(words, colors, shape, report, ask=''):
     if re.search(r'ر[\s\u0640\u200c\-]+ا[\s\u0640\u200c\-]+ك[\s\u0640\u200c\-]+ز[\s\u0640\u200c\-]+ا', w):
         brk('L1', 'the name is written broken apart')
 
-    # L2 — هندسة المارك: محتاجة الملف أو السطح
-    unchecked.append({'rule': 'L2', 'needs': 'the mark file, or the surface itself',
-                      'where': 'the mark file in brand-src/mark, and the surface itself, which is '
-                               'not something you type'})
+    # L2 — هندسة المارك: محتاجة السطح. قطعة من غير صورة ملهاش مارك، فالقاعدة مش منطبقة عليها
+    if surface:
+        unchecked.append({'rule': 'L2', 'needs': 'the mark in the picture you gave the gate',
+                          'where': 'the picture itself: Rook reads its size and its colours, and '
+                                   'cannot measure where the mark sits in it'})
+    else:
+        na.append({'rule': 'L2', 'why': 'no picture was given, and a piece that is copy only has no '
+                                        'mark on it'})
 
     # L3 — الألوان
     pal = b.get('palette') or []
@@ -1402,8 +1442,17 @@ def brand_check(words, colors, shape, report, ask=''):
     if outside:
         brk('L3', 'a colour outside the palette: ' + ', '.join(outside[:3]))
     elif not chosen:
-        unchecked.append({'rule': 'L3', 'needs': 'the colours you used',
-                          'where': 'the colours you pick on the piece screen when you log it'})
+        if surface:
+            unchecked.append({'rule': 'L3', 'needs': 'the colours you used',
+                              'where': 'the colour chips on the gate screen, beside the copy box'})
+        else:
+            # nothing to read and nothing he has said: this one is his to answer, not a rule that
+            # went unread for ever. The gate screen asks it, and his answer puts it on the record.
+            mine.append({'rule': 'L3',
+                         'why': 'No colour was named and no picture was given, so the palette was '
+                                'not compared with anything.',
+                         'ask': 'This piece carries no colour, or pick the colours you used from '
+                                'the palette chips on this screen and run the gate again.'})
 
     # L4 — التاجلاين
     tag = (b.get('tagline') or {}).get('text') or ''
@@ -1460,8 +1509,10 @@ def brand_check(words, colors, shape, report, ask=''):
         if missing:
             brk('L9', 'the report page is missing: ' + ', '.join(missing))
     else:
-        unchecked.append({'rule': 'L9', 'needs': 'a report page',
-                          'where': 'the report page on the piece screen when you log it'})
+        # a post is not a report page: the rule does not apply to this shape, and counting it as
+        # unreadable is what made every post look like a check that never ran
+        na.append({'rule': 'L9', 'why': 'this shape is not a report page, so there is no report '
+                                        'page to check'})
 
     # ---- the three this tool can check on the words themselves. Not the book: named as tool rules.
     # the cap is checked on every shape, the report included: the brief prints a cap for every
@@ -1476,8 +1527,22 @@ def brand_check(words, colors, shape, report, ask=''):
         # a report page carries its scores and its date, not the proof number, so this one is for
         # the content shapes only
         if shape != 'report' and not re.search(r'[0-9\u0660-\u0669]', w):
-            brk('no-number', 'no number is in the piece: one number from his record, with its '
-                             'page and its date, is the proof', kind='tool')
+            # the brief asks for the notice when there is no number on record, so the gate reads
+            # that notice as the proof line. A number on record means the piece must carry it, and
+            # an omission with neither the number nor the notice is still a break.
+            _notice = absence_notice(w)
+            _have = _record_number(platform)
+            if _notice and not _have:
+                noticed = _notice
+            elif _have:
+                brk('no-number', 'no number is in the piece, and the record holds one for this '
+                                 'platform: %s %s (%s).' % (_have['what'], _fig(_have['value']),
+                                                           _have.get('date') or 'no date'),
+                    kind='tool')
+            else:
+                brk('no-number', 'no number is in the piece and no line says why: one number from '
+                                 'his record, with its page and its date, is the proof, and where '
+                                 'there is none the piece says so in one line', kind='tool')
 
     # the closing question the rule cannot read: it is not a pass and not a break, it is his
     _sents_all = [x for x in re.split(r'(?<=[.!?؟])\s+', w.strip()) if x.strip()]
@@ -1489,9 +1554,14 @@ def brand_check(words, colors, shape, report, ask=''):
                               'line': _cq['line'],
                               'question': 'Does this line ask the reader for something, or does it assert something?'})
 
-    # L10 — الهدوم والصورة
-    unchecked.append({'rule': 'L10', 'needs': 'the photo',
-                      'where': 'the photo itself, which is not something you type here'})
+    # L10 — الهدوم والصورة: زي L2، محتاجة صورة
+    if surface:
+        unchecked.append({'rule': 'L10', 'needs': 'the photo in the picture you gave the gate',
+                          'where': 'the picture itself: reading what is in a photo is not something '
+                                   'Rook can do from the words'})
+    else:
+        na.append({'rule': 'L10', 'why': 'no picture was given, and a piece that is copy only has '
+                                         'no photo on it'})
 
     # الممنوع من brand.json
     banned = [x for x in (b.get('banned') or {}).get('words') or []
@@ -1527,7 +1597,8 @@ def brand_check(words, colors, shape, report, ask=''):
 
     order = {'locked': 0, 'banned': 1, 'out': 2, 'guided': 3}
     breaks.sort(key=lambda x: order.get(x.get('kind'), 9))
-    return {'ok': True, 'breaks': breaks, 'unchecked': unchecked,
+    return {'ok': True, 'breaks': breaks, 'unchecked': unchecked, 'na': na, 'mine': mine,
+            'noticed': noticed,
             'brand_version': (b.get('source') or {}).get('version')}
 
 
@@ -2156,7 +2227,9 @@ def content_spec(pillar=None, topic_id=None, platform=None, format_id=None, lang
                  'no Latin digits.' % _ar_fig)
         L.append('      Use that number or none. Do not round it into a different number.')
     else:
-        L.append('   c. Proof: no number on this platform yet. Say so in one line and invent none.')
+        L.append('   c. Proof: no number on this platform yet. Say so in one line, in these words or '
+                 'close to them: «%s» The gate reads that line as the proof, and invent none.'
+                 % NO_NUMBER_LINE)
     L.append('   d. One ask: the goal above, in one sentence at the end. The ask is put to the')
     L.append('      reader and asks them for something: a request (send, tell, write, share, reply,')
     L.append('      comment, try, pick) or something they want:')
@@ -2222,7 +2295,7 @@ def content_spec(pillar=None, topic_id=None, platform=None, format_id=None, lang
             'hook_source': hook_src, 'stage': stage, 'reader': reader, 'shape': shape,
             'pillar': p['id'], 'topic': t['id'], 'platform': spec.get('id'),
             'format': (fm or {}).get('id') or '', 'cap': cap, 'cap_what': cap_what,
-            'number': num}
+            'number': num, 'no_number_line': '' if num else NO_NUMBER_LINE}
 
 
 # ------------------------------------------------------------------ فحص المسودة
@@ -3611,8 +3684,17 @@ COPY_FIX = {
 }
 
 
-def gate_report(path=None, platform=None, format_id=None, text='', ask=''):
-    """كل سطر: الفحص، اللي اتشاف، والحكم. pass معناها إن الفحص اشتغل وعدّى."""
+def gate_report(path=None, platform=None, format_id=None, text='', ask='', colors=None,
+                report=None, confirmed=None):
+    """كل سطر: الفحص، اللي اتشاف، والحكم. pass معناها إن الفحص اشتغل وعدّى.
+
+    Three inputs the copy path did not have before, and without them it could never pass: `colors`,
+    the palette chips picked on the gate screen, so L3 has something to read; `report`, the five
+    report fields, so L9 has a page to check; and `confirmed`, the checks the person confirmed on the
+    screen, so a check that is his to make stops being a permanent "not a pass" once he has made it.
+    A copy-only piece has no picture, so the rules about the picture are not applicable to it rather
+    than unreadable.
+    """
     specs = platform_specs()
     spec = next((s for s in specs if s['id'] == platform), None) or (specs[0] if specs else None)
     fm = None
@@ -3621,6 +3703,8 @@ def gate_report(path=None, platform=None, format_id=None, text='', ask=''):
             or (spec.get('formats') or [None])[0]
     b = brand()
     rows = []
+    said = [str(x).strip() for x in (confirmed or []) if str(x or '').strip()]
+    surface = bool(path and os.path.isfile(path))
 
     def row(name, found, verdict, source='', fix=''):
         if verdict not in VERDICTS:
@@ -3630,8 +3714,17 @@ def gate_report(path=None, platform=None, format_id=None, text='', ask=''):
         rows.append({'check': name, 'found': found, 'verdict': verdict, 'source': source,
                      'fix': fix})
 
+    def mine(name, found, source, fix):
+        """A check that is his to make: asked until he confirms it, then on the record as his."""
+        if name in said:
+            row(name, 'You confirmed this on the gate screen, and it is on the record with the '
+                      'piece.', 'pass', 'your confirmation')
+        else:
+            row(name, found, 'you', source, fix)
+
     # ---- قائمة الفحص من الكتاب (Ch 238 §8)
-    row('The post is live', 'Only you can see that on the platform.', 'you', 'book Ch 238 §8')
+    mine('The post is live', 'Only you can see that on the platform.', 'book Ch 238 §8',
+         'Open the platform and confirm the post is live, then tick it here.')
     if text:
         if LINK_RE.search(text):
             row('The link works', 'The copy carries a link, and L7 keeps links off the surface. '
@@ -3655,12 +3748,12 @@ def gate_report(path=None, platform=None, format_id=None, text='', ask=''):
     else:
         row('The text direction is right', 'No copy was given, so I did not look.',
             'could not', 'book Ch 238 §8', 'Paste the copy you wrote, then run this again.')
-    row('The account and time zone', 'This machine is %s. Rook cannot see which account will '
-        'publish.' % time.strftime('%Z'), 'you', 'book Ch 238 §8',
-        'Check the account and the time on the platform before you press publish.')
-    row('The tracked address opens the right page', 'Rook cannot open a page from here. This one '
-        'is yours to confirm.', 'could not', 'book Ch 238 §8',
-        'Open the tracked address yourself and confirm it lands on the page you meant.')
+    mine('The account and time zone', 'This machine is %s. Rook cannot see which account will '
+         'publish.' % time.strftime('%Z'), 'book Ch 238 §8',
+         'Check the account and the time on the platform before you press publish.')
+    mine('The tracked address opens the right page', 'Rook cannot open a page from here. This one '
+         'is yours to confirm.', 'book Ch 238 §8',
+         'Open the tracked address yourself and confirm it lands on the page you meant.')
 
     # ---- اللي البوابة تقدر تشوفه في الملف
     if path and os.path.isfile(path):
@@ -3792,7 +3885,8 @@ def gate_report(path=None, platform=None, format_id=None, text='', ask=''):
             'Give the gate the copy or the file, then run this again.')
 
     if text:
-        chk = brand_check(text, [], (fm or {}).get('gate_shape') or 'post', None, ask)
+        chk = brand_check(text, colors or [], (fm or {}).get('gate_shape') or 'post', report, ask,
+                          platform=(spec or {}).get('id') or platform, surface=surface)
         if chk.get('ok'):
             if chk['breaks']:
                 for x in chk['breaks']:
@@ -3800,35 +3894,62 @@ def gate_report(path=None, platform=None, format_id=None, text='', ask=''):
                         COPY_FIX.get(x['rule'], COPY_FIX['any']))
             else:
                 row('The copy', 'Nothing outside the rules it could read.', 'pass', 'brand gate')
+            # the proof line: a piece with no number on record carries the notice the brief asks for,
+            # and the gate says it read that notice rather than passing on silence
+            if chk.get('noticed'):
+                row('The proof number', 'No number is recorded for this platform, and the copy says '
+                    'so in one line: «%s»' % chk['noticed'], 'pass', 'brand gate')
+            # a rule that does not apply to this piece is said to be not applicable, with the reason.
+            # Counting it as unreadable is what kept every copy from ever passing.
+            for x in chk.get('na') or []:
+                row('The copy: %s' % x['rule'], x['why'], 'n/a', 'brand gate')
+            # rules that are his to answer rather than the gate's to read: asked on this screen, and
+            # once he ticks one it is on the record as his
+            for x in chk.get('mine') or []:
+                mine('The copy: %s' % x['rule'], x['why'], 'brand gate', x['ask'])
             un = [u['rule'] for u in chk['unchecked']]
             if un:
                 row('The copy, unchecked', 'Not read: %s.' % ', '.join(un), 'could not',
                     'brand gate',
                     'Check those rules yourself before you publish; the gate does not read them.')
                 # the sentence that keeps the brief and the gate the same rules: a rule the gate
-                # cannot read here is a rule that needs something from another screen, and it says
-                # which one rather than passing on silence
+                # cannot read here is a rule that needs an input, and it names the input he can give
                 named = ['%s %s' % (u['rule'], u.get('needs') or '') for u in chk['unchecked']]
                 where = ['%s: %s' % (u['rule'], u.get('where') or 'not given') for u in chk['unchecked']]
-                row('Rules that need something from another screen',
+                row('Rules that need an input the gate did not get',
                     '%s. Where each one comes from: %s.' % (', '.join(named), '; '.join(where)),
                     'could not', 'this tool, not the book',
-                    'Enter it on the screen named, then run this again. Until then these rules '
-                    'are not checked, and this is not a pass.')
+                    'Give it on this screen, then run this again. Until then these rules are not '
+                    'checked, and this is not a pass.')
 
     outside = [r for r in rows if r['verdict'] == 'outside']
     could = [r for r in rows if r['verdict'] == 'could not']
     you = [r for r in rows if r['verdict'] == 'you']
     na = [r for r in rows if r['verdict'] == 'n/a']
+    # a piece passes when nothing that applies is outside and nothing that applies went unread. The
+    # checks that are his to make are asked here, and once he ticks one it is on the record as his:
+    # before that, a check nobody can make for him was a piece that could never pass.
     if outside:
         head = '%d failed. It does not pass as it stands.' % len(outside)
-    elif could or you:
-        head = ('Nothing I could see is outside. %d checks did not run and %d are yours to '
-                'confirm, so this is not a pass.' % (len(could), len(you)))
+    elif could:
+        head = ('Nothing I could see is outside. %d check%s could not run here, so this is not a '
+                'pass: %s.' % (len(could), '' if len(could) == 1 else 's',
+                               ', '.join(r['check'] for r in could[:4])))
+    elif you:
+        head = ('Nothing I could see is outside. %d check%s yours to confirm: %s. Tick %s on this '
+                'screen and the piece passes.'
+                % (len(you), ' is' if len(you) == 1 else 's are',
+                   ', '.join(r['check'] for r in you[:4]), 'it' if len(you) == 1 else 'them'))
     else:
-        head = ('Every check that applied ran and passed. %d did not apply.' % len(na))
+        head = ('Every check that applied ran and passed%s. %d did not apply.'
+                % ((', and %d you confirmed %s on the record' % (len(said), 'is' if len(said) == 1
+                                                                else 'are')) if said else '',
+                   len(na)))
     return {'ok': True, 'rows': rows, 'head': head, 'file': path or '',
-            'outside': len(outside), 'could_not': len(could), 'yours': len(you), 'na': len(na)}
+            'outside': len(outside), 'could_not': len(could), 'yours': len(you), 'na': len(na),
+            'pass': (not outside and not could and not you),
+            'yours_to_confirm': [r['check'] for r in you],
+            'confirmed': said, 'surface': surface}
 
 
 # ------------------------------------------------------------------ التحديث
@@ -4342,7 +4463,9 @@ def dispatch(path, payload):
         topic = (payload.get('topic') or '').strip()
         shape = (payload.get('shape') or 'post').strip()
         if not pillar or not topic:
-            return _json_passthrough({'ok': False, 'messages': ['Pick a pillar and a topic.']})
+            return _json_passthrough({'ok': False, 'messages': [
+                'Pick a pillar and a topic. Until your own kit is loaded, the four examples Rook '
+                'ships with are the choices, and they are marked as examples on the screen.']})
         if shape not in SHAPES:
             return _json_passthrough({'ok': False, 'messages': ['Unknown shape: %s' % shape]})
         pid = (payload.get('pid') or '').strip() or ('p%s%s' % (time.strftime('%y%m%d%H%M%S'),
@@ -4350,7 +4473,14 @@ def dispatch(path, payload):
         # الفحص بسمّي اللي برّه وبيسجّله مع القطعة. مش بيرفض، ومش بيمنع اللوج.
         ask = (payload.get('ask') or '').strip()
         chk = brand_check(payload.get('words'), payload.get('colors'), shape,
-                          payload.get('report'), ask)
+                          payload.get('report'), ask,
+                          platform=(payload.get('platform') or '').strip() or None,
+                          surface=bool(payload.get('surface')))
+        # which list the pillar came from: his own kit, or the examples Rook ships with. A piece
+        # logged against an example says so, instead of reading later as though he had written it.
+        _pil = pillars_data()
+        _pil_ids = [x.get('id') for x in (_pil.get('pillars') or [])]
+        _pillar_source = (_pil.get('source') if pillar in _pil_ids else 'not in the list') or ''
         # the stamp: when it was judged, under which rules, and who decided the closing question
         _sent = [x for x in re.split(r'(?<=[.!?؟])\s+', str(payload.get('words') or '').strip()) if x.strip()]
         _cq = closing_question(_sent[-1], ask) if _sent else {'verdict': 'none', 'decided_by': '',
@@ -4423,10 +4553,12 @@ def dispatch(path, payload):
                   hook=(payload.get('hook') or '').strip(),
                   published=bool(payload.get('published')),
                   ask=ask, stamp=stamp, layer_type=(payload.get('layer_type') or '').strip(),
+                  pillar_source=_pillar_source,
                   budget=(payload.get('budget') or '').strip(),
                   flags=chk.get('breaks') or [], unchecked=chk.get('unchecked') or [])
         return _json_passthrough({'ok': True, 'pid': pid, 'check': chk, 'stamp': stamp, 'audit': audit(),
-                           'assignment': decide(), 'state': state_model()})
+                           'assignment': decide(), 'state': state_model(),
+                           'pillar_source': _pillar_source})
 
     if path == '/api/platform':
         pid = (payload.get('id') or '').strip()
@@ -4986,7 +5118,10 @@ def dispatch(path, payload):
                           (payload.get('platform') or '').strip() or None,
                           (payload.get('format') or '').strip() or None,
                           payload.get('text') or '',
-                          (payload.get('ask') or '').strip())
+                          (payload.get('ask') or '').strip(),
+                          colors=payload.get('colors') or [],
+                          report=payload.get('report') or {},
+                          confirmed=payload.get('confirmed') or [])
         return _json_passthrough(res)
 
     if path == '/api/pick-file':

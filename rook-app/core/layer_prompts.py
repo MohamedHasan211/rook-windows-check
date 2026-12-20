@@ -53,7 +53,8 @@ def layer_state(layer):
     rule = json.dumps(layer.get('prompt') or {}, ensure_ascii=False)
     if ing == MONEY:
         return {'state': 'waiting on him', 'blocks': True,
-                'why': 'the money is his decision. The tool records the budget, the flight and the '
+                'why': 'the money is the user\u2019s decision. The tool records the budget, the '
+                       'flight and the '
                        'cap and never sets them, so this layer is not passed or failed and the piece '
                        'cannot be stamped while it is unset.'}
     if ing == AVAILABILITY and re.search(r'archiv|no longer|not a current format', rule, re.I):
@@ -67,9 +68,10 @@ def layer_state(layer):
                        'assume either way: with no consent on record the piece cannot be stamped.'}
     if ing == CAPACITY:
         return {'state': 'reads his day', 'blocks': False,
-                'why': 'a number about his day, not about the copy: it reads his logged hours and '
+                'why': 'a number about the user\u2019s day, not about the copy: it reads their '
+                       'logged hours and '
                        'prints the sum. The tool does not invent the hours, and it does not decide '
-                       'how many replies he can answer.'}
+                       'how many replies the user can answer.'}
     if ing == EARLY:
         return {'state': 'early work', 'blocks': False,
                 'why': 'decided before anything is made: it changes the brief rather than the copy.'}
@@ -103,10 +105,11 @@ def tool_candidates(layer):
 # what each decider means for this layer's text, so a layer he decides does not read like a layer
 # the tool decides. The tool never asks itself to write his words.
 ASKS = {
-    'tool': 'The tool decides this one and states its reason; he can overrule it.',
-    'him': 'This one is his. The tool does not write it: it says what to write and what it will be '
-           'judged on, and it checks the edges.',
-    'both': 'The tool proposes and he confirms or changes it. Nothing is settled until he does.',
+    'tool': 'The tool decides this one and states its reason; the user can overrule it.',
+    'him': 'This one belongs to the user. The tool does not write it: it says what to write and '
+           'what it will be judged on, and it checks the edges.',
+    'both': 'The tool proposes and the user confirms or changes it. Nothing is settled until the '
+            'user does.',
 }
 
 
@@ -114,17 +117,19 @@ ASKS = {
 # never from the type: a layer that is his is a question put to him, a layer the tool settles is
 # output to produce, and a layer between the two is a proposal to confirm.
 JOBS = {
-    'him': 'get his answer to this layer\u2019s question, and nothing more',
+    'him': 'get the user\u2019s answer to this layer\u2019s question, and nothing more',
     'tool': 'produce this layer\u2019s output, and nothing more',
-    'both': 'propose this layer\u2019s output and get his yes or his change, and nothing more',
+    'both': 'propose this layer\u2019s output and get the user\u2019s yes or the user\u2019s '
+            'change, and nothing more',
 }
 
 # The line that closes the opening block, the same on every layer. He took the prompt for one layer
 # into a model and the model offered to review the specification, turn it into an implementation or
 # use it to check something: it read the layer as a document. So the prompt says what it is, and
 # names the shape it must not take.
-NOT_A_DOCUMENT = ('Do not describe this specification back to him, and do not ask what he wants done '
-                  'with it or offer him options about it: it is the job, not a document to discuss.')
+NOT_A_DOCUMENT = ('Do not describe this specification back to the user, and do not ask the user what '
+                  'they want done with it or offer them options about it: it is your job, not a '
+                  'document to discuss.')
 
 
 def role_block(table, layer, n, total):
@@ -140,15 +145,20 @@ def role_block(table, layer, n, total):
     name = str(layer.get('name') or '').strip()
     L = ['YOU ARE THIS LAYER OF ONE PIECE: LAYER %d OF %d OF A %s, THE %s LAYER.'
          % (n, total, str(table.get('piece_type') or '').upper(), name.upper()),
+         # the referent, said once and in the second person: a model reading "he" or "his" in the
+         # table below had nothing to attach it to, so it wrote about a person it could not name
+         'You write it for the user, who owns this piece. Where the table says \u201che\u201d or '
+         '\u201chis\u201d, it means the user.',
          'Your job in this turn is one thing: %s.' % JOBS.get(who, JOBS['him'])]
     if who == 'tool':
-        # the layer answers this one itself; he is asked only what the layer's own text needs of him
+        # the layer answers this one itself; the user is asked only what the layer's own text needs
         L.append('This layer\u2019s question is the one you answer yourself: "%s"' % q)
-        L.append('Ask him only what this layer\u2019s rule and output shape need from him, and nothing '
-                 'else. ' + NOT_A_DOCUMENT)
+        L.append('Ask the user only what this layer\u2019s rule and output shape need from them, and '
+                 'nothing else. ' + NOT_A_DOCUMENT)
     else:
-        L.append('The one question you put to him is this layer\u2019s own, in your own words: "%s"' % q)
-        L.append('Ask him nothing else. ' + NOT_A_DOCUMENT)
+        L.append('The one question you put to the user is this layer\u2019s own, in your own words: '
+                 '"%s"' % q)
+        L.append('Ask the user nothing else. ' + NOT_A_DOCUMENT)
     return L
 
 
@@ -274,7 +284,7 @@ def piece_block(table, layer, piece, declared=None, brand=None, memory=None, sou
     if memory:
         import piece_memory
         said = piece_memory.said_lines(memory)
-        L.append('   What he has already said, so this piece does not say it again:')
+        L.append('   What the user has already said, so this piece does not say it again:')
         if said:
             for line in said:
                 L.append('     %s' % line)
@@ -328,7 +338,7 @@ def layer_prompt(table, layer, declared=None, thin=None, piece=None, brand=None,
     L.append('   It may not read: %s.' % (p.get('must_not_read') or 'the layers after it'))
     ids = _read_ids(layer, table, declared)
     if piece and ids:
-        L.append('   What the layers above settled, in his words:')
+        L.append('   What the layers above settled, in the user\u2019s words:')
         for lid in ids:
             other = next((x for x in table['layers'] if x['id'] == lid), None)
             got = ''
@@ -341,7 +351,8 @@ def layer_prompt(table, layer, declared=None, thin=None, piece=None, brand=None,
                                          got.replace('\n', ' ') if got else 'not answered yet'))
     recs = p.get('reads_records') or layer.get('reads_records') or []
     if recs:
-        L.append('   It also reads his record, and not a layer: %s.' % ', '.join(str(x) for x in recs))
+        L.append('   It also reads the user\u2019s record, and not a layer: %s.'
+                 % ', '.join(str(x) for x in recs))
     L.append('')
     # who chooses and who judges are two different questions, and the table's own definitions are
     # printed with them: a reader who does not know the difference will read one as the other
@@ -352,7 +363,7 @@ def layer_prompt(table, layer, declared=None, thin=None, piece=None, brand=None,
     L.append('WHO JUDGES THE RESULT: %s. %s' % (kind, _def('kind', kind)))
     if who == 'him' and kind == 'check':
         L.append('   This is a check, not a judgement of the work: the machine reads what is there '
-                 'against the rule above and says whether it holds. Whether it is good is his.')
+                 'against the rule above and says whether it holds. Whether it is good is the user\u2019s to say.')
     L.append('')
     L.append('3. THE RULE')
     L.append('   %s' % p.get('rule'))
@@ -363,7 +374,7 @@ def layer_prompt(table, layer, declared=None, thin=None, piece=None, brand=None,
     L.append('')
     L.append('4. THE OUTPUT SHAPE')
     L.append('   %s' % (p.get('output_shape') if who != 'him'
-                         else 'What he writes: %s' % p.get('output_shape')))
+                         else 'What the user writes: %s' % p.get('output_shape')))
     L.append('   %s' % p.get('candidates'))
     ncand = tool_candidates(layer)
     if ncand:
@@ -371,11 +382,12 @@ def layer_prompt(table, layer, declared=None, thin=None, piece=None, brand=None,
     else:
         # one value, and his: the candidate line on this layer would read as if the tool would
         # produce something for him
-        L.append('   ' + {'him': 'He supplies this one. The tool proposes nothing of its own here.',
+        L.append('   ' + {'him': 'The user supplies this one. The tool proposes nothing of its own here.',
                           'tool': 'The tool settles this one and states it. There are no candidates to '
                                   'choose between.',
-                          'both': 'Nothing to choose between here: the tool states it and he confirms '
-                                  'or changes it.'}.get(who, 'One value, and it is his.'))
+                          'both': 'Nothing to choose between here: the tool states it and the user '
+                                  'confirms or changes it.'}.get(who, 'One value, and it is the '
+                                                                  'user\u2019s.'))
         machine = (p.get('judged_by') or {}).get('machine')
         if machine:
             L.append('   What it is checked against: %s' % machine)
@@ -388,7 +400,7 @@ def layer_prompt(table, layer, declared=None, thin=None, piece=None, brand=None,
     if jb.get('machine'):
         L.append('   Read here: %s' % jb['machine'])
     if jb.get('human'):
-        L.append('   Read by him: %s' % jb['human'])
+        L.append('   Read by the user: %s' % jb['human'])
     L.append('')
     L.append('6. WHAT SENDS IT BACK')
     L.append('   %s' % p.get('sent_back_by'))
@@ -409,7 +421,7 @@ def layer_prompt(table, layer, declared=None, thin=None, piece=None, brand=None,
         L.append('')
         L.append('NOTE: this rule is about how often the type may be used, not about how well one '
                  'piece is made. The tool prints the rule and does not enforce it: it has no count '
-                 'of what he has published, and it will not pretend to check it.')
+                 'of what the user has published, and it will not pretend to check it.')
     return '\n'.join(L)
 
 

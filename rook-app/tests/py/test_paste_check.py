@@ -116,6 +116,29 @@ check(short_r['correction']['ok'] is False and 'nothing in the paste at all' in 
 check(guess['correction']['ok'] is False and 'could be placed' in guess['correction']['why'],
       'a paste it could not place produced a correction prompt')
 
+# ---- the two marker forms the tables actually write. The ids are not one shape: FP01 is a letter
+# run and two digits, TGSTORY01 is a longer run, and design-post01 is words joined by hyphens. The
+# marker pattern read only the first two, so the 97 layers of design-post, facebook-text-post,
+# linkedin-post and TGSTORY could never be placed from a marked paste, and the box's own example
+# placeholder named an id from another table.
+for _type in ('design post', 'Facebook photo post'):
+    _tbl = layers.table_for(_type)
+    _ids = [L['id'] for L in _tbl['layers']]
+    _marked = '\n\n'.join('%s: the answer for %s' % (i, i) for i in _ids)
+    _r = paste_check.check(_marked, _type, '', KIT)
+    check(_r['how'] == 'markers' and _r['placed'] == len(_ids),
+          'the ids of %s are not read as markers: placed %d of %d (%r)'
+          % (_type, _r['placed'], len(_ids), _r.get('split_why')))
+    check(all(L['id'] in _marked for L in _tbl['layers']), 'a table lost its own id')
+
+# the two forms by name, so a later change to the pattern that keeps only one of them fails here
+check(paste_check.MARK_ID.match('FP01: the goal').group(1) == 'FP01',
+      'the FP01 form is not a marker')
+check(paste_check.MARK_ID.match('design-post01: the goal').group(1) == 'design-post01',
+      'the design-post01 form is not a marker')
+check(paste_check.MARK_ID.match('TGSTORY01: the goal').group(1) == 'TGSTORY01',
+      'the TGSTORY01 form is not a marker')
+
 if fails:
     print('\n'.join(fails[:20]))
     if len(fails) > 20:
@@ -123,5 +146,6 @@ if fails:
     sys.exit(1)
 print('the whole paste is placed by its own markers or by its order, the failing layer is named with '
       'the rule and the line, a clean paste is clean, missing and empty layers are named, a paste it '
-      'cannot place is said rather than guessed, and the correction prompt is written for the first '
-      'failing layer alone, self-contained')
+      'cannot place is said rather than guessed, the correction prompt is written for the first '
+      'failing layer alone, self-contained, and every id form the tables write - FP01, TGSTORY01 and '
+      'design-post01 - is read as a marker')

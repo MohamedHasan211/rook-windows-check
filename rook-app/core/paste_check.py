@@ -24,7 +24,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import layers  # noqa: E402
 
 MARK_LAYER = re.compile(r'(?im)^[^\S\n]*(?:LAYER|layer)\s+(\d{1,3})\b')
-MARK_ID = re.compile(r'(?im)^[^\S\n]*[\(\[]?([A-Z]{2,6}-?\d{1,3}|[a-z]+-\d{1,3})[\)\]]?\s*[:.)-]?')
+# A marker is a layer's own id at the start of a line, then a colon. The ids in the tables are written
+# three ways: FP01 (a letter run and two digits), TGSTORY01 (a long letter run and two digits), and
+# design-post01 (words joined by hyphens). All three are markers, so the pattern reads a word that
+# ends in up to three digits and the check below keeps only the ids this table actually has - the id
+# decides, not the shape of the letters. Before this, design-post01, facebook-text-post01,
+# linkedin-post01 and TGSTORY01 were not read at all, so 97 of the 1,762 layers could never be placed
+# from a marked paste.
+MARK_ID = re.compile(r'(?im)^[^\S\n]*[\(\[]?([A-Za-z][A-Za-z-]*\d{1,3})[\)\]]?\s*[:.)-]?')
 MARK_NUM = re.compile(r'(?im)^[^\S\n]*(\d{1,3})[.)]\s')
 
 
