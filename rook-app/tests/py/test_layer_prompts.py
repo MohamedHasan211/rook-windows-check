@@ -90,7 +90,7 @@ for piece_type in ALL:
               '%s is marked thin and its prompts do not say so' % piece_type)
 lp = layer_prompts.prompts_for('LinkedIn post')
 if lp.get('ok'):
-    att = [p for p in lp['prompts'] if 'It also reads his record, and not a layer: his logged hours.' in p]
+    att = [p for p in lp['prompts'] if "It also reads the user\u2019s record, and not a layer: his logged hours." in p]
     check(len(att) == 1, 'the layer that reads his hours does not say so in its prompt: %r' % (len(att),))
 
 # ---- the candidate line is printed only where the tool produces candidates; a layer whose output
@@ -98,7 +98,7 @@ if lp.get('ok'):
 reel = layer_prompts.prompts_for('reel')
 if reel.get('ok'):
     one = [x for x in reel['prompts'] if x.startswith('LAYER 1 OF')][0]
-    check('He supplies this one. The tool proposes nothing of its own here.' in one,
+    check('The user supplies this one. The tool proposes nothing of its own here.' in one,
           'a layer whose output is one value he supplies still reads as if the tool would produce it')
     check('What it is checked against:' in one,
           'the layer he supplies does not say what it is checked against')

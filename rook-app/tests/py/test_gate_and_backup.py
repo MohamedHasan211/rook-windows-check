@@ -25,7 +25,14 @@ check(res.get('ok') is True, 'the piece route did not answer ok: ' + txt[:400])
 chk = res.get('check') or {}
 check(isinstance(chk.get('breaks'), list), 'the check did not come back with a break list: ' + txt[:400])
 check(chk.get('breaks') == [], 'a complete report page broke a rule: ' + txt[:400])
-check(isinstance(chk.get('unchecked'), list) and chk.get('unchecked'), 'the check named nothing it could not check')
+# what the check could not read is a list, and every entry says where its input comes from. A complete
+# report page can now have nothing unread at all - the picture rules do not apply to a piece with no
+# picture, and the report rule is checked - so the list is allowed to be empty; what is not allowed is
+# an unread rule that does not say where it comes from.
+check(isinstance(chk.get('unchecked'), list), 'the check did not come back with an unread list: ' + txt[:400])
+for u in chk.get('unchecked') or []:
+    check(bool(u.get('where')), 'an unread rule does not say where its input comes from: %r' % (u,))
+check(isinstance(chk.get('na'), list), 'the check did not come back with a not-applicable list')
 check(chk.get('brand_version'), 'the check came back with no brand version: ' + txt[:200])
 
 # --- 11: a reading with no platform given is filed under the piece's own platform

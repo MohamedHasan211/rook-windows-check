@@ -100,7 +100,7 @@ p = {'pid': 'pc-test', 'piece_type': TYPE, 'platform': 'facebook', 'identity': '
      'subject': 'a teaser before launch', 'answers': {}}
 mem = piece_memory.brief('02', '02-1')
 prompt = layer_prompts.prompts_for(TYPE, piece=p, memory=mem)['prompts'][7]
-check('What he has already said' in prompt, 'the prompt does not carry what he already said')
+check('What the user has already said' in prompt, 'the prompt does not carry what he already said')
 check('I trained four times so I could sleep better.' in prompt,
       'an earlier line is not in the prompt')
 check('association and not cause' in prompt, 'the prompt does not carry the limit of the comparison')

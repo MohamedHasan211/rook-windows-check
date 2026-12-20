@@ -124,7 +124,10 @@ def gate(ask):
 def out_rows(g):
     return [r for r in g['rows'] if r['check'] == 'The copy: out']
 def unread(g):
-    return [r for r in g['rows'] if 'another screen' in r['check']]
+    # the row that names the rules the gate could not read, under whatever name it carries: it moved
+    # from "another screen" to "an input the gate did not get" when the gate screen grew the inputs
+    return [r for r in g['rows'] if 'input the gate did not get' in r['check']
+            or 'another screen' in r['check']]
 g1 = gate('')
 check(not out_rows(g1), 'an unanswered closing question was refused by the gate route')
 check(bool(unread(g1)) and 'out' in unread(g1)[0]['found'],

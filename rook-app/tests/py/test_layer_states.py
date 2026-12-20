@@ -28,7 +28,7 @@ for t in MONEY:
     waiting = [x for x in r['blocking'] if x['state'] == 'waiting on him']
     check(bool(waiting), '%s carries no layer waiting on him' % t)
     if waiting:
-        check('money is his decision' in waiting[0]['why'],
+        check('money is the user\u2019s decision' in waiting[0]['why'],
               '%s does not say the money is his: %r' % (t, waiting[0]['why'][:80]))
         check(any('STATE: WAITING ON HIM' in p for p in r['prompts']),
               '%s: the waiting state is not printed in the prompt' % t)
