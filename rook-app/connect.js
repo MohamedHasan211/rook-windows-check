@@ -307,7 +307,11 @@ async function models(conn, key, opts) {
    `askStep(step)` returns the words; `save(step, text)` keeps them; `check(step, text)` says whether
    the words are usable. Nothing here retries a failure into an answer. */
 async function run(opts) {
-  const steps = (opts && opts.steps) || [];
+  /* The chain is read again before every step when a reader is given: a prompt written before the
+     step above it ran cannot carry what it produced, and carrying it is the whole point of the chain.
+     `readChain` returns the chain as it stands now, with the answers already on the record. */
+  const readChain = (opts && opts.readChain) || null;
+  const steps = readChain ? [] : ((opts && opts.steps) || []);
   /* a saved connection with no model cannot answer a step: it says so before anything is sent */
   const conn = (opts && opts.connection) || null;
   if (conn && !String(conn.model || '').trim()) {
@@ -320,11 +324,18 @@ async function run(opts) {
   const save = opts.save;
   const check = opts.check || function () { return { ok: true }; };
   const done = [];
-  for (let i = 0; i < steps.length; i++) {
-    const step = steps[i];
+  const total = readChain ? Number((opts && opts.total) || 0) : steps.length;
+  for (let i = 0; i < (readChain ? total : steps.length); i++) {
+    let step = steps[i];
+    if (readChain) {
+      const now = (await readChain()) || {};
+      const all = now.steps || [];
+      step = all[i];
+      if (!step) break;
+    }
     if (step.answer) { done.push({ id: step.id, skipped: true }); continue; }
     if (typeof opts.onStep === 'function') {
-      try { opts.onStep(step, i + 1, steps.length); } catch (e) { /* the run does not depend on it */ }
+      try { opts.onStep(step, i + 1, total || steps.length); } catch (e) { /* the run does not depend on it */ }
     }
     let text = '';
     try {

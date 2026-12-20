@@ -3579,6 +3579,58 @@ test('connection: a step already answered is passed over and is not counted as w
   }
 });
 
+test('connection: the run reads the chain again before every step, so step N carries what step N-1 wrote', async function () {
+  /* A fake provider that records exactly what each step was sent. The chain it reads grows as the
+     answers land, the way the core's chain does: a prompt for a later step carries the answers above
+     it. A run that prepared its prompts once, before anything was answered, would send empty prompts
+     and this test would fail on it. */
+  const sent = [];
+  const answers = {};
+  const names = { a: 'الزاوية', b: 'الطلب', c: 'القطعة' };
+  const order = ['a', 'b', 'c'];
+  let reads = 0;
+
+  function chainNow() {
+    reads++;
+    return { steps: order.map(function (id) {
+      const above = order.slice(0, order.indexOf(id))
+        .filter(function (k) { return answers[k]; })
+        .map(function (k) { return names[k] + ': ' + answers[k]; });
+      return { id: id, title: names[id], ready: true,
+               answer: answers[id] || '',
+               prompt: 'الخطوة ' + names[id] + '\nاللي الخطوات اللي فاتت طلّعته:\n'
+                 + (above.length ? above.join('\n') : 'مفيش حاجة لسه') };
+    }) };
+  }
+
+  const out = await connect.run({
+    readChain: chainNow,
+    total: 3,
+    askStep: async function (step) {
+      sent.push({ id: step.id, prompt: step.prompt });
+      return 'جواب ' + step.id;
+    },
+    save: function (step, text) { answers[step.id] = text; return { ok: true }; }
+  });
+
+  if (!out.ok) throw new Error('the run did not finish: ' + JSON.stringify(out));
+  if (sent.length !== 3) throw new Error('the provider was called ' + sent.length + ' times, not 3');
+  if (reads < 3) throw new Error('the chain was read ' + reads + ' times for 3 steps: the prompts were a snapshot');
+  /* the property that matters: each prompt carries the answer of the step before it, and never a blank */
+  if (!/جواب a/.test(sent[1].prompt)) {
+    throw new Error('step 2 was sent without step 1\'s answer: ' + JSON.stringify(sent[1].prompt));
+  }
+  if (!/جواب b/.test(sent[2].prompt) || !/جواب a/.test(sent[2].prompt)) {
+    throw new Error('step 3 was sent without the two answers above it: ' + JSON.stringify(sent[2].prompt));
+  }
+  if (/مفيش حاجة لسه/.test(sent[1].prompt) || /مفيش حاجة لسه/.test(sent[2].prompt)) {
+    throw new Error('a later step was told nothing above it had produced anything');
+  }
+  if (!/مفيش حاجة لسه/.test(sent[0].prompt)) {
+    throw new Error('the first step was told something above it produced something');
+  }
+});
+
 /* ---------- runner ---------- */
 (async function () {
   let bad = 0;

@@ -1252,18 +1252,19 @@ ipcMain.handle('chain:run', async function (evt, payload) {
     },
     ctx: { connection: name, model: conn.model },
     steps: steps,
+    /* the chain is read again before every step, so the prompt sent carries what the step above it
+       produced: connect.run takes the step from the fresh chain, not from this first snapshot */
+    readChain: freshChain,
+    total: steps.length,
     askStep: async function (step) {
-      const now = await freshChain();
-      const here = ((now || {}).steps || []).filter(function (x) { return x.id === step.id; })[0];
-      if (!here) throw new Error('The step ' + step.id + ' is not in the chain any more.');
-      if (!here.ready) {
+      if (!step.ready) {
         /* nothing is skipped and nothing runs on an assumption: a step whose preparation is not there
            stops the run with the chain's own sentence */
-        const e = new Error(here.blocked_line || 'This step is waiting for the one before it.');
+        const e = new Error(step.blocked_line || 'This step is waiting for the one before it.');
         e.kind = 'blocked';
         throw e;
       }
-      return connect.ask(conn, key, here.prompt, { signal: runAbort ? runAbort.signal : undefined,
+      return connect.ask(conn, key, step.prompt, { signal: runAbort ? runAbort.signal : undefined,
                                                    timeoutMs: 120000 });
     },
     check: function (step, text) {
