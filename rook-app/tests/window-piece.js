@@ -71,11 +71,14 @@ function say(line) { console.log(line); }
       " topicChoices: (document.querySelector('#startTopic') || { options: [] }).options.length," +
       " hasIdeas: !!document.querySelector('#startIdeas'), hasGo: !!document.querySelector('#startGo')," +
       " hasWayIn: !!document.querySelector('#startAimLoadKit')," +
+      " example: (document.querySelector('#startAimExample') || {}).innerText || ''," +
       " hint: (document.querySelector('#startHint') || {}).innerText || '' }; })()";
 
-    /* the card as a fresh install draws it: nothing inside Rook is a brand yet, so the card says why it
-       is closed and draws none of the four questions. This run starts in exactly that state, so it is
-       asserted here rather than stepped over. */
+    /* the card as a fresh install draws it: nothing inside Rook is a brand yet, and the card is open on
+       the four examples Rook ships with - the four questions drawn, the button live, and a line above
+       them saying they are examples and not his. It used to be closed here, which left a person with no
+       kit unable to start a post at all. This run starts in exactly that state, so it is asserted here
+       rather than stepped over. */
     /* the card draws once, says it is reading the aims, and draws again when they arrive. Reading it
        in that first moment reads a card that has not answered yet, so the settled card is waited for -
        the same assertions, on the card as it is when the screen has finished. */
@@ -83,27 +86,42 @@ function say(line) { console.log(line); }
       "(function () { var h = (document.querySelector('#startHint') || {}).innerText || '';" +
       "return /Reading the aims/.test(h) ? '' : 'settled'; })()", 30000);
     if (!settled) say('(the card still said it was reading the aims after 30s, so it is read as it stands)');
-    const closed = await app.js(readCard);
-    say('start card, no brand inside Rook: ' + JSON.stringify(closed));
-    if (!closed) {
+    const fresh = await app.js(readCard);
+    say('start card, no brand inside Rook: ' + JSON.stringify(fresh));
+    if (!fresh) {
       say('FAIL: the "Write a post" card could not be read');
       process.exit(1);
     }
-    if (closed.drawn.length || closed.hasIdeas || closed.hasGo) {
-      say('FAIL: a card with no brand inside Rook drew the questions or the buttons anyway');
+    /* a card that came back closed is the fault this block exists for: with no kit he must still be
+       able to start a post, on the examples, and the card must say they are examples */
+    if (/^Closed:/.test(String(fresh.hint || '').trim())) {
+      say('FAIL: the card came back closed with no brand inside Rook. hint: ' + fresh.hint);
       process.exit(1);
     }
-    if (!/Strategy screen/.test(closed.hint || '')) {
-      say('FAIL: the closed card does not say where the brand is brought in. hint: ' + closed.hint);
+    const missing = ['startPlatform', 'startType', 'startAim', 'startTopic']
+      .filter(function (i) { return fresh.drawn.indexOf(i) < 0; });
+    if (fresh.drawn.length !== 4 || missing.length) {
+      say('FAIL: the open card is missing a question with no brand inside Rook: ' +
+        JSON.stringify({ drawn: fresh.drawn, missing: missing }));
       process.exit(1);
     }
-    const shot0 = await shootCard(out.replace(/piece/, 'start-closed'), 'the closed Write a post card');
+    if (!fresh.hasIdeas || !fresh.hasGo) {
+      say('FAIL: the open card drew no ideas or no button with no brand inside Rook: ' +
+        JSON.stringify({ hasIdeas: fresh.hasIdeas, hasGo: fresh.hasGo }));
+      process.exit(1);
+    }
+    if (!/example/i.test(String(fresh.example || ''))) {
+      say('FAIL: the card does not say the rows it offers are examples. its line: ' + fresh.example);
+      process.exit(1);
+    }
+    const shot0 = await shootCard(out.replace(/piece/, 'start-examples'),
+      'the open Write a post card, on the examples Rook ships with');
     if (!shot0) {
-      say('FAIL: the closed Write a post card could not be captured');
+      say('FAIL: the open Write a post card could not be captured');
       process.exit(1);
     }
 
-    /* the way in. The closed card is words only: it names the screen the brand comes in on, and the
+    /* the way in. The card's own line names the screen the brand comes in on, and the
        door there is a native folder picker a script cannot press. So the screen it names is checked
        for its door, and the folder is handed in on the Record screen's kit card, which takes a typed
        folder. The brand itself is the seed folder that ships inside the package. */
@@ -129,11 +147,11 @@ function say(line) { console.log(line); }
       "(function () { const c = document.querySelector('#strategyImport');" +
       "return c && document.querySelector('#importKit') ? 'there' : ''; })()", 30000);
     if (!door) {
-      say('FAIL: the screen the closed card names has no card to bring a brand in');
+      say('FAIL: the screen the card names has no card to bring a brand in');
       say(String(await app.js('(document.body && document.body.innerText || "").slice(-1200)')));
       process.exit(1);
     }
-    say('the Strategy screen has the door the closed card names');
+    say('the Strategy screen has the door the card names');
     const toRecord = await app.js(navTo('Record'));
     say('to the Record screen: ' + toRecord);
     if (toRecord !== 'clicked') {
@@ -176,7 +194,7 @@ function say(line) { console.log(line); }
     }
 
     /* back to the Piece screen: with a brand inside Rook the card is open, the four questions and the
-       buttons, which is what the closed card said would happen */
+       buttons, which is what the card promised with no brand inside Rook */
     const backToPiece = await app.js(navTo('Piece'));
     say('back to Piece: ' + backToPiece);
     if (backToPiece !== 'clicked') {
