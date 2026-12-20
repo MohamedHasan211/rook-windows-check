@@ -165,6 +165,15 @@ check(out.get('ok') is True, 'the renderer did not draw the values: %r' % (out,)
 check(out.get('plan', {}).get('width') == 1080 and out['plan'].get('height') == 1920,
       'the image is not at the platform size: %r' % (out.get('plan'),))
 
+# ---- a line wider than the frame is broken before it is drawn, and every line sits inside the frame
+long_one = design.render(fresh, None, 'سطر طويل جدا ' * 6, '/tmp/rook-chain-test-long.svg')
+check(long_one.get('ok') is True, 'a long line was not drawn: %r' % (long_one,))
+spots = long_one['plan']['positions']
+check(len(spots) > 1, 'a line wider than the frame was not broken: %r' % (spots,))
+for q in spots:
+    check(0 < q['x'] <= 1080 and q['max_width'] > 0, 'a line sits outside the frame: %r' % (q,))
+    check(q['y'] >= 0, 'a line sits above the top of the image: %r' % (q,))
+
 # ---- a font or a colour the kit does not have is named, not substituted
 kit = {'fonts': [{'family': 'Cairo'}], 'colors': {'bg': '#0B0B0F', 'text': '#FFFFFF'}}
 piece_state.answer(fresh, 'type', 'family: Helvetica\nweight: 700\nsize: 64')

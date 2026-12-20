@@ -117,6 +117,8 @@ def plan(piece, brand, width, height):
         'size': v.get('size') or '',
         'leading': v.get('leading') or '',
         'align': v.get('align') or 'right',
+        'safe_top': v.get('safe_top') or '',
+        'safe_bottom': v.get('safe_bottom') or '',
         'order': v.get('order') or '',
         'lines': v.get('lines') or '',
     }
@@ -124,6 +126,56 @@ def plan(piece, brand, width, height):
 
 def _esc(x):
     return (str(x or '').replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;'))
+
+
+
+def _positions(p, text):
+    """Where each line sits and how wide it may be: numbers the renderer draws, so the same renderer
+    serves every piece and only these numbers change."""
+    rows = [x for x in str(text or '').split('\n') if x.strip()]
+    try:
+        lead = int(re.sub(r'[^0-9]', '', str(p.get('leading'))) or 0)
+    except Exception:  # noqa: BLE001
+        lead = 0
+    if not lead:
+        try:
+            lead = int(re.sub(r'[^0-9]', '', str(p.get('size'))) or 64) + 24
+        except Exception:  # noqa: BLE001
+            lead = 88
+    try:
+        top = int(re.sub(r'[^0-9]', '', str(p.get('safe_top'))) or 160)
+    except Exception:  # noqa: BLE001
+        top = 160
+    side = 80
+    # a line wider than the frame is wrapped before it is drawn, so nothing runs off the edge
+    try:
+        size = int(re.sub(r'[^0-9]', '', str(p.get('size'))) or 64)
+    except Exception:  # noqa: BLE001
+        size = 64
+    per = max(1, int((p['width'] - 2 * side) / max(1.0, size * 0.56)))
+    wrapped = []
+    for row in rows:
+        if len(row) <= per:
+            wrapped.append(row)
+            continue
+        words, line = row.split(' '), ''
+        for w in words:
+            if not line:
+                line = w
+            elif len(line) + 1 + len(w) <= per:
+                line = line + ' ' + w
+            else:
+                wrapped.append(line)
+                line = w
+        if line:
+            wrapped.append(line)
+    out = []
+    for i, row in enumerate(wrapped):
+        out.append({'line': row, 'y': top + i * lead,
+                    'x': p['width'] - side
+                    if str(p.get('align', 'right')).lower() in ('end', 'right') else side,
+                    'max_width': p['width'] - 2 * side})
+    return out
 
 
 def svg(p, piece_text=''):
@@ -141,16 +193,18 @@ def svg(p, piece_text=''):
     except Exception:  # noqa: BLE001
         lead = size + 24
     rows = [x for x in str(piece_text or p['lines'] or '').split('\n') if x.strip()]
+    pos = p.get('positions') or _positions(p, piece_text or p['lines'])
     anchor = {'right': 'end', 'left': 'start'}.get(str(p['align']).lower(), 'middle')
     x = w - 80 if anchor == 'end' else (80 if anchor == 'start' else w // 2)
     body = []
-    y = 160
-    for row in rows[:24]:
+    # the wrapped lines are what is drawn: a line that did not fit is broken before it reaches here
+    draw = [q['line'] for q in pos] if pos else rows
+    for i, row in enumerate(draw[:24]):
+        at = pos[i] if i < len(pos) else {'x': x, 'y': 160 + i * lead}
         body.append('<text x="%d" y="%d" font-family="%s" font-weight="%s" font-size="%d" '
                     'fill="%s" text-anchor="%s">%s</text>'
-                    % (x, y, _esc(p['family']), _esc(p['weight']), size,
+                    % (at['x'], at['y'], _esc(p['family']), _esc(p['weight']), size,
                        _esc(p['text']), anchor, _esc(row)))
-        y += lead
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">'
             '<rect width="%d" height="%d" fill="%s"/>%s</svg>'
             % (w, h, w, h, w, h, _esc(p['background']), ''.join(body)))
@@ -162,6 +216,8 @@ def render(piece, brand, piece_text, out_path):
     if gone:
         return {'ok': False, 'why': '؛ '.join(gone), 'missing': gone}
     spec = plan(piece, brand, 1080, 1920)
+    spec['lines'] = str(piece_text or '')
+    spec['positions'] = _positions(spec, spec['lines'])
     data = svg(spec, piece_text)
     try:
         d = os.path.dirname(out_path)
