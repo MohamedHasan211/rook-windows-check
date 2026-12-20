@@ -1,0 +1,364 @@
+{
+ "id": "x",
+ "order": 8,
+ "name": "X",
+ "distribution": "Follower feed and recommendation",
+ "strongest": "Short text",
+ "hours": 3,
+ "targeting": "Keywords and similar accounts",
+ "first_job": "News and public replies",
+ "book": "Ch 235, Diagram 2 (Platform profile matrix)",
+ "ratios": "The book's four defaults: 16 to 9 (1920 by 1080, horizontal), 9 to 16 (1080 by 1920, vertical), 1 to 1 (1080 by 1080, square), 4 to 5 (1080 by 1350, portrait). Ch 171 section 2: each platform publishes its own current specification in its help pages, and those pages override these defaults.",
+ "checked": "2026-12-16",
+ "platform_page": "https://help.x.com/en/using-x/types-of-posts",
+ "book_name": "",
+ "name_note": "",
+ "fields": {
+  "caption_char_limit": {
+   "label": "Caption or post character limit",
+   "value": "280 characters; 25,000 for longer posts",
+   "source": "https://help.x.com/en/using-x/types-of-posts",
+   "checked": "2026-12-16",
+   "quote": "A post that extends beyond the typical 280 character limit. Longer posts can have up to 25,000 characters",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/types-of-posts",
+     "checked": "2026-12-16",
+     "quote": "A post that extends beyond the typical 280 character limit. Longer posts can have up to 25,000 characters"
+    },
+    {
+     "url": "https://help.x.com/en/using-x/types-of-posts",
+     "checked": "2026-12-16",
+     "quote": "Longer posts are a feature of X Premium and the Plus, Premium, Super, and Ultra plans on The X Subscription, and require a subscription to create."
+    }
+   ],
+   "note": "280 is the standard limit; 25,000 is the longer-post ceiling for subscribers. The Help Center does not restate 280 as a number in this article but calls it 'the typical 280 character limit'.",
+   "flags": [
+    "premium only"
+   ]
+  },
+  "caption_recommended_length": {
+   "label": "Recommended caption length",
+   "value": null,
+   "source": "https://help.x.com/en/using-x/types-of-posts",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/types-of-posts",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "No recommended length published.",
+   "flags": []
+  },
+  "image_aspect_ratio": {
+   "label": "Image ratio",
+   "value": null,
+   "source": "https://help.x.com/en/using-x/x-videos",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/x-videos",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "No image aspect ratio published in the Help Center pages read.",
+   "flags": []
+  },
+  "image_pixel_dimensions": {
+   "label": "Image pixel size",
+   "value": null,
+   "source": "https://help.x.com/en/using-x/x-videos",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/x-videos",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "Not published.",
+   "flags": []
+  },
+  "video_max_duration": {
+   "label": "Longest run time",
+   "value": "140 seconds standard; 4 hours with a paid subscription",
+   "source": "https://help.x.com/en/using-x/x-videos",
+   "checked": "2026-12-16",
+   "quote": "If you aren't subscribed to X Premium ... you can still upload videos up to 140 seconds long with a maximum file size of 512MB.",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/x-videos",
+     "checked": "2026-12-16",
+     "quote": "If you aren't subscribed to X Premium ... you can still upload videos up to 140 seconds long with a maximum file size of 512MB."
+    },
+    {
+     "url": "https://help.x.com/en/using-x/premium-longer-videos",
+     "checked": "2026-12-16",
+     "quote": "Subscribers can upload videos up to 4 hours long (1080p) on x.com and X for iOS. Subscribers can upload videos up to 10 minutes long on Android."
+    }
+   ],
+   "note": "Two official pages agree on the 140-second standard limit. The Premium ceiling is 4 hours on web and iOS, 10 minutes on Android.",
+   "flags": [
+    "premium only"
+   ]
+  },
+  "video_max_file_size": {
+   "label": "Maximum file size",
+   "value": "512 MB standard; 16 GB with a paid subscription",
+   "source": "https://help.x.com/en/using-x/x-videos",
+   "checked": "2026-12-16",
+   "quote": "up to 140 seconds long with a maximum file size of 512MB",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/x-videos",
+     "checked": "2026-12-16",
+     "quote": "up to 140 seconds long with a maximum file size of 512MB"
+    },
+    {
+     "url": "https://help.x.com/en/using-x/premium-longer-videos",
+     "checked": "2026-12-16",
+     "quote": "Videos shorter than 4 hours (1080p) should not exceed 16GB file size."
+    }
+   ],
+   "note": "",
+   "flags": []
+  },
+  "video_aspect_ratio": {
+   "label": "Video ratio",
+   "value": null,
+   "source": "https://help.x.com/en/using-x/x-videos",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/x-videos",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "Not published. Premium longer videos are specified at 1080p, and 720p above 2 hours, but no aspect ratio is stated.",
+   "flags": [
+    "premium only"
+   ]
+  },
+  "carousel_max_items": {
+   "label": "Most items in one post",
+   "value": "Not applicable",
+   "source": "https://help.x.com/en/using-x/types-of-posts",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/types-of-posts",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "X has no carousel format. Multiple images can be attached to one post, but the per-post image count was not confirmed on an official page in this pass.",
+   "flags": [
+    "one page only"
+   ]
+  },
+  "story_max_duration_per_frame": {
+   "label": "Longest run time per story frame",
+   "value": "Not applicable",
+   "source": "https://help.x.com/en/using-x/types-of-posts",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/types-of-posts",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "X has no story or ephemeral post format.",
+   "flags": []
+  },
+  "story_frame_count_guidance": {
+   "label": "Story frame count",
+   "value": "Not applicable",
+   "source": "https://help.x.com/en/using-x/types-of-posts",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/types-of-posts",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "",
+   "flags": []
+  },
+  "story_link_sticker": {
+   "label": "A link or sticker on a story",
+   "value": "Not applicable",
+   "source": "https://help.x.com/en/using-x/types-of-posts",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/types-of-posts",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "",
+   "flags": []
+  },
+  "hashtag_guidance": {
+   "label": "Hashtags",
+   "value": null,
+   "source": "https://help.x.com/en/using-x/types-of-posts",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/types-of-posts",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "No hashtag count or recommended-number guidance on the pages read.",
+   "flags": []
+  }
+ },
+ "types": [
+  {
+   "id": "post",
+   "name": "Post",
+   "specs": "Text, photos, a GIF and/or video; 280 characters typical.",
+   "source": "https://help.x.com/en/using-x/types-of-posts",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/types-of-posts",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": true,
+   "book_rank": 1,
+   "book_name": "Post"
+  },
+  {
+   "id": "longer_post",
+   "name": "Longer post",
+   "specs": "Up to 25,000 characters; paid subscription required; mentions after the first 280 characters are not notified.",
+   "source": "https://help.x.com/en/using-x/types-of-posts",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/types-of-posts",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "reply",
+   "name": "Reply",
+   "specs": "Response to another post. No separate character limit published.",
+   "source": "https://help.x.com/en/using-x/types-of-posts",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/types-of-posts",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "quote_post",
+   "name": "Quote post",
+   "specs": "Another person's post with your own comment added. No separate limit published.",
+   "source": "https://help.x.com/en/using-x/types-of-posts",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/types-of-posts",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "repost",
+   "name": "Repost",
+   "specs": "No original content. No specs apply.",
+   "source": "https://help.x.com/en/using-x/types-of-posts",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/types-of-posts",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "video_post",
+   "name": "Video post",
+   "specs": "140 s / 512 MB standard; 4 h / 16 GB with a paid plan (1080p, 720p above 2 h).",
+   "source": "https://help.x.com/en/using-x/x-videos",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/x-videos",
+     "checked": "2026-12-16",
+     "quote": ""
+    },
+    {
+     "url": "https://help.x.com/en/using-x/premium-longer-videos",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "reel",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "article",
+   "name": "Article",
+   "specs": "Long-form publishing with images, video, GIFs, posts and links, plus headings and lists. Paid plans and businesses only. No character limit published.",
+   "source": "https://help.x.com/en/using-x/articles",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://help.x.com/en/using-x/articles",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": false,
+   "book_rank": null
+  }
+ ],
+ "types_checked": "2026-12-16",
+ "types_source": "social-platform-publishing-specs-2026-12-16-0d3f50b9.json",
+ "spec_read": "2026-12-16",
+ "spec_source": "social-platform-publishing-specs-2026-12-16-0d3f50b9.json"
+}

@@ -1,0 +1,871 @@
+{
+ "file_version": "v0.4",
+ "built": "2026-12-16",
+ "piece_type": "YouTube video",
+ "platform": "",
+ "platform_name_in_research": "Video",
+ "definition": "A layer takes one decision no other layer takes; carries a sourced rule (book, named external source with URL and date, or tool rule with reason); produces an output that can pass or fail.",
+ "function_vocabulary": {
+  "SET": "fix an input the other layers read",
+  "PULL": "stop the viewer and promise something",
+  "BUILD": "confirm and extend what the pull promised",
+  "DRAW": "make the viewer read or watch what matters underneath",
+  "PROVE": "give the evidence for the claim",
+  "PAY OFF": "close the gap the pull opened",
+  "ASK": "ask for the one next step",
+  "FRAME": "hold the elements in the kit's box",
+  "MAKE": "produce the material",
+  "SHIP": "put it out under the right label and time",
+  "MEASURE": "read the result against a pass mark set earlier"
+ },
+ "layers": [
+  {
+   "id": "YTV01",
+   "name": "Pillar",
+   "ingredient": "pillar",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "One pillar fixes what the video is about.",
+   "prompt": {
+    "role": "Which of his pillars does this piece serve?",
+    "may_read": [],
+    "rule": "Exactly one pillar from the strategy statement.",
+    "source": "MFM ch152 s6; ch153 s2",
+    "basis": "book",
+    "output_shape": "Pillar id.",
+    "candidates": "His pillars. Ceiling: all.",
+    "judged_by": {
+     "machine": "Pillar exists in his record; one only.",
+     "human": "None."
+    },
+    "sent_back_by": "Two pillars; not in the record."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV02",
+   "name": "Destination",
+   "ingredient": "destination",
+   "hired_role": "Community manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A YouTube video is found after the fact by search and suggestion, so the title and the first seconds carry the discovery.",
+   "prompt": {
+    "role": "Channel home, Shorts shelf, or the community tab?",
+    "may_read": [
+     "Pillar"
+    ],
+    "rule": "One surface per piece. A long video sits on the channel home and is found by search and suggested; a Short sits on the Shorts shelf; a community post sits in the tab and reaches subscribers. The surface decides the length and the title.",
+    "source": "MFM ch235 s4; ch156 step 9",
+    "basis": "book",
+    "output_shape": "Destination pick.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Pick made.",
+     "human": "Whether it is the right surface."
+    },
+    "sent_back_by": "No destination named."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV03",
+   "name": "Goal",
+   "ingredient": "goal",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "One action, stated in the script and repeated in the description.",
+   "prompt": {
+    "role": "What should the viewer do next?",
+    "may_read": [
+     "Pillar",
+     "Destination"
+    ],
+    "rule": "One action, taken after watching or from the description.",
+    "source": "MFM ch130 s6; ch173 s8",
+    "basis": "book",
+    "output_shape": "One sentence.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "One action; number traced to his record.",
+     "human": "None."
+    },
+    "sent_back_by": "Two actions; a number with no source."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV04",
+   "name": "Reader",
+   "ingredient": "reader",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A viewer who searched for a phrase or was suggested the video, and gives it seconds to earn minutes.",
+   "prompt": {
+    "role": "Who is it for, in what moment, how aware?",
+    "may_read": [
+     "Pillar",
+     "Goal",
+     "Destination"
+    ],
+    "rule": "One reader, by situation not age band, with awareness level. Evidence or 'unknown'.",
+    "source": "MFM ch136 steps 2, 3, 5; ch165 step 2",
+    "basis": "book",
+    "output_shape": "One line.",
+    "candidates": "Up to 3 saved readers. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "One reader; unknowns marked.",
+     "human": "Whether it is the right reader."
+    },
+    "sent_back_by": "Two readers; an unevidenced descriptor."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV05",
+   "name": "Platform",
+   "ingredient": "platform",
+   "hired_role": "Social media manager",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "12 hours or 256 GB; 15 minutes until verified; title 100; description 5,000; 16:9 at 1920x1080.",
+   "prompt": {
+    "role": "What does YouTube publish about video?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Destination"
+    ],
+    "rule": "Max 12 hours or 256 GB, whichever is less; 15 minutes until the account is verified. Title 100 characters; description 5,000. 16:9 recommended at 1920x1080 and above.",
+    "source": "MFM ch171 step 2; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "Pick plus spec table; unpublished values print 'unknown'.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Each spec has a source URL and read date, or the word unknown.",
+     "human": "Whether the platform changed since the read date."
+    },
+    "sent_back_by": "A spec with no date; an ad-guide figure used as an organic rule."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV06",
+   "name": "Language",
+   "ingredient": "language",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Spoken language is the main carrier; on-screen text is read in its own direction.",
+   "prompt": {
+    "role": "Which language, and which register?",
+    "may_read": [
+     "Reader",
+     "Platform"
+    ],
+    "rule": "One language. Arabic is written or spoken in the target variety, not translated from English; dialect or Modern Standard is named once. Mixed-direction lines are checked on the real output.",
+    "source": "MFM ch140 steps 1, 6; ch142 s6; https://www.w3.org/International/articles/inline-bidi-markup/",
+    "basis": "book + external",
+    "output_shape": "Language pick.",
+    "candidates": "Pick list.",
+    "judged_by": {
+     "machine": "Script per text unit; bidi marks flagged.",
+     "human": "Whether the dialect reads natural. A native reader."
+    },
+    "sent_back_by": "A text unit in another script."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV07",
+   "name": "Tone",
+   "ingredient": "tone",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Tone is heard in the voice across minutes, so a register that irritates in ten seconds fails in ten minutes.",
+   "prompt": {
+    "role": "Which tone-map row applies?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language"
+    ],
+    "rule": "One row from the kit. Arabic: dialect for warm updates, Modern Standard for formal ones; mixed registers look careless.",
+    "source": "MFM ch83 steps 6, 7; ch140 step 3; ch237 s7",
+    "basis": "book",
+    "output_shape": "Row id with his two sample lines.",
+    "candidates": "Up to 3 rows. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Row exists in the kit; banned words and sentence cap checked.",
+     "human": "Whether the lines sound like the row."
+    },
+    "sent_back_by": "Banned word; over the sentence cap."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV08",
+   "name": "Promise",
+   "ingredient": "promise",
+   "hired_role": "Creative director",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Spoken early and shown before the middle; the description repeats it in the buyer's words.",
+   "prompt": {
+    "role": "What single thing does it promise?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Tone"
+    ],
+    "rule": "One promise, provable from his own evidence and keepable.",
+    "source": "MFM ch130 s3, step 5",
+    "basis": "book",
+    "output_shape": "One sentence plus evidence row.",
+    "candidates": "Up to 6 from his records (book: three to six).",
+    "judged_by": {
+     "machine": "One promise; evidence row present.",
+     "human": "Whether it is the best promise."
+    },
+    "sent_back_by": "Two promises; no evidence row."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV09",
+   "name": "Arc",
+   "ingredient": "arc",
+   "hired_role": "Content strategist",
+   "decided_by": "tool proposes",
+   "kind": "mixed",
+   "function": "SET",
+   "conditional": "Naming functions and mapping them onto this type's parts is mine.",
+   "preparation": "The arc sets the shape of the cut, with the promise inside the first seconds and the payoff before the middle.",
+   "prompt": {
+    "role": "In what order do the parts do their jobs?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Promise"
+    ],
+    "rule": "The awareness level allows certain skeletons: story, turn, proof; problem, cost, fix; before, after, bridge; question ladder; offer first. His reader's real question order beats a skeleton.",
+    "source": "MFM ch136 Diagram 3; ch138 s4, step 3; ch130 s6",
+    "basis": "book",
+    "output_shape": "Arc id plus a table: each part, its function, its position or 'omitted'.",
+    "candidates": "1 proposal plus 1 alternative. Ceiling 2 (tool rule).",
+    "judged_by": {
+     "machine": "Arc allowed for the awareness level; every part has a function or 'omitted'.",
+     "human": "Whether his reader's questions come in that order."
+    },
+    "sent_back_by": "Finished piece orders its parts differently from the arc."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "YTV10",
+   "name": "Search demand",
+   "ingredient": "search_demand",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A YouTube video is found by search and suggestion long after it is published, so the phrase is decided before the script.",
+   "prompt": {
+    "role": "Will the buyer search for this?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Destination"
+    ],
+    "rule": "If the buyer will search, find the phrase in Google Trends and Search Console and write the title in those words. If not, plan for the feed and the thumbnail.",
+    "source": "MFM ch156 step 3; ch62049 match map",
+    "basis": "book",
+    "output_shape": "The phrase, its evidence, and one of two paths.",
+    "candidates": "1 phrase.",
+    "judged_by": {
+     "machine": "Phrase has a record; path chosen.",
+     "human": "Whether the phrase is what they type."
+    },
+    "sent_back_by": "A title in his words only."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV11",
+   "name": "Doubt",
+   "ingredient": "doubt",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "judgement",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "A long video asks for minutes, so the doubt has to be one the viewer already has.",
+   "prompt": {
+    "role": "What is the buyer's doubt, in one sentence?",
+    "may_read": [
+     "Reader",
+     "Search demand"
+    ],
+    "rule": "The doubt in the buyer's words, or 'unknown' and the video waits.",
+    "source": "MFM ch156 steps 1, 2",
+    "basis": "book",
+    "output_shape": "One sentence.",
+    "candidates": "0 from the tool.",
+    "judged_by": {
+     "machine": "One sentence; traceable to a reader record.",
+     "human": "Whether it is the real doubt."
+    },
+    "sent_back_by": "Two doubts."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV12",
+   "name": "Hook shape",
+   "ingredient": "hook_shape",
+   "hired_role": "Creative director",
+   "decided_by": "tool decides",
+   "kind": "mixed",
+   "function": "PULL",
+   "conditional": "Using the book's shapes for this type is mine; the tool deciding the hook is his instruction.",
+   "preparation": "The first seconds are the pull; the shape names what it does before the viewer decides.",
+   "prompt": {
+    "role": "What shape does the opening take?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language",
+     "Tone",
+     "Promise",
+     "Arc"
+    ],
+    "rule": "One of six shapes, written for the first spoken line, the first picture and the thumbnail together. No logo, no greeting.",
+    "source": "MFM ch173 s2; ch136 Diagram 3; ch237 s3",
+    "basis": "book + tool rule",
+    "output_shape": "Six shapes with reasons; one chosen.",
+    "candidates": "6, one chosen.",
+    "judged_by": {
+     "machine": "A shape is recorded and its reason printed.",
+     "human": "Whether the opening has the shape; stranger test."
+    },
+    "sent_back_by": "The opening fails the stranger test; the pay-off never comes."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "YTV13",
+   "name": "Script",
+   "ingredient": "script",
+   "hired_role": "Scriptwriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "function": "BUILD",
+   "conditional": null,
+   "preparation": "A long video is watched in a player with a scrub bar, so the structure has to survive skipping forward.",
+   "prompt": {
+    "role": "What is said, in what order, and how long?",
+    "may_read": [
+     "Doubt",
+     "Promise",
+     "Arc",
+     "Language",
+     "Tone",
+     "Hook shape"
+    ],
+    "rule": "Two-column script: seen and heard. Write for the ear. The hook and the next step are written word for word. Length from the words over his speaking rate.",
+    "source": "MFM ch156 step 4; ch168 steps 1 to 3",
+    "basis": "book",
+    "output_shape": "Two-column script with a timed read.",
+    "candidates": "His text.",
+    "judged_by": {
+     "machine": "Words-per-second arithmetic.",
+     "human": "Whether it sounds spoken."
+    },
+    "sent_back_by": "Written prose read aloud."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV14",
+   "name": "Shot list",
+   "ingredient": "shot_list",
+   "hired_role": "Producer",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "MAKE",
+   "conditional": null,
+   "preparation": "Shot in one batch, so the list decides how many setups the day holds.",
+   "prompt": {
+    "role": "What is filmed, in what order, on the day?",
+    "may_read": [
+     "Script"
+    ],
+    "rule": "One setup per scene, grouped by place; b-roll; room tone; picture-off test before leaving.",
+    "source": "MFM ch156 step 7, s5",
+    "basis": "book",
+    "output_shape": "List per setup with shots and takes.",
+    "candidates": "His list.",
+    "judged_by": {
+     "machine": "Every beat has a shot.",
+     "human": "Whether coverage is enough."
+    },
+    "sent_back_by": "A beat with no shot."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV15",
+   "name": "Set and light",
+   "ingredient": "set_light",
+   "hired_role": "Photographer",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "MAKE",
+   "conditional": null,
+   "preparation": "A 16:9 frame watched on a screen shows the room, so the background is part of the message.",
+   "prompt": {
+    "role": "Where is it filmed and with what light?",
+    "may_read": [
+     "Shot list"
+    ],
+    "rule": "One light kind; window light used deliberately; a background that says where he is; one setup across a series.",
+    "source": "MFM ch156 s5; ch163 steps 4 to 6",
+    "basis": "book",
+    "output_shape": "Photo of the setup plus the light kind.",
+    "candidates": "His set.",
+    "judged_by": {
+     "machine": "One light kind.",
+     "human": "Whether the frame reads."
+    },
+    "sent_back_by": "Mixed colour temperatures."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV16",
+   "name": "Sound",
+   "ingredient": "sound",
+   "hired_role": "Producer",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "MAKE",
+   "conditional": null,
+   "preparation": "A long video is listened to for minutes, so noise that passes in a short clip becomes tiring.",
+   "prompt": {
+    "role": "What is heard, and is it clean?",
+    "may_read": [
+     "Set and light"
+    ],
+    "rule": "Record room tone; test the microphone; remove room noise rather than covering it.",
+    "source": "MFM ch156 s6, step 7",
+    "basis": "book",
+    "output_shape": "Test take plus room tone.",
+    "candidates": "His recordings.",
+    "judged_by": {
+     "machine": "Levels in range; no clipping.",
+     "human": "Whether the voice is pleasant."
+    },
+    "sent_back_by": "Clipping."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV17",
+   "name": "Music",
+   "ingredient": "music",
+   "hired_role": "Producer",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Music under a long video is heard for minutes and is claimed automatically, so the licence is checked first.",
+   "prompt": {
+    "role": "Is there music, and is it licensed?",
+    "may_read": [
+     "Sound"
+    ],
+    "rule": "A licence for every track in writing, covering platform and duration.",
+    "source": "MFM ch156 step 8, s9; ch167 s4",
+    "basis": "book",
+    "output_shape": "Track, licence reference, file path.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "Licence record present.",
+     "human": "Whether the track fits."
+    },
+    "sent_back_by": "A track with no licence."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV18",
+   "name": "Edit",
+   "ingredient": "edit",
+   "hired_role": "Editor",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "MAKE",
+   "conditional": null,
+   "preparation": "The cut is what the player shows, and the first seconds decide whether the rest is watched.",
+   "prompt": {
+    "role": "How is it cut?",
+    "may_read": [
+     "Script",
+     "Shot list",
+     "Music"
+    ],
+    "rule": "Cut to the shape in the arc; cut anything outside the one idea; keep the promise inside the first seconds.",
+    "source": "MFM ch156 s6, step 7",
+    "basis": "book",
+    "output_shape": "Timeline plus export.",
+    "candidates": "1 cut.",
+    "judged_by": {
+     "machine": "Beats present in arc order.",
+     "human": "Whether the pace holds."
+    },
+    "sent_back_by": "An extra idea left in."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV19",
+   "name": "Captions",
+   "ingredient": "captions",
+   "hired_role": "Editor",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "A long video is often watched muted in a public place, so the captions carry the words.",
+   "prompt": {
+    "role": "Are the words on screen and correct?",
+    "may_read": [
+     "Language",
+     "Edit"
+    ],
+    "rule": "A caption track, corrected word by word, in the spoken variety.",
+    "source": "MFM ch156 s6; https://www.w3.org/WAI/WCAG22/Understanding/captions-prerecorded.html",
+    "basis": "book + external",
+    "output_shape": "Caption track plus three frame screenshots.",
+    "candidates": "1 track.",
+    "judged_by": {
+     "machine": "Word-for-word match.",
+     "human": "Whether they read naturally."
+    },
+    "sent_back_by": "Uncorrected auto-captions."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV20",
+   "name": "Thumbnail",
+   "ingredient": "thumbnail",
+   "hired_role": "Designer",
+   "decided_by": "he",
+   "kind": "mixed",
+   "function": "FRAME",
+   "conditional": null,
+   "preparation": "The thumbnail is what the search result and the suggested shelf show, at small size.",
+   "prompt": {
+    "role": "What single frame stands for the video?",
+    "may_read": [
+     "Promise",
+     "Edit",
+     "Search demand"
+    ],
+    "rule": "Readable at small size; one subject; a few words at most; the same treatment across the channel.",
+    "source": "MFM ch156 step 9, s7; ch176 step 1",
+    "basis": "book",
+    "output_shape": "Frame pick plus a small-size preview.",
+    "candidates": "Up to 3.",
+    "judged_by": {
+     "machine": "Readable at small size.",
+     "human": "Whether it earns the click."
+    },
+    "sent_back_by": "Unreadable at small size."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV21",
+   "name": "Title and description",
+   "ingredient": "title_description",
+   "hired_role": "Copywriter",
+   "decided_by": "he writes",
+   "kind": "mixed",
+   "function": "BUILD",
+   "conditional": null,
+   "preparation": "The title and description are what search reads, so they carry the phrase the buyer typed.",
+   "prompt": {
+    "role": "What does the title say, and what is in the description?",
+    "may_read": [
+     "Search demand",
+     "Thumbnail",
+     "Language",
+     "Tone"
+    ],
+    "rule": "Title up to 100 characters in the buyer's words; description up to 5,000 characters with the tagged address and the chapters. No claim outside the ledger.",
+    "source": "MFM ch156 step 9; ch62049; platform spec research, official platform pages, read 2026-12-16 (not re-read by me)",
+    "basis": "book + platform docs",
+    "output_shape": "His title and description.",
+    "candidates": "0.",
+    "judged_by": {
+     "machine": "Title under 100; description under 5,000; phrase present.",
+     "human": "Whether the title earns the click."
+    },
+    "sent_back_by": "A title with no phrase."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV22",
+   "name": "People in frame",
+   "ingredient": "people",
+   "hired_role": "Producer",
+   "decided_by": "he",
+   "kind": "check",
+   "function": "SET",
+   "conditional": "only when a person appears",
+   "preparation": "A long video of a person is clipped, embedded and reused, so the release covers reuse.",
+   "prompt": {
+    "role": "Who appears, and have they agreed?",
+    "may_read": [
+     "Script"
+    ],
+    "rule": "Written consent for each person on camera in a YouTube video, covering reuse in clips and embeds.",
+    "source": "MFM ch167 s4; ch156 step 8",
+    "basis": "book",
+    "output_shape": "List with consent status.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "Consent for each person.",
+     "human": "Whether it holds locally."
+    },
+    "sent_back_by": "A person with no consent."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV23",
+   "name": "Effort plan",
+   "ingredient": "effort",
+   "hired_role": "Producer",
+   "decided_by": "tool proposes",
+   "kind": "check",
+   "function": "SET",
+   "conditional": null,
+   "preparation": "Hours for search work, script, shoot, edit, captions and thumbnail.",
+   "prompt": {
+    "role": "Can he make it in the hours he has?",
+    "may_read": [
+     "Script",
+     "Shot list",
+     "Edit",
+     "Thumbnail"
+    ],
+    "rule": "Three-point estimate (optimistic + 4 x likely + pessimistic) / 6 per piece of work, with a reserve, against his logged hours. Reject the plan if it needs more.",
+    "source": "MFM ch153 s4, s5; ch156 s4",
+    "basis": "book",
+    "output_shape": "Hours estimate and hours available.",
+    "candidates": "1 plan.",
+    "judged_by": {
+     "machine": "Arithmetic against his logged hours.",
+     "human": "None."
+    },
+    "sent_back_by": "Estimate over his hours."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "both"
+  },
+  {
+   "id": "YTV24",
+   "name": "Slot",
+   "ingredient": "slot",
+   "hired_role": "Social media manager",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "One date and time; the reading is taken at seven days and again at 28.",
+   "prompt": {
+    "role": "When does it go out?",
+    "may_read": [
+     "Platform",
+     "Effort plan"
+    ],
+    "rule": "Exact slot with the time zone named. No same-hour collision. Cadence from capacity. Lunar-calendar events by period name only.",
+    "source": "MFM ch153 s2, s4, s8; ch238 steps 2, 6",
+    "basis": "book",
+    "output_shape": "Date, time, zone.",
+    "candidates": "Up to 3 free slots. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Collision; cadence against capacity.",
+     "human": "None."
+    },
+    "sent_back_by": "Collision."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV25",
+   "name": "Result link",
+   "ingredient": "result_link",
+   "hired_role": "Analyst",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": null,
+   "preparation": "A tagged address in the description, a code said aloud, or the source-of-customer question.",
+   "prompt": {
+    "role": "How will a result be tied to this piece?",
+    "may_read": [
+     "Goal"
+    ],
+    "rule": "One countable link: a code, a message, a tagged address, or the source-of-customer question. Views are not a result.",
+    "source": "MFM ch173 s8; ch435 s3",
+    "basis": "book",
+    "output_shape": "One method.",
+    "candidates": "Up to 3 methods.",
+    "judged_by": {
+     "machine": "A method is chosen and its tag exists.",
+     "human": "None."
+    },
+    "sent_back_by": "No method chosen."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  },
+  {
+   "id": "YTV26",
+   "name": "Test",
+   "ingredient": "test",
+   "hired_role": "Analyst",
+   "decided_by": "tool decides",
+   "kind": "check",
+   "function": "MEASURE",
+   "conditional": null,
+   "preparation": "Compares the three-second hold, the end share and the actions to his median video.",
+   "prompt": {
+    "role": "Which one thing differs from his last piece of this type?",
+    "may_read": [
+     "Goal",
+     "Hook shape",
+     "Slot"
+    ],
+    "rule": "One change at a time: hook, thumbnail, title or time. Pass mark first, read at seven days.",
+    "source": "MFM ch237 s10; ch173 s7; ch143 s9",
+    "basis": "book",
+    "output_shape": "Variable, pass mark, window.",
+    "candidates": "1 variable.",
+    "judged_by": {
+     "machine": "Exactly one variable differs from the previous record; pass mark stamped before publishing.",
+     "human": "None."
+    },
+    "sent_back_by": "Two variables; pass mark set after the result."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "tool"
+  },
+  {
+   "id": "YTV27",
+   "name": "Disclosure",
+   "ingredient": "disclosure",
+   "hired_role": "Producer",
+   "decided_by": "he decides",
+   "kind": "check",
+   "function": "SHIP",
+   "conditional": "only when paid or generated material appears",
+   "preparation": "A paid partnership label where a partner is paid; music licences recorded with the file.",
+   "prompt": {
+    "role": "Does a paid or generated element need a label?",
+    "may_read": [
+     "Platform"
+    ],
+    "rule": "A paid partnership uses the platform's own label. Generated or AI-made material is labelled where the platform asks. Rights to a creator's work are stated in writing.",
+    "source": "MFM ch237 s11; ch156 s9; ch173 s8",
+    "basis": "book",
+    "output_shape": "Yes or no per trigger, with the label used.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "Triggers he declares against labels set.",
+     "human": "Legal clearance is not checked."
+    },
+    "sent_back_by": "A trigger is true and no label is set."
+   },
+   "tool_rule_reason": null,
+   "who_decides": "him"
+  }
+ ],
+ "steps_not_layers": [
+  "Claim ledger over the script and description (ch151 s3).",
+  "Proof pass over the cut (ch142).",
+  "Search phrase checked against the title (ch156 step 3).",
+  "Rights file gate (ch156 step 8)."
+ ],
+ "order_by_goal": {
+  "unaware": "Show the situation before naming the problem; the promise arrives after the picture earns it.",
+  "problem aware": "Name the cost in the first line.",
+  "solution aware": "Show the after first, then how.",
+  "product aware": "Answer the doubt on camera.",
+  "most aware": "Offer first, one proof beat after."
+ },
+ "thin": null,
+ "who_decides_counts": {
+  "tool": 2,
+  "him": 23,
+  "both": 2
+ },
+ "counts": {
+  "layers": 27,
+  "conditional": 4,
+  "judgement": 4,
+  "mixed": 9,
+  "check": 14
+ },
+ "book": "The Marketing Field Manual (Drive docx, modified 2026-12-12, 478 chapters). Cited MFM chNNN section.",
+ "note_on_independence": "Authored on its own terms. Compared with other types only by the pair report in index.json, which reports and does not merge."
+}

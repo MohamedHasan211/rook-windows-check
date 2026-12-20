@@ -1,0 +1,737 @@
+{
+ "file_version": "v0.4",
+ "built": "2026-12-16",
+ "piece_type": "design post",
+ "platform": "any (the app's piece type, not a platform entry)",
+ "platform_name_in_research": null,
+ "definition": "A layer takes one decision no other layer takes; carries a sourced rule (book, named external source with URL and date, or tool rule with reason); produces an output that can pass or fail.",
+ "function_vocabulary": {
+  "SET": "fix an input the other layers read",
+  "PULL": "stop the viewer and promise something",
+  "BUILD": "confirm and extend what the pull promised",
+  "DRAW": "make the viewer read or watch what matters underneath",
+  "PROVE": "give the evidence for the claim",
+  "PAY OFF": "close the gap the pull opened",
+  "ASK": "ask for the one next step",
+  "FRAME": "hold the elements in the kit's box",
+  "MAKE": "produce the material",
+  "SHIP": "put it out under the right label and time",
+  "MEASURE": "read the result against a pass mark set earlier"
+ },
+ "layers": [
+  {
+   "id": "design-post01",
+   "name": "Goal",
+   "question": "What is the one action the viewer should take?",
+   "kind": "check",
+   "prompt": {
+    "role": "What is the one action the viewer should take?",
+    "may_read": [],
+    "must_not_read": "every later layer",
+    "rule": "Exactly one action. A number, period or baseline only if his record holds it; otherwise 'unknown'.",
+    "source": "MFM ch176 step 1; ch130 step 1; ch165 step 1",
+    "basis": "book",
+    "output_shape": "One sentence: 'After seeing this, the viewer should [action]', plus measure or 'unknown'.",
+    "candidates": "0 from the tool. He types it or picks one of his saved goals. Ceiling 1.",
+    "judged_by": {
+     "machine": "One action slot filled; one action only; any number traced to his record.",
+     "human": "None. It is his decision."
+    },
+    "sent_back_by": "Two actions in the sentence. A number with no source."
+   },
+   "tool_rule_reason": null,
+   "function": "SET",
+   "preparation": "Stated as an action a glance can cause: save, send, message, visit. The early signals a still gives are saves and sends.",
+   "ingredient": "goal",
+   "decided_by": "He decides.",
+   "conditional": null,
+   "hired_role": "Content strategist",
+   "who_decides": "him"
+  },
+  {
+   "id": "design-post02",
+   "name": "Reader",
+   "question": "Who is this for, in which moment?",
+   "kind": "judgement",
+   "prompt": {
+    "role": "Who is this for, in which moment?",
+    "may_read": [
+     "Goal"
+    ],
+    "must_not_read": "Platform, Language, Tone and everything after",
+    "rule": "One reader, described by situation not age band. Every descriptor from his records or 'unknown'. Awareness level stated.",
+    "source": "MFM ch136 steps 2, 3, 5; ch165 step 2; ch130 step 2",
+    "basis": "book",
+    "output_shape": "One line: alias, situation, awareness level (unaware to ready to buy). Unknown fields marked.",
+    "candidates": "Up to 3 of his saved readers offered (tool rule: ceiling so he picks fast). If none, he types. Ceiling 3.",
+    "judged_by": {
+     "machine": "One reader; no field without evidence unless marked unknown.",
+     "human": "Whether it is the right reader."
+    },
+    "sent_back_by": "Two readers in one line. Age-band-only description. A descriptor with no record behind it."
+   },
+   "tool_rule_reason": "Ceiling of 3 is mine; the book gives no number for readers.",
+   "function": "SET",
+   "preparation": "The reader line also names the surface and viewing distance, because a still is met in a glance, not heard through.",
+   "ingredient": "reader",
+   "decided_by": "He decides.",
+   "conditional": null,
+   "hired_role": "Content strategist",
+   "who_decides": "him"
+  },
+  {
+   "id": "design-post03",
+   "name": "Platform",
+   "question": "Where is it seen, on what shape, at what distance?",
+   "kind": "check",
+   "prompt": {
+    "role": "Where is it seen, on what shape, at what distance?",
+    "may_read": [
+     "Goal",
+     "Reader"
+    ],
+    "must_not_read": "Language and everything after",
+    "rule": "Every spec (ratio, safe zone, limits) carries a source URL and read date. No dated source: print 'spec unknown' and use no number.",
+    "source": "MFM ch171 step 2; ch173 s4; ch176 step 1",
+    "basis": "book",
+    "output_shape": "Platform pick plus spec table, each row with URL and date.",
+    "candidates": "0 proposals. Pick list. Ceiling 1.",
+    "judged_by": {
+     "machine": "Pick made; each spec has a source and date; read-date age against the re-read interval he sets.",
+     "human": "None."
+    },
+    "sent_back_by": "A spec with no source or date. A spec older than the interval."
+   },
+   "tool_rule_reason": "No source gives a re-read interval, so he sets it.",
+   "function": "SET",
+   "preparation": "Specs are static: ratio, crop, safe zone, character limits for the written slots.",
+   "ingredient": "platform",
+   "decided_by": "He picks from the list.",
+   "conditional": null,
+   "hired_role": "Social media manager",
+   "who_decides": "him"
+  },
+  {
+   "id": "design-post04",
+   "name": "Language",
+   "question": "Which language is the text in?",
+   "kind": "check",
+   "prompt": {
+    "role": "Which language is the text in?",
+    "may_read": [
+     "Reader",
+     "Platform"
+    ],
+    "must_not_read": "Tone and everything after",
+    "rule": "One of Arabic, English, both. Direction follows. Digit style is a kit setting per language, not decided here.",
+    "source": "MFM ch140 step 1; ch142 s6; ch178 s8",
+    "basis": "book",
+    "output_shape": "Language pick; derived direction flag.",
+    "candidates": "0 proposals. Ceiling 1.",
+    "judged_by": {
+     "machine": "Every text slot's script matches the pick; digits match the kit style.",
+     "human": "None."
+    },
+    "sent_back_by": "A line in the other script. Mixed digit styles."
+   },
+   "tool_rule_reason": null,
+   "function": "SET",
+   "preparation": "One script per text slot, and the layout mirrors for Arabic. Nothing is spoken, so register shows only in wording.",
+   "ingredient": "language",
+   "decided_by": "He picks from the list.",
+   "conditional": null,
+   "hired_role": "Scriptwriter",
+   "who_decides": "him"
+  },
+  {
+   "id": "design-post05",
+   "name": "Tone",
+   "question": "Which tone row from the kit's tone map applies to this piece?",
+   "kind": "judgement",
+   "prompt": {
+    "role": "Which tone row from the kit's tone map applies to this piece?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language"
+    ],
+    "must_not_read": "Platform, and everything after",
+    "rule": "Pick the kit's tone-map row for this situation. It sets humour, formality, energy. Arabic: also dialect or Modern Standard. The kit gives one right-tone and one wrong-tone sample line, written by him.",
+    "source": "MFM ch83 steps 5 to 7; ch130 s7; ch140 steps 3, 7",
+    "basis": "book",
+    "output_shape": "Row id plus its two sample lines (his, from the kit).",
+    "candidates": "Up to 3 rows that fit the situation. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Row exists in the kit. Later lines checked against the voice chart's banned words and sentence cap.",
+     "human": "Whether the lines sound like that row. Needs a native reader reading aloud (ch140 step 7). Handed to him."
+    },
+    "sent_back_by": "A line with a banned word or over the sentence cap. His 'no' on the read-aloud."
+   },
+   "tool_rule_reason": "Ceiling of 3 is mine; the book gives none.",
+   "function": "SET",
+   "preparation": "Tone shows in word choice and length alone, inside a written slot.",
+   "ingredient": "tone",
+   "decided_by": "He decides, from rows the tool lists.",
+   "conditional": null,
+   "hired_role": "Creative director",
+   "who_decides": "him"
+  },
+  {
+   "id": "design-post06",
+   "name": "Promise",
+   "question": "What single thing does this piece promise?",
+   "kind": "judgement",
+   "prompt": {
+    "role": "What single thing does this piece promise?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Tone"
+    ],
+    "must_not_read": "Platform, Language, and everything after",
+    "rule": "One promise. Provable (an evidence row exists) and keepable. Chosen from candidates drawn only from his own evidence.",
+    "source": "MFM ch130 s3, step 5; ch173 s2 (write the body first, it defines what can honestly be promised)",
+    "basis": "book",
+    "output_shape": "One sentence: the promise, plus its evidence row reference.",
+    "candidates": "Up to 6 from his records (book says three to six). Fewer if his evidence holds fewer. Ceiling 6.",
+    "judged_by": {
+     "machine": "One promise; evidence row present.",
+     "human": "Whether it is the best promise and whether it is keepable."
+    },
+    "sent_back_by": "No evidence row. Two promises."
+   },
+   "tool_rule_reason": null,
+   "function": "SET",
+   "preparation": "Compressed into one claim that fits one slot at readable size. There is no time to build it; it must land at once.",
+   "ingredient": "promise",
+   "decided_by": "He decides.",
+   "conditional": null,
+   "hired_role": "Creative director",
+   "who_decides": "him"
+  },
+  {
+   "id": "design-post07",
+   "name": "Arc",
+   "hired_role": "Content strategist",
+   "decided_by": "tool proposes",
+   "kind": "mixed",
+   "conditional": null,
+   "prompt": {
+    "role": "Which order of functions (pull, build, prove, pay off, ask) does this goal call for?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Promise"
+    ],
+    "rule": "The awareness level allows certain arcs. Map each copy slot to a function and to a level (seen first, next, last). His reader's own question order beats the skeleton. A slot the arc omits is not filled.",
+    "source": "MFM ch136 Diagram 3, step 6; ch138 s4, step 3; ch130 s6; ch168 s4 against ch173 s3 (story puts the turn before the proof, a demonstration puts the proof before the turn)",
+    "basis": "book",
+    "output_shape": "Arc id plus a table mapping each copy layer to a function and a level (first, second, third seen). Omitted layers named.",
+    "candidates": "1 proposal plus 1 alternative. Ceiling 2 (tool rule).",
+    "judged_by": {
+     "machine": "Arc is one the awareness level allows; every copy layer has a function and a level or 'omitted'; the level order in Order equals the arc.",
+     "human": "Whether the reader's real questions come in that order (his interview and message records)."
+    },
+    "sent_back_by": "The finished design shows the functions at levels other than the arc's; a layer the arc omits was run."
+   },
+   "tool_rule_reason": "The book gives the order per awareness level in prose and tables. Naming the functions and mapping them onto layers is mine.",
+   "function": "SET",
+   "preparation": "The arc is spatial: functions are assigned to levels (seen first, then next, then last), not to time.",
+   "ingredient": "arc",
+   "who_decides": "both"
+  },
+  {
+   "id": "design-post08",
+   "name": "Order",
+   "question": "Which slot is seen first, second, third, and which is cut?",
+   "kind": "mixed",
+   "prompt": {
+    "role": "Which slot is seen first, second, third, and which is cut?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Platform",
+     "Language",
+     "Promise"
+    ],
+    "must_not_read": "Tone, and everything after",
+    "rule": "One level-one slot. Every slot answers a viewer question or is removed. The reading path follows the script direction (Arabic from top right). In a bilingual piece one language owns level one. Visual order keeps the reading order's meaning.",
+    "source": "MFM ch176 steps 2 to 6; ch178 s8; https://www.w3.org/WAI/WCAG22/Understanding/meaningful-sequence.html",
+    "basis": "book + external",
+    "output_shape": "Ranked slot list: levels 1 to 3 plus reference, each slot with its viewer question; path from entry to action.",
+    "candidates": "1 proposal plus up to 2 alternatives. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Exactly one level-one slot; each slot has a question; path direction matches Language.",
+     "human": "Whether the eye goes there: squint test, five-second test with five viewers (assembly gate). Cannot check by machine."
+    },
+    "sent_back_by": "Two focal slots. A slot with no question. A later line that cannot fit its slot even when cut to its shortest sends it back here."
+   },
+   "tool_rule_reason": null,
+   "function": "DRAW",
+   "preparation": "Draws the eye down through size, position and grouping. The reading path starts top right for Arabic.",
+   "ingredient": "order",
+   "decided_by": "The tool proposes; he confirms or changes.",
+   "conditional": null,
+   "hired_role": "Content strategist",
+   "who_decides": "both"
+  },
+  {
+   "id": "design-post09",
+   "name": "Layout",
+   "question": "Which kit template holds these slots?",
+   "kind": "check",
+   "prompt": {
+    "role": "Which kit template holds these slots?",
+    "may_read": [
+     "Order",
+     "Platform",
+     "Language"
+    ],
+    "must_not_read": "Colour, Hook, any line",
+    "rule": "A kit template with one slot per level. Derived and checked here: sizes from the kit's three-step scale; neighbouring levels at least 1.5 apart; elements in the safe zone; gap between groups at least twice the gap inside; capacity of each slot in words and characters per language, from rendered width at the smallest allowed size; accent face used once, on the closing line; locked brand marks in place.",
+    "source": "MFM ch176 steps 5, 7; ch92 steps 4 to 6; ch181; ch165 step 7; his decisions 16 Dec 20:39 (three faces, one accent use)",
+    "basis": "book + his instruction + tool rule",
+    "output_shape": "Template id; slot geometry; capacity per slot per language.",
+    "candidates": "Up to 3 templates that fit. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "All geometry, ratios, capacity, glyph coverage, kit membership, locked marks.",
+     "human": "Whether it looks crowded or empty. Handed to the gate."
+    },
+    "sent_back_by": "No template has a slot per level. Missing glyphs. A line later cannot fit: back here for a larger slot, never silent shrinking."
+   },
+   "tool_rule_reason": "Capacity count is a tool rule: the book gives no word count for a design post (ch142 step 1 sets limits per brief). Derived from slot and minimum size to avoid inventing a number.",
+   "function": "FRAME",
+   "preparation": "Holds every element in a box: a kit template with a slot per level and a computed capacity per slot.",
+   "ingredient": "layout",
+   "decided_by": "The tool proposes; he picks.",
+   "conditional": null,
+   "hired_role": "Designer",
+   "who_decides": "both",
+   "fields": [
+    "template",
+    "slots",
+    "capacity"
+   ]
+  },
+  {
+   "id": "design-post10",
+   "name": "Colour",
+   "question": "Which approved colour set, and which element takes the accent?",
+   "kind": "check",
+   "prompt": {
+    "role": "Which approved colour set, and which element takes the accent?",
+    "may_read": [
+     "Order",
+     "Layout"
+    ],
+    "must_not_read": "Hook, any line",
+    "rule": "Kit colours by role only. Accent only on the action element. Every text and background pair at least 4.5:1, large text and button edges 3:1, computed unrounded.",
+    "source": "MFM ch176 steps 5, 7; ch182 step 3; ch94 s9; https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html",
+    "basis": "book + external",
+    "output_shape": "Role to colour map.",
+    "candidates": "Up to 3 approved sets. Ceiling 3 (tool rule).",
+    "judged_by": {
+     "machine": "Colour in kit; role per element; contrast per pair.",
+     "human": "What a colour means to this reader (not checked)."
+    },
+    "sent_back_by": "Any pair under its ratio. Accent on a non-action element."
+   },
+   "tool_rule_reason": null,
+   "function": "FRAME",
+   "preparation": "Contrast and the accent are decided on a fixed canvas, once, with no motion.",
+   "ingredient": "colour",
+   "decided_by": "The tool proposes from the kit.",
+   "conditional": null,
+   "hired_role": "Designer",
+   "who_decides": "both"
+  },
+  {
+   "id": "design-post11",
+   "name": "Hook shape",
+   "question": "What shape does the opening take?",
+   "kind": "mixed",
+   "prompt": {
+    "role": "What shape does the opening take?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language",
+     "Tone",
+     "Promise",
+     "Order"
+    ],
+    "must_not_read": "Colour, Layout geometry, every line (none exists yet, and the hook must not bend to his words)",
+    "rule": "One of six shapes, chosen so the line reads at one glance. A pattern interrupt here is a visual break. The promise is specific and is paid off by a later slot. No greeting.",
+    "source": "MFM ch173 s2; ch237 s4",
+    "basis": "book + tool rule",
+    "output_shape": "Six candidates, one per shape, each a shape name plus one reason sentence, no line wording. One chosen.",
+    "candidates": "6 (one per shape, from the book). 1 chosen. Ceiling 6.",
+    "judged_by": {
+     "machine": "A shape is recorded; its reason is printed.",
+     "human": "Whether the top line has the shape and whether it pays off: stranger test (show the opening, ask what they expect next). Handed to him."
+    },
+    "sent_back_by": "Top line fails the stranger test. Completing line fails to pay off."
+   },
+   "tool_rule_reason": "The book teaches the six shapes for video. Using them on a still is my extension. The tool deciding the hook is his instruction.",
+   "function": "PULL",
+   "preparation": "The shape is read in a glance: result first, problem moment, curiosity gap, proof, direct address. A pattern interrupt is a visual break in the layout.",
+   "ingredient": "hook_shape",
+   "decided_by": "The tool decides and states it with its reason. He can overrule.",
+   "conditional": null,
+   "hired_role": "Creative director",
+   "who_decides": "both"
+  },
+  {
+   "id": "design-post12",
+   "name": "Top line",
+   "question": "What is the level-one line?",
+   "kind": "mixed",
+   "prompt": {
+    "role": "What is the level-one line?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Language",
+     "Tone",
+     "Promise",
+     "Order",
+     "Layout.capacity",
+     "Hook shape"
+    ],
+    "must_not_read": "Colour, Completing, Proof, Next-step",
+    "rule": "Fits its slot capacity. One claim, the Promise. Carries the Hook shape. Numbers his or computed from his record. No banned word, within the sentence cap.",
+    "source": "MFM ch176 s6; ch151 s3 items 1, 2; ch142 s6",
+    "basis": "book",
+    "output_shape": "His line, as many variants as he likes; the tool returns pass or fail per variant.",
+    "candidates": "0 from the tool. Ceiling: his own variants, 3 judged at a time (tool rule).",
+    "judged_by": {
+     "machine": "Fits slot; script; numbers traced; bidi characters flagged; banned words; sentence cap.",
+     "human": "Carries the shape (stranger test). Stops the scroll: cannot check."
+    },
+    "sent_back_by": "Over capacity: back to Layout if cutting breaks the claim, else back to him. Number without source."
+   },
+   "tool_rule_reason": null,
+   "function": "copy: per arc",
+   "preparation": "One line in the level-one slot, sized to its capacity. It carries the whole pull alone.",
+   "ingredient": "pull_line",
+   "decided_by": "He writes it. The tool never writes it.",
+   "conditional": null,
+   "hired_role": "Copywriter",
+   "who_decides": "him"
+  },
+  {
+   "id": "design-post13",
+   "name": "Completing line",
+   "question": "What finishes the thought the top line opened?",
+   "kind": "judgement",
+   "prompt": {
+    "role": "What finishes the thought the top line opened?",
+    "may_read": [
+     "Hook shape",
+     "Promise",
+     "Top line",
+     "Language",
+     "Tone",
+     "Layout.capacity"
+    ],
+    "must_not_read": "Proof, Next-step",
+    "rule": "Pays off the gap the hook opened with something no smaller than promised. No new claim, no new number. Fits its slot.",
+    "source": "MFM ch173 s2 (pay-off); ch176 s6",
+    "basis": "tool rule",
+    "output_shape": "His line; verdict per variant.",
+    "candidates": "0 from the tool. 3 variants judged at a time (tool rule).",
+    "judged_by": {
+     "machine": "Fits slot; no number absent from the top line; script.",
+     "human": "Whether it pays off: three readers shown top and completing line, asked whether the promise was kept. Handed to him."
+    },
+    "sent_back_by": "Gap left open. A new claim."
+   },
+   "tool_rule_reason": "'The line that completes it' is his layer in his words. The book has headline, subhead, body (ch176 s6) and the pay-off rule, but no layer by this name. Weakest layer: it may merge with Next step if his closing line is the ask.",
+   "function": "copy: per arc",
+   "preparation": "Sits in a lower slot at the same glance. It pays off the gap by being read next, in a lower slot at the same glance.",
+   "ingredient": "payoff",
+   "decided_by": "He writes it.",
+   "conditional": null,
+   "hired_role": "Copywriter",
+   "who_decides": "him"
+  },
+  {
+   "id": "design-post14",
+   "name": "Proof line",
+   "question": "What proves the claim?",
+   "kind": "mixed",
+   "prompt": {
+    "role": "What proves the claim?",
+    "may_read": [
+     "Promise",
+     "Top line",
+     "Completing line",
+     "Layout.capacity",
+     "Language",
+     "Tone"
+    ],
+    "must_not_read": "Next-step",
+    "rule": "Every factual claim has a ledger row beside its source. A number equals the same figure everywhere. Plain facts in place of empty adjectives.",
+    "source": "MFM ch151 s3 item 2; ch142 steps 4, 5",
+    "basis": "book",
+    "output_shape": "His line plus ledger rows; verdict per variant.",
+    "candidates": "0 from the tool. 3 variants judged at a time.",
+    "judged_by": {
+     "machine": "Ledger row per number; numbers equal across the piece and his record; fits slot.",
+     "human": "Whether the proof actually proves the claim; whether a claim needs legal clearance."
+    },
+    "sent_back_by": "A number or claim with no ledger row. A mismatch."
+   },
+   "tool_rule_reason": null,
+   "function": "copy: per arc",
+   "preparation": "Held in a box: a short line with the exact figure, readable at phone size, next to the claim it proves.",
+   "ingredient": "proof",
+   "decided_by": "He writes it.",
+   "conditional": null,
+   "hired_role": "Copywriter",
+   "who_decides": "him"
+  },
+  {
+   "id": "design-post15",
+   "name": "Next-step line",
+   "question": "What is the one thing to do next?",
+   "kind": "check",
+   "prompt": {
+    "role": "What is the one thing to do next?",
+    "may_read": [
+     "Goal",
+     "Reader",
+     "Top line",
+     "Completing line",
+     "Proof line",
+     "Layout.capacity",
+     "Language",
+     "Tone"
+    ],
+    "must_not_read": "none omitted",
+    "rule": "Exactly one next step, and it is the Goal's action, matched to the reader's awareness level.",
+    "source": "MFM ch151 s3 item 3; ch173 s3; ch237 s7",
+    "basis": "book",
+    "output_shape": "His line; verdict per variant.",
+    "candidates": "0 from the tool. 3 variants judged at a time.",
+    "judged_by": {
+     "machine": "One action phrase; equals the Goal action; fits slot.",
+     "human": "None."
+    },
+    "sent_back_by": "Two asks. An action that is not the Goal's."
+   },
+   "tool_rule_reason": null,
+   "function": "copy: per arc",
+   "preparation": "A fixed slot that shows the ask in writing, with one next step and no timing.",
+   "ingredient": "ask",
+   "decided_by": "He writes it.",
+   "conditional": null,
+   "hired_role": "Copywriter",
+   "who_decides": "him"
+  },
+  {
+   "id": "design-post16",
+   "name": "Pillar",
+   "hired_role": "Content strategist",
+   "decided_by": "he",
+   "kind": "check",
+   "conditional": null,
+   "prompt": {
+    "role": "Which of his pillars does this post serve?",
+    "may_read": [],
+    "rule": "Exactly one pillar from the strategy statement.",
+    "source": "MFM ch152 s6; ch153 s2",
+    "basis": "book",
+    "output_shape": "Pillar id.",
+    "candidates": "His pillars. Ceiling: all.",
+    "judged_by": {
+     "machine": "Pillar exists in his record; one only.",
+     "human": "None."
+    },
+    "sent_back_by": "Two pillars; not in the record."
+   },
+   "tool_rule_reason": null,
+   "function": "SET",
+   "preparation": "One pillar fixes one image's topic; checked once against the record.",
+   "ingredient": "pillar",
+   "who_decides": "him"
+  },
+  {
+   "id": "design-post17",
+   "name": "Effort plan",
+   "hired_role": "Producer",
+   "decided_by": "tool proposes",
+   "kind": "check",
+   "conditional": null,
+   "prompt": {
+    "role": "Can he make this in the hours he has?",
+    "may_read": [
+     "Platform",
+     "Layout"
+    ],
+    "rule": "Three-point estimate against his logged hours; reject if over.",
+    "source": "MFM ch153 s4, s5; ch168 s7",
+    "basis": "book",
+    "output_shape": "Hours estimate and available hours.",
+    "candidates": "1 plan. Ceiling 1.",
+    "judged_by": {
+     "machine": "Arithmetic against his logged hours.",
+     "human": "None."
+    },
+    "sent_back_by": "Estimate over his hours: back to Layout for a simpler template."
+   },
+   "tool_rule_reason": null,
+   "function": "SET",
+   "preparation": "Hours are for one layout build and one writing session; nothing is filmed.",
+   "ingredient": "effort",
+   "who_decides": "both"
+  },
+  {
+   "id": "design-post18",
+   "name": "Slot",
+   "hired_role": "Social media manager",
+   "decided_by": "he decides",
+   "kind": "check",
+   "conditional": null,
+   "prompt": {
+    "role": "On which date, time and zone does it publish?",
+    "may_read": [
+     "Platform",
+     "Effort plan"
+    ],
+    "rule": "Exact slot with the zone named. Lunar-calendar events by period name only. No same-hour collision with another piece.",
+    "source": "MFM ch153 s2, s4; ch238 steps 2, 6",
+    "basis": "book",
+    "output_shape": "Date, time, zone.",
+    "candidates": "Up to 3 free slots. Ceiling 3.",
+    "judged_by": {
+     "machine": "Collision; cadence.",
+     "human": "None."
+    },
+    "sent_back_by": "Collision."
+   },
+   "tool_rule_reason": null,
+   "function": "SHIP",
+   "preparation": "A still has no length; the slot decides only date, time and zone.",
+   "ingredient": "slot",
+   "who_decides": "him"
+  },
+  {
+   "id": "design-post19",
+   "name": "Result link",
+   "hired_role": "Analyst",
+   "decided_by": "he decides",
+   "kind": "check",
+   "conditional": null,
+   "prompt": {
+    "role": "How will a result be tied to this post?",
+    "may_read": [
+     "Goal"
+    ],
+    "rule": "One countable link in the caption or a tagged address. Saves and sends are early signals, never results. Views are not a result.",
+    "source": "MFM ch173 s8; ch237 s10",
+    "basis": "book",
+    "output_shape": "One method.",
+    "candidates": "Up to 3. Ceiling 3.",
+    "judged_by": {
+     "machine": "A method is chosen; its tag exists.",
+     "human": "None."
+    },
+    "sent_back_by": "No method."
+   },
+   "tool_rule_reason": null,
+   "function": "SHIP",
+   "preparation": "The link lives in the caption or in the image's tagged address, as a visible address.",
+   "ingredient": "result_link",
+   "who_decides": "him"
+  },
+  {
+   "id": "design-post20",
+   "name": "Test",
+   "hired_role": "Analyst",
+   "decided_by": "tool decides",
+   "kind": "check",
+   "conditional": null,
+   "prompt": {
+    "role": "Which one thing differs from his last design post, and what pass mark was set before publishing?",
+    "may_read": [
+     "Goal",
+     "Hook shape",
+     "Slot"
+    ],
+    "rule": "One element changes at a time. Pass mark and window set before publishing. Early signals for a still are saves and sends. A difference inside the margin of error is noise.",
+    "source": "MFM ch237 s2, step 8; ch176 step 9; ch143 s9",
+    "basis": "book",
+    "output_shape": "Variable, pass mark, window.",
+    "candidates": "1 variable. Ceiling 1.",
+    "judged_by": {
+     "machine": "Exactly one variable differs from the previous record; pass mark stamped before publish.",
+     "human": "None."
+    },
+    "sent_back_by": "Two variables; pass mark set after the result."
+   },
+   "tool_rule_reason": null,
+   "function": "MEASURE",
+   "preparation": "Compares saves and sends per still against the last still; the one variable is often layout, colour or hook shape.",
+   "ingredient": "test",
+   "who_decides": "tool"
+  },
+  {
+   "id": "design-post21",
+   "name": "Disclosure",
+   "hired_role": "Producer",
+   "decided_by": "he decides",
+   "kind": "check",
+   "conditional": "only when a paid partner or generated material appears",
+   "prompt": {
+    "role": "Does a paid or generated element need a label?",
+    "may_read": [
+     "Colour"
+    ],
+    "rule": "Paid partnership uses the platform's label. Generated material is labelled where the platform asks.",
+    "source": "MFM ch237 s11; ch167 s8; ch173 s8",
+    "basis": "book",
+    "output_shape": "Yes or no per trigger with the label.",
+    "candidates": "0 proposals.",
+    "judged_by": {
+     "machine": "Triggers he declares vs labels set.",
+     "human": "Legal clearance is not checked."
+    },
+    "sent_back_by": "Trigger true, no label."
+   },
+   "tool_rule_reason": null,
+   "function": "SHIP",
+   "preparation": "A label in the post fields or a visible mark on the image.",
+   "ingredient": "disclosure",
+   "who_decides": "him"
+  }
+ ],
+ "steps_not_layers": [
+  "Alt text (derived from the lines)",
+  "Digit style (kit setting)",
+  "Brand marks (kit-locked)",
+  "Assembly gate: eight-item checklist, squint and five-second tests, proof pass, version freeze (ch151 s3, ch176 step 8, ch142)"
+ ],
+ "order_by_goal": {
+  "unaware": "Top line = PULL (names a situation they recognise); Completing line = PAY OFF; Proof line = PROVE; Next-step line = ASK (small: save, send)",
+  "problem aware": "Top line = PULL (their words, the cost); Completing line = BUILD (cost made felt, with a shown figure); Proof line = PROVE (the fix); Next-step line = ASK",
+  "solution aware": "Top line = PULL (why yours fits); Completing line = BUILD (the after, as a scene); Proof line = PROVE; Next-step line = ASK",
+  "product aware": "Top line = PULL (the doubt, answered); Completing line = PROVE (first answer with evidence); Proof line = PROVE (second answer); Next-step line = ASK",
+  "most aware": "Top line = PULL and ASK (the offer and the step); Completing line = PROVE (short); Proof line = omitted; Next-step line = ASK"
+ },
+ "thin": null,
+ "who_decides_counts": {
+  "tool": 1,
+  "him": 14,
+  "both": 6
+ },
+ "counts": {
+  "layers": 21,
+  "conditional": 1,
+  "judgement": 4,
+  "mixed": 5,
+  "check": 12
+ },
+ "book": "The Marketing Field Manual (Drive docx, modified 2026-12-12, 478 chapters). Cited MFM chNNN section.",
+ "note_on_independence": "Authored on its own terms. Compared with other types only by the pair report in index.json, which reports and does not merge."
+}

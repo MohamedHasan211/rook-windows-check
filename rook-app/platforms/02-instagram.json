@@ -1,0 +1,411 @@
+{
+ "id": "instagram",
+ "order": 2,
+ "name": "Instagram",
+ "distribution": "Follower feed and recommendation",
+ "strongest": "Photographs, carousels, short video, stories",
+ "hours": 4,
+ "targeting": "Same tools as Facebook",
+ "first_job": "Showing visual products",
+ "book": "Ch 235, Diagram 2 (Platform profile matrix)",
+ "ratios": "The book's four defaults: 16 to 9 (1920 by 1080, horizontal), 9 to 16 (1080 by 1920, vertical), 1 to 1 (1080 by 1080, square), 4 to 5 (1080 by 1350, portrait). Ch 171 section 2: each platform publishes its own current specification in its help pages, and those pages override these defaults.",
+ "checked": "2026-12-16",
+ "platform_page": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media/",
+ "book_name": "",
+ "name_note": "",
+ "fields": {
+  "caption_char_limit": {
+   "label": "Caption or post character limit",
+   "value": 2200,
+   "source": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media/",
+   "checked": "2026-12-16",
+   "quote": "Maximum 2200 characters, 30 hashtags, and 20 @ tags.",
+   "sources": [
+    {
+     "url": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media/",
+     "checked": "2026-12-16",
+     "quote": "Maximum 2200 characters, 30 hashtags, and 20 @ tags."
+    }
+   ],
+   "note": "Published in the Instagram Platform API reference, not in the consumer Help Center. Instagram Help Center search for 'caption character limit' returns no article with the figure.",
+   "flags": [
+    "api only"
+   ]
+  },
+  "caption_recommended_length": {
+   "label": "Recommended caption length",
+   "value": null,
+   "source": "https://www.facebook.com/business/ads-guide/image/instagram-feed",
+   "checked": "2026-12-16",
+   "quote": "Primary Text: 125 characters",
+   "sources": [
+    {
+     "url": "https://www.facebook.com/business/ads-guide/image/instagram-feed",
+     "checked": "2026-12-16",
+     "quote": "Primary Text: 125 characters"
+    }
+   ],
+   "note": "Meta Ads Guide gives 125 characters for Instagram Feed ad primary text. No organic recommended caption length is published.",
+   "flags": [
+    "ads only"
+   ]
+  },
+  "image_aspect_ratio": {
+   "label": "Image ratio",
+   "value": "Between 1.91:1 and 3:4",
+   "source": "https://help.instagram.com/1631821640426723/",
+   "checked": "2026-12-16",
+   "quote": "we keep that photo at its original resolution as long as the photo's aspect ratio is between 1.91:1 and 3:4 (a width of 1080 pixels with a height between 566 and 1440 pixels)",
+   "sources": [
+    {
+     "url": "https://help.instagram.com/1631821640426723/",
+     "checked": "2026-12-16",
+     "quote": "we keep that photo at its original resolution as long as the photo's aspect ratio is between 1.91:1 and 3:4 (a width of 1080 pixels with a height between 566 and 1440 pixels)"
+    }
+   ],
+   "note": "This is the supported range; photos outside it are cropped. Meta Ads Guide recommends 4:5 for the Instagram Feed image placement.",
+   "flags": []
+  },
+  "image_pixel_dimensions": {
+   "label": "Image pixel size",
+   "value": "1080 px wide; 1080 x 566 to 1080 x 1440",
+   "source": "https://help.instagram.com/1631821640426723/",
+   "checked": "2026-12-16",
+   "quote": "up to a width of 1080 pixels ... If you share a photo at a higher resolution, we size it down to a width of 1080 pixels.",
+   "sources": [
+    {
+     "url": "https://help.instagram.com/1631821640426723/",
+     "checked": "2026-12-16",
+     "quote": "up to a width of 1080 pixels ... If you share a photo at a higher resolution, we size it down to a width of 1080 pixels."
+    },
+    {
+     "url": "https://www.facebook.com/business/ads-guide/image/instagram-feed",
+     "checked": "2026-12-16",
+     "quote": "Resolution: 1440 x 1800 pixels"
+    }
+   ],
+   "note": "Organic: 1080 px width ceiling. Ads Guide feed placement: 1440 x 1800. Both official, different contexts.",
+   "flags": [
+    "ads only"
+   ]
+  },
+  "video_max_duration": {
+   "label": "Longest run time",
+   "value": "20 minutes (Reels)",
+   "source": "https://help.instagram.com/2720958398006062/",
+   "checked": "2026-12-16",
+   "quote": "You can record and edit videos up to 20 minutes with Instagram Reels ... Reels over 3 minutes won't be recommended to new audiences.",
+   "sources": [
+    {
+     "url": "https://help.instagram.com/2720958398006062/",
+     "checked": "2026-12-16",
+     "quote": "You can record and edit videos up to 20 minutes with Instagram Reels ... Reels over 3 minutes won't be recommended to new audiences."
+    }
+   ],
+   "note": "Stale-title warning: the same Help Center search lists this article as 'Record and edit videos up to 3 minutes', while the article body says 20 minutes. The body looks current; the search title is stale.",
+   "flags": []
+  },
+  "video_max_file_size": {
+   "label": "Maximum file size",
+   "value": null,
+   "source": "https://help.instagram.com/2720958398006062/",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://help.instagram.com/2720958398006062/",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "No upload file-size limit is published for organic video.",
+   "flags": []
+  },
+  "video_aspect_ratio": {
+   "label": "Video ratio",
+   "value": "Between 1.91:1 and 9:16 (Reels)",
+   "source": "https://help.instagram.com/1038071743007909/",
+   "checked": "2026-12-16",
+   "quote": "You can upload a reel with an aspect ratio between 1.91:1 and 9:16 ... minimum frame rate of 30 FPS ... minimum resolution of 720 pixels",
+   "sources": [
+    {
+     "url": "https://help.instagram.com/1038071743007909/",
+     "checked": "2026-12-16",
+     "quote": "You can upload a reel with an aspect ratio between 1.91:1 and 9:16 ... minimum frame rate of 30 FPS ... minimum resolution of 720 pixels"
+    },
+    {
+     "url": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media/",
+     "checked": "2026-12-16",
+     "quote": "Required aspect ratio is between 0.01:1 and 10:1 but we recommend 9:16 to avoid cropping or blank space."
+    }
+   ],
+   "note": "API accepts 0.01:1 to 10:1 and recommends 9:16; Help Center states 1.91:1 to 9:16 for reels.",
+   "flags": [
+    "api only"
+   ]
+  },
+  "carousel_max_items": {
+   "label": "Most items in one post",
+   "value": 20,
+   "source": "https://developers.facebook.com/docs/instagram-platform/content-publishing",
+   "checked": "2026-12-16",
+   "quote": "Carousels are limited to 20 images, videos, or a mix of the two.",
+   "sources": [
+    {
+     "url": "https://developers.facebook.com/docs/instagram-platform/content-publishing",
+     "checked": "2026-12-16",
+     "quote": "Carousels are limited to 20 images, videos, or a mix of the two."
+    }
+   ],
+   "note": "Published in the Content Publishing API guide. The consumer Help Center article on multi-photo posts was not read in this pass.",
+   "flags": [
+    "api only",
+    "one page only"
+   ]
+  },
+  "story_max_duration_per_frame": {
+   "label": "Longest run time per story frame",
+   "value": null,
+   "source": "https://help.instagram.com/1038071743007909/",
+   "checked": "2026-12-16",
+   "quote": "",
+   "sources": [
+    {
+     "url": "https://help.instagram.com/1038071743007909/",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "note": "Not published. Instagram Help states a 9:16 recommendation for stories but no per-frame duration.",
+   "flags": []
+  },
+  "story_frame_count_guidance": {
+   "label": "Story frame count",
+   "value": null,
+   "source": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media/",
+   "checked": "2026-12-16",
+   "quote": "Publishing stickers (i.e., link, poll, location) is not supported.",
+   "sources": [
+    {
+     "url": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media/",
+     "checked": "2026-12-16",
+     "quote": "Publishing stickers (i.e., link, poll, location) is not supported."
+    }
+   ],
+   "note": "No frame-count guidance published.",
+   "flags": [
+    "api only"
+   ]
+  },
+  "story_link_sticker": {
+   "label": "A link or sticker on a story",
+   "value": "Yes (in app); not available through the API",
+   "source": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media/",
+   "checked": "2026-12-16",
+   "quote": "Publishing stickers (i.e., link, poll, location) is not supported.",
+   "sources": [
+    {
+     "url": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media/",
+     "checked": "2026-12-16",
+     "quote": "Publishing stickers (i.e., link, poll, location) is not supported."
+    }
+   ],
+   "note": "The API reference confirms link stickers exist as a sticker type and that the API cannot publish them. No Help Center page on the sticker's rules was read.",
+   "flags": [
+    "api only"
+   ]
+  },
+  "hashtag_guidance": {
+   "label": "Hashtags",
+   "value": "30 hashtags per post",
+   "source": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media/",
+   "checked": "2026-12-16",
+   "quote": "Maximum 2200 characters, 30 hashtags, and 20 @ tags.",
+   "sources": [
+    {
+     "url": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media/",
+     "checked": "2026-12-16",
+     "quote": "Maximum 2200 characters, 30 hashtags, and 20 @ tags."
+    },
+    {
+     "url": "https://www.facebook.com/business/ads-guide/image/instagram-feed",
+     "checked": "2026-12-16",
+     "quote": "Maximum Number of Hashtags: 30"
+    }
+   ],
+   "note": "Two official pages agree on 30. No recommended number is published.",
+   "flags": [
+    "api only",
+    "ads only"
+   ]
+  }
+ },
+ "types": [
+  {
+   "id": "photo",
+   "name": "Photo",
+   "specs": "Width up to 1080 px, aspect 1.91:1 to 3:4.",
+   "source": "https://help.instagram.com/1631821640426723/",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://help.instagram.com/1631821640426723/",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": true,
+   "book_rank": 1,
+   "book_name": "Photo"
+  },
+  {
+   "id": "video",
+   "name": "Video",
+   "specs": "No published duration or size for feed video.",
+   "source": "https://help.instagram.com/488619974671134/",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://help.instagram.com/488619974671134/",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "reel",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "carousel",
+   "name": "Carousel",
+   "specs": "Up to 20 images, videos or a mix. All cards crop to the first image; default 1:1.",
+   "source": "https://developers.facebook.com/docs/instagram-platform/content-publishing",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://developers.facebook.com/docs/instagram-platform/content-publishing",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": true,
+   "book_rank": 2,
+   "book_name": "Carousel"
+  },
+  {
+   "id": "reel",
+   "name": "Reel",
+   "specs": "Up to 20 min; over 3 min not recommended to new audiences. Aspect 1.91:1-9:16, min 720 px, min 30 fps.",
+   "source": "https://help.instagram.com/2720958398006062/",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://help.instagram.com/2720958398006062/",
+     "checked": "2026-12-16",
+     "quote": ""
+    },
+    {
+     "url": "https://help.instagram.com/1038071743007909/",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "reel",
+   "book_strongest": true,
+   "book_rank": 3,
+   "book_name": "Reel"
+  },
+  {
+   "id": "story",
+   "name": "Story",
+   "specs": "9:16 recommended (4:5 to 1.91:1 for ad boosting). Link sticker exists in app, unavailable via API. Per-frame duration unpublished.",
+   "source": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media/",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media/",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "story",
+   "book_strongest": true,
+   "book_rank": 4,
+   "book_name": "Story"
+  },
+  {
+   "id": "live",
+   "name": "Live",
+   "specs": "Listed as its own Help section. No published duration or resolution spec.",
+   "source": "https://help.instagram.com/488619974671134/",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://help.instagram.com/488619974671134/",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "reel",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "guide",
+   "name": "Guide",
+   "specs": "Listed in Help Center navigation; no publishing specs published.",
+   "source": "https://help.instagram.com/1631821640426723/",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://help.instagram.com/1631821640426723/",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "note",
+   "name": "Note",
+   "specs": "No published specs found in this pass.",
+   "source": "https://help.instagram.com/488619974671134/",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://help.instagram.com/488619974671134/",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": false,
+   "book_rank": null
+  },
+  {
+   "id": "broadcast_channel",
+   "name": "Broadcast channel",
+   "specs": "No published specs found in this pass.",
+   "source": "https://help.instagram.com/488619974671134/",
+   "checked": "2026-12-16",
+   "sources": [
+    {
+     "url": "https://help.instagram.com/488619974671134/",
+     "checked": "2026-12-16",
+     "quote": ""
+    }
+   ],
+   "gate_shape": "post",
+   "book_strongest": false,
+   "book_rank": null
+  }
+ ],
+ "types_checked": "2026-12-16",
+ "types_source": "social-platform-publishing-specs-2026-12-16-0d3f50b9.json",
+ "spec_read": "2026-12-16",
+ "spec_source": "social-platform-publishing-specs-2026-12-16-0d3f50b9.json"
+}
