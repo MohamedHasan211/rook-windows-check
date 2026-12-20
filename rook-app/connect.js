@@ -291,6 +291,9 @@ async function run(opts) {
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i];
     if (step.answer) { done.push({ id: step.id, skipped: true }); continue; }
+    if (typeof opts.onStep === 'function') {
+      try { opts.onStep(step, i + 1, steps.length); } catch (e) { /* the run does not depend on it */ }
+    }
     let text = '';
     try {
       text = await askStep(step);

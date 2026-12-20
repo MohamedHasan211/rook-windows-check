@@ -264,6 +264,11 @@ def step_prompt(table, step, n, of, piece, brand=None):
     L.append('اللي انت بتطلعه في الخطوة دي: %s.' % produces)
     if key in WRITING:
         L.extend(_voice_lines(piece))
+        # the signs of machine writing, as things the words may not contain: the source list is
+        # blader/humanizer's, in Arabic because this is the language the words come back in
+        import humanizer
+        L.append('والكلام ده ممنوع فيه:')
+        L.extend(humanizer.forbids())
     nxt = allsteps[pos + 1] if pos + 1 < len(allsteps) else None
     if nxt:
         L.append('اللي بيقراه بعدك: %s.' % nxt['title'])
@@ -281,6 +286,8 @@ def step_prompt(table, step, n, of, piece, brand=None):
         else:
             L.append('- القفل: آخر سطر، واللي عايز القارئ يعمله.')
         L.append('بين كل جزء وجزء سطر فاضي، وأجزاء الجزء الواحد ورا بعضها من غير سطر فاضي بينهم.')
+        L.append('مفيش رقم من عندك: أي رقم تكتبه لازم يكون جاي من اللي فوق. ومفيش جملة بين '
+                 'علامات تنصيص إلا لو اتقالت فوق بالحرف.')
         L.append('مفيش لافتة ومفيش رقم قبل أي سطر: مفيش «الافتتاحية:» ولا «المقطع الأول:» ولا «1.»، '
                  'لأن اللي بيتكتب هو اللي هيظهر على الشاشة بالحرف.')
         L.append('اللي بيرجع لي هو القطعة بس: مفيش خطوات مكتوبة، ومفيش شرح، ومفيش قايمة.')
@@ -299,6 +306,24 @@ def step_prompt(table, step, n, of, piece, brand=None):
         for r in rules:
             L.append('- %s' % r)
     return '\n'.join(L).strip()
+
+
+
+# The words of the one-button screen. They are Arabic because he reads them, and they live here, in
+# content, not in the chrome: the screens around them stay English.
+UI_WORDS = {
+    'subject_label': 'القطعة دي بتتكلم عن إيه؟',
+    'subject_placeholder': 'اكتب الموضوع في كلمة أو سطر',
+    'run': 'اكتب القطعة',
+    'running': 'بكتب…',
+    'steps': 'ورّيني الخطوات',
+    'copy': 'انسخ القطعة',
+    'empty': 'لسه مفيش قطعة. اكتب الموضوع واضغط الزر اللي فوق.',
+}
+
+
+def ui_words():
+    return dict(UI_WORDS)
 
 
 def state(table, piece=None, brand=None):
@@ -342,7 +367,7 @@ def state(table, piece=None, brand=None):
             stop = {'at': s['title'], 'id': s['id'], 'missing': [x['title'] for x in gaps],
                     'line': 'السلسلة واقفة عند «%s»: ناقص «%s»'
                             % (s['title'], '»، «'.join(x['title'] for x in gaps))}
-    return {'ok': True, 'steps': out, 'of': len(steps_), 'done': done,
+    return {'ok': True, 'words': ui_words(), 'steps': out, 'of': len(steps_), 'done': done,
             'last': LAST, 'piece': answer_for(piece, LAST), 'stop': stop,
             'inputs': [INPUTS[k] for k in ('platform', 'language', 'length')
                        if k in INPUTS]}

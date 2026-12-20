@@ -2343,7 +2343,7 @@ function stageApp() {
     const p = path.join(ROOT, n);
     if (fs.existsSync(p)) fs.copyFileSync(p, path.join(app, n));
   });
-  ['core', 'tests', 'ui', 'seed', 'platforms', 'brand-src', 'tools'].forEach(function (n) {
+  ['core', 'tests', 'ui', 'seed', 'platforms', 'brand-src', 'tools', 'vendor'].forEach(function (n) {
     const p = path.join(ROOT, n);
     if (fs.existsSync(p)) fs.cpSync(p, path.join(app, n), { recursive: true });
   });
@@ -3471,6 +3471,53 @@ test('connection: the sentence is built from the body the provider actually sent
     }
     if (plainWhy.length > 400) throw new Error('a non-JSON body was quoted whole, not cut to 200 characters');
   } finally { server.close(); }
+});
+
+test('piece: the screen is one field, one button and the piece, and the steps are behind one line', async function () {
+  const app = await boot({ fixture: path.join(__dirname, 'fixture-empty') });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 40000);
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){' +
+      'if(s[i].textContent.trim()==="Piece"){s[i].click();return 1;}}return 0;})()');
+    await new Promise(function (r) { setTimeout(r, 1200); });
+    const picked = await app.js('(function(){var box=document.getElementById("startAimList");' +
+      'if(!box)return 0;var c=box.querySelectorAll("button.chip");if(!c.length)return 0;c[0].click();return 1;})()');
+    if (!picked) throw new Error('the aim list holds no aim to pick');
+    await new Promise(function (r) { setTimeout(r, 500); });
+    await app.js('document.getElementById("startGo").click();1');
+    await app.waitFor('(function(){var n=document.getElementById("pieceWrite");return n?1:0;})()', 30000);
+    await new Promise(function (r) { setTimeout(r, 800); });
+    const screen = JSON.parse(await app.js('(function(){' +
+      'var sub=document.getElementById("pieceSubject");' +
+      'var btn=document.getElementById("pieceWrite");' +
+      'var steps=document.getElementById("chainSteps");' +
+      'return JSON.stringify({subject:sub?sub.value:"(none)",' +
+      'button:btn?btn.textContent:"(none)", open:steps?steps.hasAttribute("open"):true,' +
+      'summary:(document.getElementById("chainStepsOpen")||{}).textContent||"",' +
+      'out:!!document.getElementById("pieceOut")});})()'));
+    if (!screen.out) throw new Error('the piece has no place on the screen');
+    if (!screen.button) throw new Error('there is no button on the piece screen');
+    if (!/اكتب القطعة/.test(screen.button)) throw new Error('the button is not the one he reads: ' + screen.button);
+    if (screen.open) throw new Error('the steps are open on the screen he lands on');
+    if (!/ورّيني الخطوات/.test(screen.summary)) {
+      throw new Error('the line that opens the steps is not the one he reads: ' + JSON.stringify(screen.summary));
+    }
+    if (!screen.subject.trim()) throw new Error('the subject box opens empty: there is nothing to accept');
+    if (/[A-Za-z]{4,}/.test(screen.subject)) {
+      throw new Error('the suggestion in the subject box is not in his language: ' + screen.subject);
+    }
+    /* a press with no connection puts the sentence where the piece would be, not in a toast */
+    await app.js('document.getElementById("pieceWrite").click();1');
+    await new Promise(function (r) { setTimeout(r, 1200); });
+    const why = await app.js('(function(){var n=document.getElementById("pieceWhy");return n?n.textContent:"";})()');
+    if (!why) throw new Error('the press said nothing where the piece should be');
+    if (!/connection/i.test(why)) throw new Error('the sentence does not say what is missing: ' + why);
+
+    /* the steps are all still there, exactly as they were */
+    const count = JSON.parse(await app.js('(function(){return JSON.stringify({' +
+      'steps:document.querySelectorAll("[id^=chainStep-]").length});})()'));
+    if (count.steps < 20) throw new Error('the steps are not all behind the line: ' + count.steps);
+  } finally { app.close(); }
 });
 
 /* ---------- runner ---------- */

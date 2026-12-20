@@ -1195,6 +1195,12 @@ function lastRun() {
 
 ipcMain.handle('chain:last-run', function () { return { ok: true, run: lastRun() }; });
 
+/* what the run is doing right now, one step at a time, in Arabic: the step's own title, its number
+   and how many there are. The screen polls this while the button is busy. */
+let runProgress = null;
+
+ipcMain.handle('chain:progress', function () { return { ok: true, progress: runProgress }; });
+
 ipcMain.handle('chain:run', async function (evt, payload) {
   const name = String((payload && payload.connection) || '').trim();
   const conn = connections.get(name);
@@ -1218,8 +1224,12 @@ ipcMain.handle('chain:run', async function (evt, payload) {
   const pieceRes = await bridge.call('api', { route: 'piece-state', body: body }, 60000);
   const ready = connect.preflight(((((pieceRes || {}).result) || pieceRes || {}).piece) || {});
   if (!ready.ok) return keepRun({ connection: name, ok: false, done: [], stopped: ready.stopped });
+  runProgress = { step: 0, of: steps.length, title: '' };
   const out = await connect.run({
     connection: conn,
+    onStep: function (step, at, total) {
+      runProgress = { step: at, of: total, title: step.title || step.id };
+    },
     ctx: { connection: name, model: conn.model },
     steps: steps,
     askStep: function (step) { return connect.ask(conn, key, step.prompt); },
@@ -1243,6 +1253,7 @@ ipcMain.handle('chain:run', async function (evt, payload) {
       }
     }
   });
+  runProgress = null;
   return keepRun(Object.assign({ connection: name }, out));
 });
 

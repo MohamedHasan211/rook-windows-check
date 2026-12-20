@@ -973,6 +973,109 @@ function screenPiece() {
        below is untouched. */
     const ch = S.layers.chain || null;
     if (ch && ch.ok && ch.steps && ch.steps.length) {
+      /* One button. He said Rook did not write the piece and he cannot use it: so the screen he lands
+         on is the piece. The steps are still here, under a line that opens them, closed by default. */
+      const w = ch.words || {};
+      const one = el('div', { class: 'card', id: 'pieceCard' });
+      one.appendChild(el('h2', { id: 'pieceTitle', text: (w.subject_label || 'What is it about?') }));
+      const psub = el('input', { type: 'text', id: 'pieceSubject',
+                                 placeholder: (w.subject_placeholder || '') });
+      /* a suggestion is already in the box: his own pillar and topic, in Arabic, which he can
+         accept or overwrite. An empty box is a question he has to answer before anything runs. */
+      const sug = String((S.layerPiece && (S.layerPiece.subject
+        || [S.layerPiece.pillar_name, S.layerPiece.topic_name].filter(Boolean).join(' — '))) || '');
+      psub.value = sug;
+      one.appendChild(field('', psub));
+      const pieceOut = el('div', { id: 'pieceOut' });
+      const pieceProgress = el('p', { class: 'src', id: 'pieceProgress', text: '' });
+      const writeBtn = el('button', { class: 'btn', type: 'button', id: 'pieceWrite',
+        text: (w.run || 'Write the piece') });
+      one.appendChild(el('div', { class: 'row' }, [writeBtn]));
+      one.appendChild(pieceProgress);
+      one.appendChild(pieceOut);
+
+      function showPiece(text) {
+        pieceOut.innerHTML = '';
+        if (!text) {
+          pieceOut.appendChild(el('p', { class: 'hint', id: 'pieceEmpty', text: (w.empty || '') }));
+          return;
+        }
+        const pre = el('pre', { class: 'layerPrompt', id: 'pieceText', text: text });
+        pieceOut.appendChild(pre);
+        pieceOut.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'pieceCopy',
+          onclick: function () {
+            try { navigator.clipboard.writeText(text); toast('Copied.'); }
+            catch (e) { toast('Copy did not work: select the words and copy them.'); }
+          } }, [w.copy || 'Copy']));
+      }
+      const answered = (((S.layerPiece || {}).answers || {})[ch.last] || {}).text || ch.piece || '';
+      showPiece(answered);
+
+      writeBtn.onclick = async function () {
+        const name = S.connName || ((S.connections || [])[0] || {}).name || '';
+        if (!name) {
+          pieceOut.innerHTML = '';
+          pieceOut.appendChild(el('p', { class: 'hint bad', id: 'pieceWhy',
+            text: 'There is no connection yet: add one in Setup, with a key and a model.' }));
+          return;
+        }
+        const text = String(psub.value || '').trim();
+        writeBtn.disabled = true;
+        pieceProgress.textContent = (w.running || 'Writing…');
+        try {
+          if (text !== String((S.layerPiece && S.layerPiece.subject) || '')) {
+            const r0 = await route('piece-state', { action: 'subject', pid: S.layerPiece.pid, subject: text });
+            if (r0 && r0.piece) S.layerPiece = r0.piece;
+          }
+          /* the step it is on, in one line, so a slow run does not look like a dead button */
+          const tick = setInterval(async function () {
+            try {
+              const pr = (await window.rook.chain.progress()).progress;
+              if (pr && pr.step) {
+                pieceProgress.textContent = (w.running || 'Writing…') + ' ' + pr.step + ' / ' + pr.of
+                  + (pr.title ? ' · ' + pr.title : '');
+              }
+            } catch (e) { /* the line keeps what it had */ }
+          }, 1500);
+          let r = null;
+          try {
+            r = await window.rook.chain.run({ connection: name,
+              body: { piece_type: S.layerType || 'design post',
+                      pid: (S.layerPiece && S.layerPiece.pid) || '' } });
+          } finally { clearInterval(tick); }
+          pieceProgress.textContent = '';
+          await loadLayers();
+          if (r && r.ok) {
+            const piece = (((S.layerPiece || {}).answers || {})[ch.last] || {}).text || '';
+            showPiece(piece);
+            if (!piece) {
+              pieceOut.innerHTML = '';
+              pieceOut.appendChild(el('p', { class: 'hint bad', id: 'pieceWhy',
+                text: 'The steps all came back but the last one was empty: run it again.' }));
+            }
+          } else {
+            const st = (r && r.stopped) || {};
+            /* the sentence sits where the piece would have been, in his face, not in a toast */
+            pieceOut.innerHTML = '';
+            pieceOut.appendChild(el('p', { class: 'hint bad', id: 'pieceWhy',
+              text: 'Stopped at «' + (st.title || st.id || '?') + '»: ' + (st.why || (r && r.why) || '') }));
+          }
+          if (r && r.record) S.lastRun = r.record;
+          writeBtn.disabled = false;
+          render();
+        } catch (e) {
+          pieceProgress.textContent = '';
+          writeBtn.disabled = false;
+          pieceOut.innerHTML = '';
+          pieceOut.appendChild(el('p', { class: 'hint bad', id: 'pieceWhy', text: 'The run failed: ' + e.message }));
+        }
+      };
+      /* the piece is the screen: the card goes above the log and the layers, not below them */
+      s.insertBefore(one, s.children[0] || null);
+
+      /* the steps, exactly as they are, behind one line. Closed by default. */
+      const stepsBox = el('details', { id: 'chainSteps' });
+      stepsBox.appendChild(el('summary', { id: 'chainStepsOpen', text: (w.steps || 'Show the steps') }));
       const cc2 = el('div', { class: 'card', id: 'chainCard' });
       cc2.appendChild(el('h2', { id: 'chainTitle', text: 'The piece, in steps' }));
       cc2.appendChild(el('p', { class: 'hint', id: 'chainHow', text:
@@ -1096,7 +1199,8 @@ function screenPiece() {
           } }, ['Save this step']));
         cc2.appendChild(d);
       });
-      body.appendChild(cc2);
+      stepsBox.appendChild(cc2);
+      body.appendChild(stepsBox);
       /* the last step is the piece, and it is the only thing he is meant to read at the end */
       const done = String(ch.piece || '');
       if (done) {

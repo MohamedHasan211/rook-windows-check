@@ -5102,10 +5102,22 @@ def dispatch(path, payload):
         if isinstance(_use, dict) and _use.get('ok') is False:
             _use['file_name'] = str(payload.get('file_name') or '')
             return _json_passthrough(_use)
+        _goal, _sources = '', ''
+        _pid = str(payload.get('pid') or '').strip()
+        if _pid:
+            try:
+                import chain as _chain, piece_state as _ps
+                _p = _ps.load(_pid)
+                _goal = _chain.answer_for(_p, 'goal')
+                _sources = '\n'.join(str(((_p.get('answers') or {}).get(k) or {}).get('text') or '')
+                                     for k in (_p.get('answers') or {}))
+            except Exception:  # noqa: BLE001
+                _goal, _sources = '', ''
         _j = piece_judge.judge((payload.get('piece_type') or '').strip(),
                                (payload.get('platform') or '').strip(),
                                payload.get('facts') or {},
-                               payload.get('words') or {})
+                               payload.get('words') or {},
+                               action=_goal, sources=_sources)
         if isinstance(_j, dict):
             _j['file_name'] = str(payload.get('file_name') or '')
             try:

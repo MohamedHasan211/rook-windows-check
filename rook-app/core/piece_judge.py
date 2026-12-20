@@ -348,7 +348,7 @@ def _default_state(layer, facts):
                    'guessed.'}
 
 
-def judge(piece_type, platform, facts, words=None, directory=None):
+def judge(piece_type, platform, facts, words=None, directory=None, action='', sources=''):
     """Every layer of the type's own table, judged against the measurements it was given."""
     table = layers.table_for(piece_type, directory)
     if table is None:
@@ -385,8 +385,18 @@ def judge(piece_type, platform, facts, words=None, directory=None):
         state, passed = 'waiting on him', False
     else:
         state, passed = 'passed', True
+    # the words themselves, run against the list of machine-writing signs: the line that broke a rule
+    # is named, so he can see it rather than hear that the text "sounds like a model"
+    import humanizer
+    spoken = '\n'.join([str((words or {}).get('on_screen') or ''),
+                        str((words or {}).get('caption') or '')]).strip()
+    said = humanizer.judge(spoken, action=action, sources=sources) if spoken else ''
     return {'ok': True, 'piece_type': table.get('piece_type'), 'platform': platform or '',
             'measured_on': _today(),
+            'writing': {'checked': bool(spoken), 'clean': not said, 'said': said,
+                        'hits': (humanizer.check(spoken, action)
+                                 + humanizer.protect(spoken, sources, action)) if spoken else [],
+                        'action': action},
             'layers': out, 'counts': counts, 'state': state, 'passed': passed,
             'measured': counts['measured and holds'] + counts['measured and fails'],
             'words_given': bool((words or {}).get('on_screen') or (words or {}).get('caption')),
