@@ -27,15 +27,18 @@ AR = re.compile('[\u0600-\u06ff]')
 
 
 def _label(english, fallback, kind, ident):
-    """The English wording, or a plain English placeholder. Never his Arabic title: he asked for no
-    Arabic word in the tool, and showing him one of his own titles is still showing him Arabic."""
+    """Use an English rendering when one exists, then the row's own title in any language.
+
+    The id is only a last resort for a row without a title. Seed renderings stay first; an owner's
+    Arabic title is their label when the kit has no English rendering.
+    """
     got = str(english or '').strip()
     if got and not AR.search(got):
         return got
-    got = str(fallback or '').strip()
-    if got and not AR.search(got):
-        return got
-    return '%s %s (no English wording yet)' % (kind, ident)
+    title = str(fallback or '').strip()
+    if title:
+        return title
+    return '%s %s' % (kind, ident)
 
 
 def _english(v):

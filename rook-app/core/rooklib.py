@@ -1621,6 +1621,25 @@ def brand_state():
 # البرومبت بالإنجليزي، والكوبي عربي. كل سطر متغيّر بيتقرا من البيانات،
 # والإنجليزي في السطور العربية مكتوب إنه ترجمة، والنص العربي هو الأصل.
 RENDERINGS_PATH = os.path.join(APP_DIR, 'seed', 'renderings.json')
+
+
+def renderings_data():
+    """Seed renderings for bundled rows, plus renderings carried by the loaded owner kit."""
+    seed = read_json(RENDERINGS_PATH, {}) or {}
+    own = pillars_data().get('renderings') or {}
+    merged = dict(seed) if isinstance(seed, dict) else {}
+    if isinstance(own, dict):
+        for group in ('pillars', 'topics'):
+            values = dict(seed.get(group) or {}) if isinstance(seed.get(group) or {}, dict) else {}
+            if isinstance(own.get(group), dict):
+                values.update(own[group])
+            merged[group] = values
+        for key, value in own.items():
+            if key not in ('pillars', 'topics'):
+                merged[key] = value
+    return merged
+
+
 PLATFORM_DIR = os.path.join(APP_DIR, 'platforms')
 PLATFORM_SAVE = os.path.join(DATA_DIR, 'platforms.json')
 BRIEF_RULES = (
@@ -2070,7 +2089,7 @@ def content_spec(pillar=None, topic_id=None, platform=None, format_id=None, lang
     hook, hook_why, hook_src = _hook_for(p['id'])
     cap, cap_what = FORMAT_CAPS.get(shape, (WORD_CAP, 'this shape'))
     num = _record_number(spec.get('id'))
-    r = read_json(RENDERINGS_PATH, {}) or {}
+    r = renderings_data()
     tt = (r.get('topics') or {}).get(t['id']) or {}
     t_en, d_en = tt.get('title') or '', tt.get('desc') or ''
     words = (b.get('banned') or {}).get('words') or []
@@ -2687,7 +2706,7 @@ def piece_brief(pillar=None, topic_id=None, platform=None, format_id=None, lang=
     pillars = pillars_data().get('pillars') or []
     if not pillars:
         return {'ok': False, 'why': 'No pillars file next to the app (seed/pillars.json).'}
-    r = read_json(RENDERINGS_PATH, {}) or {}
+    r = renderings_data()
     specs = platform_specs()
     if not specs:
         return {'ok': False, 'why': 'No platform file next to the app (platforms/).'}
@@ -4526,7 +4545,7 @@ def dispatch(path, payload):
             topic = (payload.get('topic') or '').strip()
             pl = next((x for x in (pillars_data().get('pillars') or []) if x['id'] == pillar), None)
             tp = next((x for x in ((pl or {}).get('topics') or []) if x['id'] == topic), None)
-            rend = read_json(RENDERINGS_PATH, {}) or {}
+            rend = renderings_data()
             piece = piece_state.new((payload.get('piece_type') or '').strip(),
                                     (payload.get('platform') or '').strip(), pillar, topic,
                                     (payload.get('identity') or 'personal').strip(),
@@ -4586,7 +4605,7 @@ def dispatch(path, payload):
         import start_flow, topics as topic_ideas, aims as aim_list
         action = str(payload.get('action') or 'steps').strip()
         _pil = pillars_data().get('pillars') or []
-        _rend = read_json(RENDERINGS_PATH, {}) or {}
+        _rend = renderings_data()
         # which brand kit is loaded now: the aims are generated from it, and nothing from another
         # brand's kit is mixed into the list
         _kit = aim_list.kit_state((load_config() or {}).get('brand_kit'))

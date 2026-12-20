@@ -31,6 +31,17 @@ function ownerFixture() {
   fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2));
   return dir;
 }
+function ownerArabicFixture() {
+  const dir = ownerFixture();
+  const settings = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
+  const pillarsPath = path.join(settings.brand_kit, 'pillars.json');
+  const pillars = JSON.parse(fs.readFileSync(pillarsPath, 'utf8'));
+  pillars.pillars[0].title = 'ركائز النمو';
+  pillars.pillars[0].chapter = 'الفصل ٠٢';
+  pillars.pillars[0].topics[0].title = 'الاستمرارية في التدريب';
+  fs.writeFileSync(pillarsPath, JSON.stringify(pillars, null, 2));
+  return dir;
+}
 const cases = [];
 function test(name, fn) { cases.push({ name: name, fn: fn }); }
 
@@ -894,6 +905,10 @@ test('layers: every prompt says it is this layer, names one action, and its ques
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_layer_role.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
 });
+test('kit: Arabic titles fall back correctly and kit renderings take precedence while seed rows remain', async function () {
+  const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_kit_topic_labels.py')], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
+});
 test('paste: the whole paste is placed by layer, and the layer that fails first is named', function () {
   const r = spawnSync('python3', [path.join(__dirname, 'py', 'test_paste_check.py')], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error((r.stdout || '') + (r.stderr || ''));
@@ -1369,6 +1384,23 @@ test('main.js: every font the stylesheet loads is checked and present', function
   });
 });
 
+test('layers: Arabic kit topics keep their title and chapter in the start selector', async function () {
+  const app = await boot({ fixture: ownerArabicFixture() });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 20000);
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){' +
+      'if(s[i].textContent.trim()==="Piece"){s[i].click();return 1;}}return 0;})()');
+    const option = await app.waitFor('(function(){var s=document.getElementById("startTopic");if(!s)return "";' +
+      'var o=Array.prototype.filter.call(s.options,function(x){return x.value==="owner-t1";})[0];' +
+      'return o?JSON.stringify({text:o.textContent,value:o.value}):"";})()', 20000);
+    if (!option) throw new Error('the Arabic kit topic is missing from the start selector');
+    const got = JSON.parse(option);
+    if (got.text !== 'الاستمرارية في التدريب · الفصل ٠٢') {
+      throw new Error('the start selector does not show the Arabic title and chapter unchanged: ' + JSON.stringify(got));
+    }
+  } finally { app.close(); }
+});
+
 /* the walk: a type picked, its layer prompts, a copy checked, and a stamped verdict */
 test('Layers: a type walks from the pick to a stamped verdict, and a broken table is refused', async function () {
   const app = await boot({
@@ -1431,10 +1463,26 @@ test('Layers: a type walks from the pick to a stamped verdict, and a broken tabl
     if (who.indexOf('Who judges the result: check.') < 0) throw new Error('the first card does not print who judges: ' + JSON.stringify(who));
     if (who.indexOf('he chooses') < 0) throw new Error('the card does not print the index definition of who_decides: ' + JSON.stringify(who));
     if (!a.assembly) throw new Error('there is no assembly prompt under the layers');
+    /* Deliberately make the remembered platform stale, then select Facebook in the picker. The piece
+       record and its visible header must both follow the selected platform. */
+    await app.js('(async function(){S.platform="instagram";var p=document.getElementById("layerPlatform");' +
+      'p.value="Facebook";p.onchange();await loadLayers();return 1;})()');
+    const pickerReady = await app.waitFor('(function(){var p=document.getElementById("layerPlatform");' +
+      'return p&&p.value==="Facebook"&&S.layers&&S.layers.piece_type===S.layerType&&' +
+      'document.getElementById("layerOpenPiece")?"yes":"";})()', 20000);
+    if (!pickerReady) throw new Error('the Facebook platform selection did not load its piece control');
+    await app.js('(function(){document.getElementById("layerOpenPiece").click();return 1;})()');
+    const openedPlatform = await app.waitFor('(function(){var p=document.getElementById("layerPlatform");' +
+      'var h=document.getElementById("layerPieceOpen");return S.layerPiece&&p&&h&&' +
+      'S.layerPiece.platform==="Facebook"&&h.textContent.indexOf(" · Facebook · ")>=0?' +
+      'JSON.stringify({selected:p.value,stored:S.layerPiece.platform,header:h.textContent}):"";})()', 20000);
+    if (!openedPlatform) throw new Error('the opened piece did not use the selected platform in its record and header');
+    const op = JSON.parse(openedPlatform);
+    if (op.selected !== op.stored) throw new Error('the opened record differs from the platform picker: ' + JSON.stringify(op));
     /* the pick is two picks, so a type is reached the way he reaches it: the platform first */
     async function pickType(platform, type) {
-      await app.js('(function(){var p=document.getElementById("layerPlatform");p.value=' + JSON.stringify(platform) +
-        ';p.onchange();return 1;})()');
+      await app.js('(async function(){var p=document.getElementById("layerPlatform");p.value=' + JSON.stringify(platform) +
+        ';p.onchange();await loadLayers();return 1;})()');
       const listed = await app.waitFor('(function(){var t=document.getElementById("layerType");if(!t)return "";' +
         'return Array.prototype.some.call(t.options,function(o){return o.value===' + JSON.stringify(type) +
         ';})?String(t.options.length):"";})()', 20000);

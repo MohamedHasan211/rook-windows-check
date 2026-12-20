@@ -39,6 +39,25 @@ def _doc(path):
     return d if isinstance(d, dict) else {}
 
 
+def _merge_renderings(base=None, override=None):
+    """Combine two kit rendering maps, with the more specific source taking precedence."""
+    base = base if isinstance(base, dict) else {}
+    override = override if isinstance(override, dict) else {}
+    out = dict(base)
+    for key, value in override.items():
+        if key in ('pillars', 'topics'):
+            merged = dict(base.get(key) or {}) if isinstance(base.get(key) or {}, dict) else {}
+            if isinstance(value, dict):
+                merged.update(value)
+            out[key] = merged
+        else:
+            out[key] = value
+    for key in ('pillars', 'topics'):
+        if key in out and not isinstance(out[key], dict):
+            out[key] = {}
+    return out
+
+
 def _load(path):
     rows = _doc(path).get('pillars') or []
     return [p for p in rows if isinstance(p, dict)]
@@ -51,12 +70,13 @@ def read():
         doc = _doc(HIS)
         return {'ok': True, 'pillars': his, 'source': 'his', 'count': len(his),
                 'topics': sum(len(p.get('topics') or []) for p in his),
-                'off_topics': doc.get('off_topics') or [], 'why': HIS_LINE}
+                'off_topics': doc.get('off_topics') or [],
+                'renderings': doc.get('renderings') or {}, 'why': HIS_LINE}
     doc = _doc(SEED)
     seed = [p for p in (doc.get('pillars') or []) if isinstance(p, dict)]
     return {'ok': True, 'pillars': seed, 'source': 'examples', 'count': len(seed),
             'topics': sum(len(p.get('topics') or []) for p in seed),
-            'off_topics': doc.get('off_topics') or [], 'why': EXAMPLES}
+            'off_topics': doc.get('off_topics') or [], 'renderings': {}, 'why': EXAMPLES}
 
 
 def _check(rows):
@@ -96,6 +116,8 @@ def write_from_kit(folder):
     if not folder or not os.path.isdir(folder):
         return {'ok': False, 'why': 'No kit folder was given, so no pillars came in.'}
     rows, where = None, ''
+    brand_doc = _doc(os.path.join(folder, 'brand.json'))
+    pillar_doc = {}
     path = os.path.join(folder, 'pillars.json')
     if os.path.isfile(path):
         try:
@@ -104,33 +126,28 @@ def write_from_kit(folder):
         except (OSError, ValueError) as e:
             return {'ok': False, 'why': 'pillars.json in the kit is not readable: %s' % e}
         rows = d.get('pillars') if isinstance(d, dict) else d
+        pillar_doc = d if isinstance(d, dict) else {}
         where = 'pillars.json'
     if rows is None:
-        bpath = os.path.join(folder, 'brand.json')
-        try:
-            with open(bpath, encoding='utf-8') as f:
-                brand = json.load(f) or {}
-        except (OSError, ValueError):
-            brand = {}
-        rows = brand.get('pillars')
+        rows = brand_doc.get('pillars')
         where = 'brand.json'
     if not rows:
         return {'ok': False, 'why': NONE_IN_KIT, 'none': True}
     why = _check(rows)
     if why:
         return {'ok': False, 'why': 'The pillars in %s were not used: %s.' % (where, why)}
+    renderings = _merge_renderings(brand_doc.get('renderings'), pillar_doc.get('renderings'))
     # the off-topics list belongs to the same brand: his when his kit carries one, and his empty list
     # when it does not - the seed's list is never smuggled in beside his pillars
-    off = []
     if where == 'pillars.json':
-        off = (_doc(path).get('off_topics') or [])
+        off = pillar_doc.get('off_topics') or []
     else:
-        off = (_doc(os.path.join(folder, 'brand.json')).get('off_topics') or [])
+        off = brand_doc.get('off_topics') or []
     os.makedirs(DATA_DIR, exist_ok=True)
     tmp = HIS + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump({'pillars': rows, 'off_topics': off, 'from': where, 'folder': folder},
-                  f, ensure_ascii=False, indent=1)
+        json.dump({'pillars': rows, 'off_topics': off, 'renderings': renderings,
+                   'from': where, 'folder': folder}, f, ensure_ascii=False, indent=1)
     os.replace(tmp, HIS)
     got = read()
     return {'ok': True, 'from': where, 'count': got['count'], 'topics': got['topics'],

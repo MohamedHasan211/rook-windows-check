@@ -825,7 +825,7 @@ function screenPiece() {
   if (S.layerPiece) {
     const answers = Object.keys(S.layerPiece.answers || {}).length;
     pieceRow.appendChild(el('p', { class: 'hint', id: 'layerPieceOpen', text:
-      'Open: ' + (S.layerPiece.piece_type || '') + ' · ' + (S.layerPiece.platform || 'no platform') +
+      'Open: ' + (S.layerPiece.piece_type || '') + ' · ' + (psel.value || 'no platform') +
       (S.layerPiece.topic_name ? ' · ' + S.layerPiece.topic_name : '') + '. Answers recorded: ' +
       answers + ' of ' + ((S.layers && S.layers.layers) || 0) + ' layers.' }));
     pieceRow.appendChild(el('p', { class: 'hint', id: 'layerPieceHow', text:
@@ -853,7 +853,7 @@ function screenPiece() {
     topSel.onchange = function () { pickTopic = topSel.value; };
     pieceRow.appendChild(field('The topic', topSel));
     pieceRow.appendChild(el('p', { class: 'hint', id: 'layerPiecePlatform', text:
-      'The platform is the one picked for the piece above: ' + (S.platform || 'none') + '.' }));
+      'The platform is the one picked for this piece above: ' + (psel.value || 'none') + '.' }));
     /* the button is only there when there is a type to open the piece against: a control that cannot
        work is worse than a card that says why it is not ready */
     if (types.length) pieceRow.appendChild(el('button', { class: 'btn', type: 'button', id: 'layerOpenPiece',
@@ -868,7 +868,7 @@ function screenPiece() {
           return;
         }
         const r = await route('piece-state', { action: 'open', piece_type: typeNow,
-                                               platform: S.platform, pillar: pickPillar,
+                                               platform: psel.value || S.platform, pillar: pickPillar,
                                                topic: topSel.value });
         if (r && r.piece) {
           S.layerPiece = r.piece;
@@ -1188,7 +1188,10 @@ function screenPiece() {
            : '') + '.') }));
   pickAim(S.aimEntry || null);
   const sTopic = el('select', { id: 'startTopic' }, (step('topic').choices || []).map(function (c) {
-    return el('option', { value: c.id, text: c.label }); }));
+    const parent = ownerPillars.filter(function (p) { return (p.topics || []).some(function (t) { return t.id === c.id; }); })[0];
+    const topic = parent && (parent.topics || []).filter(function (t) { return t.id === c.id; })[0];
+    const label = topic ? withChapter(topic.title, parent.chapter) : c.label;
+    return el('option', { value: c.id, text: label }); }));
   startCard.appendChild(field(step('topic').ask || 'What is it about?', sTopic));
   startCard.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'startIdeas',
     onclick: async function () {
