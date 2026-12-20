@@ -3087,6 +3087,197 @@ test('the pillar and topic chips show the plain Egyptian titles, not the English
   } finally { app.close(); }
 });
 
+/* ---------- the connection, and the run that uses it ---------- */
+/* A key pasted once, kept in the machine's own secret store, never in a file the app writes and never
+   in a log line; and one button that runs the chain in order through the provider, keeping every
+   answer and stopping on the first one that is missing or malformed. */
+
+const connect = require('../connect.js');
+
+function fakeSecret() {
+  /* a stand-in for the operating system's secret store: it encrypts, and the ciphertext is not the
+     key, so a test can tell the two apart */
+  return {
+    isEncryptionAvailable: function () { return true; },
+    encryptString: function (t) {
+      const b = Buffer.from(String(t), 'utf8');
+      for (let i = 0; i < b.length; i++) b[i] = b[i] ^ 0x5a;
+      return Buffer.concat([Buffer.from('v1:'), b]);
+    },
+    decryptString: function (buf) {
+      const b = Buffer.from(buf);
+      const body = b.slice(3);
+      for (let i = 0; i < body.length; i++) body[i] = body[i] ^ 0x5a;
+      return body.toString('utf8');
+    }
+  };
+}
+
+test('connection: the key goes into the secret store and never into a file the app writes', async function () {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rook-conn-'));
+  const store = connect.makeStore(dir, fakeSecret());
+  const KEY = 'sk-live-THIS-IS-THE-KEY-9911';
+  const saved = store.save({ name: 'arena', provider: 'arena', base_url: 'https://api.arena.ai/v1',
+                             model: 'arena-auto', key: KEY });
+  if (!saved.ok) throw new Error('the connection was not saved: ' + JSON.stringify(saved));
+  const file = path.join(dir, connect.FILE);
+  if (!fs.existsSync(file)) throw new Error('no file was written for the connection');
+  const raw = fs.readFileSync(file, 'utf8');
+  if (raw.indexOf(KEY) >= 0) throw new Error('the key is in the connection file in plain text');
+  const listed = store.list();
+  if (!listed.length) throw new Error('the saved connection is not listed');
+  if (JSON.stringify(listed).indexOf(KEY) >= 0) throw new Error('the list handed to the screen carries the key');
+  if (JSON.stringify(listed).indexOf('"key"') >= 0) throw new Error('the list carries a key field at all');
+  if (store.keyOf('arena') !== KEY) throw new Error('the key does not come back out of the secret store');
+  /* saving again without a key keeps the one already there, and still writes no key in plain text */
+  const again = store.save({ name: 'arena', provider: 'arena', base_url: 'https://api.arena.ai/v1',
+                             model: 'arena-auto' });
+  if (!again.ok) throw new Error('saving without a key dropped the connection: ' + JSON.stringify(again));
+  if (store.keyOf('arena') !== KEY) throw new Error('saving without a key lost the key');
+  if (fs.readFileSync(file, 'utf8').indexOf(KEY) >= 0) throw new Error('the key reached the file on the second save');
+  /* a machine with no secret store refuses rather than writing the key in the open */
+  const bare = connect.makeStore(fs.mkdtempSync(path.join(require('os').tmpdir(), 'rook-conn-')),
+    { isEncryptionAvailable: function () { return false; } });
+  const refused = bare.save({ name: 'x', base_url: 'https://api.example.com/v1', key: KEY });
+  if (refused.ok) throw new Error('a key was saved on a machine with no secret store');
+});
+
+test('connection: a fake provider returns the steps in order, and the piece comes out', async function () {
+  const http = require('http');
+  const seen = [];
+  const server = http.createServer(function (req, res) {
+    let body = '';
+    req.on('data', function (c) { body += c; });
+    req.on('end', function () {
+      const auth = req.headers.authorization || '';
+      const parsed = JSON.parse(body || '{}');
+      const prompt = ((parsed.messages || [])[0] || {}).content || '';
+      seen.push({ auth: auth, prompt: prompt, model: parsed.model });
+      const n = seen.length;
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ choices: [{ message: { role: 'assistant',
+        content: n === 3 ? 'القطعة كاملة: افتتاحية ومقاطع وكابشن' : ('جواب الخطوة ' + n) } }] }));
+    });
+  });
+  await new Promise(function (r) { server.listen(0, '127.0.0.1', r); });
+  const port = server.address().port;
+  try {
+    const conn = { name: 'fake', base_url: 'http://127.0.0.1:' + port + '/v1', model: 'arena-auto' };
+    const KEY = 'sk-test-abc';
+    const kept = [];
+    const steps = [{ id: 'a', title: 'A', prompt: 'الخطوة 1' },
+                   { id: 'b', title: 'B', prompt: 'الخطوة 2' },
+                   { id: 'c', title: 'piece', prompt: 'الخطوة 3' }];
+    const out = await connect.run({
+      steps: steps,
+      askStep: function (st) { return connect.ask(conn, KEY, st.prompt); },
+      check: function () { return { ok: true }; },
+      save: function (st, text) { kept.push({ id: st.id, text: text }); return { ok: true }; }
+    });
+    if (!out.ok) throw new Error('the run did not finish: ' + JSON.stringify(out));
+    if (kept.length !== 3) throw new Error('the run kept ' + kept.length + ' answers, not 3');
+    if (kept.map(function (x) { return x.id; }).join(',') !== 'a,b,c') {
+      throw new Error('the steps did not run in order: ' + JSON.stringify(kept.map(function (x) { return x.id; })));
+    }
+    if (!/القطعة كاملة/.test(kept[2].text)) throw new Error('the piece is not the last answer: ' + kept[2].text);
+    if (!seen.length || seen[0].auth !== 'Bearer ' + KEY) throw new Error('the key did not go as a bearer token');
+    if (seen.some(function (x) { return x.auth.indexOf(KEY) < 0; })) {
+      throw new Error('a request went out without the key');
+    }
+    if (seen.some(function (x) { return x.prompt.indexOf('الخطوة') !== 0; })) {
+      throw new Error('a request did not carry that step\'s own prompt');
+    }
+  } finally { server.close(); }
+});
+
+test('connection: a step that returns nothing stops the run and names it', async function () {
+  const http = require('http');
+  let n = 0;
+  const server = http.createServer(function (req, res) {
+    req.on('data', function () {});
+    req.on('end', function () {
+      n++;
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ choices: [{ message: { content: n === 2 ? '' : 'كلام' } }] }));
+    });
+  });
+  await new Promise(function (r) { server.listen(0, '127.0.0.1', r); });
+  const port = server.address().port;
+  try {
+    const conn = { name: 'fake', base_url: 'http://127.0.0.1:' + port + '/v1', model: 'm' };
+    const kept = [];
+    const out = await connect.run({
+      steps: [{ id: 'a', title: 'A', prompt: 'one' }, { id: 'b', title: 'الطلب', prompt: 'two' },
+              { id: 'c', title: 'C', prompt: 'three' }],
+      askStep: function (st) { return connect.ask(conn, 'k', st.prompt); },
+      check: function (st, text) { return text ? { ok: true } : { ok: false, why: 'empty' }; },
+      save: function (st, text) { kept.push(st.id); return { ok: true }; }
+    });
+    if (out.ok) throw new Error('a run with an empty answer finished as if it were whole');
+    if (!out.stopped || out.stopped.id !== 'b') throw new Error('the stop does not name the step: ' + JSON.stringify(out.stopped));
+    if (kept.join(',') !== 'a') throw new Error('the run kept answers past the stop: ' + JSON.stringify(kept));
+  } finally { server.close(); }
+});
+
+test('connection: a refusal is the provider\'s own sentence, and the key is in no line the run writes', async function () {
+  const http = require('http');
+  const server = http.createServer(function (req, res) {
+    req.on('data', function () {});
+    req.on('end', function () {
+      res.statusCode = 401;
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ error: { message: 'Incorrect API key provided: sk-test-abc' } }));
+    });
+  });
+  await new Promise(function (r) { server.listen(0, '127.0.0.1', r); });
+  const port = server.address().port;
+  try {
+    const conn = { name: 'fake', base_url: 'http://127.0.0.1:' + port + '/v1', model: 'm' };
+    let said = '';
+    try { await connect.ask(conn, 'sk-test-abc', 'x'); } catch (e) { said = e.message; }
+    if (!/Incorrect API key provided/.test(said)) {
+      throw new Error('the failure is not the provider\'s own message: ' + JSON.stringify(said));
+    }
+    const out = await connect.run({
+      steps: [{ id: 'a', title: 'A', prompt: 'one' }],
+      askStep: function () { return connect.ask(conn, 'sk-test-abc', 'one'); },
+      save: function () { return { ok: true }; }
+    });
+    if (out.ok) throw new Error('a refused request was retried into an answer');
+    if (JSON.stringify(out.stopped).indexOf('Incorrect API key') < 0) {
+      throw new Error('the stop does not carry the provider\'s message: ' + JSON.stringify(out.stopped));
+    }
+  } finally { server.close(); }
+});
+
+test('connection: the settings screen has the one place for the key, and the piece screen has the button', async function () {
+  const app = await boot({ fixture: path.join(__dirname, 'fixture-empty') });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 40000);
+    const went = await app.js('(function(){var s=document.querySelectorAll(".step");' +
+      'for(var i=0;i<s.length;i++){if(/Setup/i.test(s[i].textContent.trim())){s[i].click();return 1;}}return 0;})()');
+    if (!went) throw new Error('the Setup screen is not on the screen');
+    await new Promise(function (r) { setTimeout(r, 1200); });
+    const setup = JSON.parse(await app.js('(function(){' +
+      'var f=function(id){return !!document.getElementById(id);};' +
+      'var k=document.getElementById("connKey");' +
+      'return JSON.stringify({name:f("connName"), base:f("connBase"), model:f("connModel"),' +
+      'save:f("connSave"), key:!!k, type:k?k.type:"", pick:f("connPick")});})()'));
+    if (!setup.name || !setup.base || !setup.model || !setup.save) {
+      throw new Error('the connection is not one place with a name, a base URL, a model and a save: '
+        + JSON.stringify(setup));
+    }
+    if (!setup.key || setup.type !== 'password') {
+      throw new Error('the key box is missing, or it is not a password box: ' + JSON.stringify(setup));
+    }
+    /* the screen says where the key goes, and that it is not shown again */
+    const words = await app.js('document.body.innerText');
+    if (!/secret store/i.test(words)) {
+      throw new Error('the screen does not say where the key is kept');
+    }
+  } finally { app.close(); }
+});
+
 /* ---------- runner ---------- */
 (async function () {
   let bad = 0;

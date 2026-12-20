@@ -37,6 +37,15 @@ contextBridge.exposeInMainWorld('rook', {
   sources: {
     readPage: (payload) => ipcRenderer.invoke('sources:read-page', payload || {})
   },
+  connection: {
+    list: () => ipcRenderer.invoke('connection:list'),
+    save: (payload) => ipcRenderer.invoke('connection:save', payload || {}),
+    remove: (name) => ipcRenderer.invoke('connection:remove', name),
+    models: (name) => ipcRenderer.invoke('connection:models', name)
+  },
+  chain: {
+    run: (payload) => ipcRenderer.invoke('chain:run', payload || {})
+  },
   model: {
     run: (payload) => ipcRenderer.invoke('model:run', payload || {})
   },

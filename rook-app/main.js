@@ -2,8 +2,10 @@
 /* Rook — the window. Everything is local: no server, no address, no telemetry.
    The logic lives in the core behind a pipe (see bridge.js); this file opens the
    window, starts the core, and says plainly when either of them is not right. */
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, Notification, Tray, nativeImage, net } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, Notification, Tray, nativeImage, net,
+        safeStorage } = require('electron');
 const path = require('path');
+const connect = require('./connect.js');
 const fs = require('fs');
 const os = require('os');
 const { createBridge } = require('./bridge');
@@ -1101,6 +1103,94 @@ ipcMain.handle('core:call', async function (evt, cmd, payload) {
     reason('core', cmd + ' failed: ' + e.message);
     return { ok: false, error: e.message, trace: e.trace || [] };
   }
+});
+
+/* ------------------------------------------------------------------ the connection and the run */
+
+const connections = connect.makeStore(USER_DIR, safeStorage);
+
+ipcMain.handle('connection:list', function () {
+  /* what the screen gets: the name, the provider, the address and the model. Never the key. */
+  return { ok: true, connections: connections.list() };
+});
+
+ipcMain.handle('connection:save', function (evt, payload) {
+  const r = connections.save(payload || {});
+  if (r.ok) {
+    /* the log says a connection was saved, and which one. It never says what the key is. */
+    log('connection saved: ' + r.connection.name + ' · ' + r.connection.base_url +
+        ' · ' + (r.connection.model || 'default model'));
+  } else {
+    log('connection not saved: ' + r.why);
+  }
+  return r;
+});
+
+ipcMain.handle('connection:remove', function (evt, name) {
+  const r = connections.remove(String(name || ''));
+  log('connection removed: ' + String(name || ''));
+  return r;
+});
+
+ipcMain.handle('connection:models', async function (evt, name) {
+  const conn = connections.get(String(name || ''));
+  if (!conn) return { ok: false, why: 'There is no connection called ' + name + '.' };
+  const key = connections.keyOf(conn.name);
+  if (!key) return { ok: false, why: 'The key for this connection is not in the secret store.' };
+  try {
+    return { ok: true, models: await connect.models(conn, key) };
+  } catch (e) {
+    return { ok: false, why: String(e && e.message || e) };
+  }
+});
+
+/* One button: the chain runs in order through the connection, keeps every answer, and stops at the
+   first step whose answer is missing or malformed, naming it. The per-step prompts and boxes stay. */
+ipcMain.handle('chain:run', async function (evt, payload) {
+  const name = String((payload && payload.connection) || '').trim();
+  const conn = connections.get(name);
+  if (!conn) return { ok: false, why: 'Pick a connection first: there is none called ' + (name || '(none)') + '.' };
+  const key = connections.keyOf(name);
+  if (!key) return { ok: false, why: 'The key for this connection is not in the secret store. Paste it again in Settings.' };
+  const body = (payload && payload.body) || {};
+  let chain = null;
+  try {
+    const res = await bridge.call('api', { route: 'layers', body: body }, 120000);
+    chain = ((res || {}).result || res || {}).chain || null;
+  } catch (e) {
+    return { ok: false, why: 'The chain could not be read: ' + e.message };
+  }
+  if (!chain || !(chain.steps || []).length) return { ok: false, why: 'There is no chain for this piece.' };
+  const steps = chain.steps.map(function (x) {
+    return { id: x.id, title: x.title, prompt: x.prompt, answer: x.answer };
+  });
+  const out = await connect.run({
+    steps: steps,
+    askStep: function (step) { return connect.ask(conn, key, step.prompt); },
+    check: function (step, text) {
+      /* a step that asks him a question is not a step that produced the piece: the run stops rather
+         than keeping it as an answer */
+      const t = String(text || '').trim();
+      if (!t) return { ok: false, why: 'The provider returned nothing for this step.' };
+      if (/\?\s*$/.test(t)) return { ok: false, why: 'The answer is a question back, not the content of this step.' };
+      return { ok: true };
+    },
+    save: async function (step, text) {
+      try {
+        const r = await bridge.call('api', { route: 'piece-state',
+                                             body: Object.assign({ action: 'answer', layer: step.id, text: text }, body) },
+                                    60000);
+        const res = (r || {}).result || r || {};
+        return res && res.piece ? { ok: true } : { ok: false, why: (res && res.why) || 'The answer was not kept.' };
+      } catch (e) {
+        return { ok: false, why: 'The answer could not be kept: ' + e.message };
+      }
+    }
+  });
+  /* the run itself says which step it reached and where it stopped; the key is not in this line */
+  log('chain run on ' + name + ': ' + (out.ok ? 'finished ' + out.done.length + ' steps'
+                                             : 'stopped at ' + (out.stopped || {}).id));
+  return out;
 });
 
 ipcMain.handle('app:version', function () {

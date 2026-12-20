@@ -223,6 +223,41 @@ piece_state.answer(fresh, 'colours', 'background: #0B0B0F\ntext: #123456')
 refused2 = design.render(fresh, kit, PIECE, '/tmp/rook-chain-test-3.svg')
 check(refused2.get('ok') is False, 'a colour the kit does not have was drawn anyway: %r' % (refused2,))
 
+# ---- the writing steps carry his own published lines as the voice, not a description of it
+import rooklib  # noqa: E402
+voice_piece = piece_state.new(TYPE, platform='facebook', pillar='03', topic='05',
+                              subject='الكتابة اللي بتفرق')
+rooklib.log_event(kind='piece', pid='pid-voice-1', published=True, pillar='03', topic='05',
+                  words='اللي بيقرا كتير ومش بيكتب بيفضل متفرج على شغل غيره')
+rooklib.log_event(kind='piece', pid='pid-voice-2', published=True, pillar='03', topic='05',
+                  words='صفحة كل يوم أحسن من عشرة أفكار مش مكتوبة')
+hook_prompt = [x for x in chain.state(table, voice_piece, None)['steps']
+               if x['id'] == 'hook_shape'][0]['prompt']
+check('صوتك' in hook_prompt, 'the hook step does not carry his voice at all')
+check('اللي بيقرا كتير ومش بيكتب' in hook_prompt or 'صفحة كل يوم أحسن' in hook_prompt,
+      'the hook step carries no line of his own writing')
+check('من غير ما تكرر سطر منهم' in hook_prompt,
+      'the step quotes his lines but does not say the new words must sound like them')
+
+# a record with nothing published says so plainly instead of quoting nothing
+import piece_memory  # noqa: E402
+_was = piece_memory.brief
+piece_memory.brief = lambda *a, **k: {'said': []}
+try:
+    quiet = chain._voice_lines({'pillar': '09', 'topic': '09'})
+finally:
+    piece_memory.brief = _was
+check(any('مفيش سطور منشورة' in x for x in quiet),
+      'with no published lines the step does not say so plainly: %r' % (quiet,))
+
+# ---- the piece step asks for the action the goal step settled, and forbids a generic close
+piece_state.answer(voice_piece, 'goal', 'يسألني عن الكتاب اللي بيشتغل عليه')
+final_prompt = [x for x in chain.state(table, voice_piece, None)['steps'] if x['id'] == 'piece'][0]['prompt']
+check('يسألني عن الكتاب اللي بيشتغل عليه' in final_prompt,
+      'the piece step does not carry the action from the goal step')
+check('جرب بنفسك' in final_prompt and 'ممنوع' in final_prompt,
+      'the piece step does not forbid the generic close by name')
+
 # ---- and with no piece open there is no chain
 none = chain.state(table, None, None)
 check(none.get('ok') is False and not none.get('steps'), 'a chain is offered with no piece open')

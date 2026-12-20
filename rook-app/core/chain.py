@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import re
 """The chain: a piece is made in steps, and every step writes a piece of the content.
 
 His specification, 20 December: "the layers mustn't end with a question, it must end with a layer of
@@ -186,6 +187,33 @@ def _cap(piece):
         return 0
 
 
+
+# The steps that write words for the piece. His own published lines go into these, as the voice to
+# write in: a description of the voice returns generic Arabic, his own lines do not.
+WRITING = {'hook_shape', 'beat_plan', 'captions', 'post_caption', LAST}
+
+
+def _voice_lines(piece):
+    """Two or three lines he published before, quoted, as the voice the new words must sound like."""
+    out = []
+    try:
+        import piece_memory
+        brief = piece_memory.brief((piece or {}).get('pillar') or None,
+                                   (piece or {}).get('topic') or None, limit=3)
+        said = [str((x or {}).get('words') or '').strip() for x in (brief.get('said') or [])]
+        said = [re.sub(r'\s+', ' ', x) for x in said if x]
+    except Exception:  # noqa: BLE001
+        said = []
+    if not said:
+        out.append('صوتك: مفيش سطور منشورة على السجل لسه، فاكتب بصوت البراند اللي تحت.')
+        return out
+    out.append('صوتك: دي سطور انت نشرتها قبل كده، والجديد لازم يطلع بنفس الصوت:')
+    for line in said[-3:]:
+        out.append('- «%s»' % (line[:220] + ('…' if len(line) > 220 else '')))
+    out.append('من غير ما تكرر سطر منهم بالحرف، ومن غير ما تشرح الصوت: اكتب بيه.')
+    return out
+
+
 def step_prompt(table, step, n, of, piece, brand=None):
     """One step of the chain: what it produces, what it reads, and what it must not do.
 
@@ -231,6 +259,8 @@ def step_prompt(table, step, n, of, piece, brand=None):
         L.append('دي أول خطوة، فمفيش حاجة قبلها غير اللي فوق.')
         L.append('')
     L.append('اللي انت بتطلعه في الخطوة دي: %s.' % produces)
+    if key in WRITING:
+        L.extend(_voice_lines(piece))
     nxt = allsteps[pos + 1] if pos + 1 < len(allsteps) else None
     if nxt:
         L.append('اللي بيقراه بعدك: %s.' % nxt['title'])
@@ -240,7 +270,13 @@ def step_prompt(table, step, n, of, piece, brand=None):
         L.append('- سطر الافتتاح زي ما هيظهر على الشاشة.')
         L.append('- المقاطع بالترتيب، وكل مقطع فيه اللي بيتقال فيه بالكلمات.')
         L.append('- الكابشن زي ما هيتلزق.')
-        L.append('- القفل: آخر سطر، واللي عايز القارئ يعمله.')
+        _goal = answer_for(piece, 'goal')
+        if _goal:
+            L.append('- القفل: آخر سطر، وبيطلب الحاجة اللي في الطلب بالحرف: «%s».' % _goal.strip()[:200])
+            L.append('  القفل العام ممنوع: مفيش «جرب بنفسك» ولا «ابعتلي كلمة هدف» ولا أي قفل '
+                     'ما بيطلبش الحاجة اللي في الطلب.')
+        else:
+            L.append('- القفل: آخر سطر، واللي عايز القارئ يعمله.')
         L.append('بين كل جزء وجزء سطر فاضي، وأجزاء الجزء الواحد ورا بعضها من غير سطر فاضي بينهم.')
         L.append('مفيش لافتة ومفيش رقم قبل أي سطر: مفيش «الافتتاحية:» ولا «المقطع الأول:» ولا «1.»، '
                  'لأن اللي بيتكتب هو اللي هيظهر على الشاشة بالحرف.')

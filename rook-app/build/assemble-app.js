@@ -22,7 +22,7 @@ const ELECTRON_VERSION = process.env.ROOK_ELECTRON || '45.6.2';
 const ELECTRON_URL = 'https://github.com/electron/electron/releases/download/v' +
   ELECTRON_VERSION + '/electron-v' + ELECTRON_VERSION + '-win32-x64.zip';
 
-const APP_FILES = ['main.js', 'preload.js', 'updater.js', 'bridge.js', 'worker.js', 'monitor.js', 'selfdev.js', 'vault.js', 'signin.js', 'package.json', 'VERSION',
+const APP_FILES = ['main.js', 'preload.js', 'connect.js', 'updater.js', 'bridge.js', 'worker.js', 'monitor.js', 'selfdev.js', 'vault.js', 'signin.js', 'package.json', 'VERSION',
                    'ui', 'seed', 'brand-src', 'platforms', 'tools', 'core',
                    /* the suite travels with the app: the gate that decides whether Rook may change
                       itself runs it, and a gate whose suite is not in the build refuses everything */

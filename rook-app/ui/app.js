@@ -996,6 +996,36 @@ function screenPiece() {
         } }, ['Use this subject']));
       cc2.appendChild(el('p', { class: 'src', id: 'chainCount',
         text: ch.done + ' of ' + ch.of + ' steps done.' }));
+      /* one button: the steps run in order through the connection, and the piece comes out at the
+         end. The per-step prompts and boxes below stay, so he can still take one step by hand. */
+      const conns = S.connections || [];
+      const runPick = el('select', { id: 'chainConn' });
+      runPick.appendChild(el('option', { value: '', text: conns.length ? 'pick a connection' : 'no connection: add one in Setup' }));
+      conns.forEach(function (c) { runPick.appendChild(el('option', { value: c.name, text: c.name })); });
+      if (S.connName) runPick.value = S.connName;
+      cc2.appendChild(field('Run it through', runPick));
+      const runState = el('p', { class: 'src', id: 'chainRunState', text: '' });
+      cc2.appendChild(el('div', { class: 'row' }, [
+        el('button', { class: 'btn', type: 'button', id: 'chainRun', onclick: async function () {
+          const name = runPick.value || S.connName || '';
+          if (!name) { toast('Add a connection in Setup first.'); return; }
+          runState.textContent = 'Running the steps in order…';
+          const r = await window.rook.chain.run({ connection: name,
+            body: { piece_type: S.layerType || 'design post',
+                    pid: (S.layerPiece && S.layerPiece.pid) || '' } });
+          if (r && r.ok) {
+            runState.textContent = 'All ' + (r.done || []).length + ' steps came back, and the piece is the last one.';
+            toast('The piece is ready.');
+          } else {
+            const st = (r && r.stopped) || {};
+            runState.textContent = 'Stopped at «' + (st.title || st.id || '?') + '»: ' + (st.why || (r && r.why) || '');
+            toast('Stopped at «' + (st.title || st.id || '?') + '».');
+          }
+          await loadLayers();
+          render();
+        } }, ['Run the chain'])
+      ]));
+      cc2.appendChild(runState);
       if (ch.stop && ch.stop.line) {
         cc2.appendChild(el('p', { class: 'hint bad', id: 'chainStop', text: ch.stop.line }));
       }
@@ -2634,6 +2664,7 @@ function screenReview() {
 
 async function loadReminder() {
   try { S.reminder = await window.rook.reminder.get(); } catch (e) { S.reminder = {}; }
+  try { S.connections = (await window.rook.connection.list()).connections || []; } catch (e) { S.connections = []; }
 }
 
 async function saveReminder() {
@@ -2671,6 +2702,79 @@ function screenSetup() {
   s.appendChild(el('h1', { text: 'Setup' }));
   s.appendChild(el('p', { class: 'sub', text: 'The accounts you open, the reminder, the checks, and the update.' }));
   add(s, organLine('arteries'));
+
+  /* the connection: one place where he pastes a key once. The key is kept in the machine's own secret
+     store, and once it is saved it is never shown again: the screen says it is there, not what it is. */
+  const connCard = card('The connection', 'Where the chain gets its words. One key, pasted once, kept on this '
+    + 'machine only: never in the code, never in a log, and not shown again after it is saved.');
+  const list = S.connections || [];
+  const pick = el('select', { id: 'connPick' });
+  pick.appendChild(el('option', { value: '', text: list.length ? 'pick one' : 'no connection yet' }));
+  list.forEach(function (c) {
+    pick.appendChild(el('option', { value: c.name, text: c.name + ' · ' + (c.model || 'default') }));
+  });
+  pick.value = S.connName || '';
+  pick.onchange = function () { S.connName = pick.value; };
+  connCard.appendChild(field('Saved', pick));
+  const nm = el('input', { type: 'text', id: 'connName', placeholder: 'a name, for you: arena' });
+  nm.value = S.connName || '';
+  connCard.appendChild(field('Name', nm));
+  const prov = el('select', { id: 'connProvider' });
+  [['arena', 'Arena'], ['openai', 'OpenAI'], ['anthropic', 'Anthropic'], ['other', 'Another provider that speaks the same shape']]
+    .forEach(function (x) { prov.appendChild(el('option', { value: x[0], text: x[1] })); });
+  prov.value = S.connProvider || 'arena';
+  const bases = { arena: 'https://api.arena.ai/v1', openai: 'https://api.openai.com/v1',
+                  anthropic: 'https://api.anthropic.com/v1', other: '' };
+  const base = el('input', { type: 'text', id: 'connBase', placeholder: 'https://…/v1' });
+  base.value = bases[prov.value] || '';
+  prov.onchange = function () { base.value = bases[prov.value] || ''; };
+  connCard.appendChild(field('Provider', prov));
+  connCard.appendChild(field('Base URL', base));
+  const mdl = el('input', { type: 'text', id: 'connModel', placeholder: 'arena-auto' });
+  mdl.value = S.connModel || '';
+  connCard.appendChild(field('Model', mdl));
+  const ky = el('input', { type: 'password', id: 'connKey', autocomplete: 'off',
+                           placeholder: 'paste the key once' });
+  connCard.appendChild(field('Key', ky));
+  connCard.appendChild(el('p', { class: 'hint', text: 'Saved connections keep the key in this machine\'s secret '
+    + 'store. After it is saved the key is not shown again, not even to you: saving again without a key '
+    + 'keeps the one already there.' }));
+  connCard.appendChild(el('div', { class: 'row' }, [
+    el('button', { class: 'btn', type: 'button', id: 'connSave', onclick: async function () {
+      const r = await window.rook.connection.save({ name: nm.value, provider: prov.value,
+        base_url: base.value, model: mdl.value, key: ky.value });
+      if (r.ok) {
+        ky.value = '';
+        S.connName = r.connection.name;
+        S.connections = (await window.rook.connection.list()).connections || [];
+        toast('Saved. The key is in the secret store, and it will not be shown again.');
+      } else {
+        toast(r.why || 'That was not saved.');
+      }
+      render();
+    } }, ['Save the connection']),
+    el('button', { class: 'btn ghost', type: 'button', id: 'connModels', onclick: async function () {
+      const r = await window.rook.connection.models(nm.value || S.connName || '');
+      toast(r.ok ? ('The provider lists ' + (r.models || []).length + ' models: '
+        + (r.models || []).slice(0, 6).join(', ')) : (r.why || 'The list could not be read.'));
+    } }, ['Read the model list']),
+    el('button', { class: 'btn ghost', type: 'button', id: 'connRemove', onclick: async function () {
+      const name = nm.value || S.connName || '';
+      if (!name) { toast('Pick a connection to remove.'); return; }
+      await window.rook.connection.remove(name);
+      S.connName = '';
+      S.connections = (await window.rook.connection.list()).connections || [];
+      toast('Removed ' + name + ', and the key with it.');
+      render();
+    } }, ['Remove'])
+  ]));
+  if (list.length) {
+    connCard.appendChild(el('p', { class: 'hint', id: 'connList', text: list.map(function (c) {
+      return c.name + ' · ' + c.base_url + ' · ' + (c.model || 'default model')
+        + ' · ' + (c.has_key ? 'key saved' : 'no key');
+    }).join(' · ') }));
+  }
+  s.appendChild(connCard);
 
   /* the reminder: a time and a line. It is kept by the window that stays open in the tray, so it
      fires whether or not the window was ever opened that day, and it says plainly whether the
