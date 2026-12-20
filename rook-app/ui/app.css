@@ -47,7 +47,7 @@ details.trace summary{cursor:pointer;color:var(--teal);font-size:13px}
 .trow .src{color:var(--muted);font-size:12px}
 .field{margin:12px 0}
 .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
-.field input[type=number],.field input[type=text]{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+.field input[type=number],.field input[type=text],.field input[type=password],.field select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
 .note{color:var(--muted);font-size:13px}
 .ok{color:var(--teal-deep)}
 .bad{color:var(--orange)}
