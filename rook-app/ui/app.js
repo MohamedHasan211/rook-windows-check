@@ -63,6 +63,7 @@ try { console.log('[start] renderer script started'); } catch (e) {}
 
 const S = { version: null, state: null, screen: 'today', lang: 'eg_ar', platform: 'instagram',
             brief: null, briefs: null, pieceCount: 1, check: null, update: null, draftCheck: null,
+            newPiece: false,
             piece: { pillar: null, topic: null, shape: 'post',
             colors: [], published: false }, notify: null, gate: null, layerPiece: null, start: null, paste: null, sources: null, aims: null, aimsState: null, aim: '', aimId: '', aimEntry: null };
 
@@ -95,6 +96,13 @@ async function api(cmd, payload) {
   return res;
 }
 function route(name, body) { return api('api', { route: name, body: body || {} }); }
+
+/* The one way in, from anywhere: the piece screen in its guided order, and the nav cut down to it. */
+function startNewPiece() {
+  S.newPiece = true;
+  S.layerPiece = null;
+  go('piece');
+}
 
 function organLine(key) {
   const map = (S.state && S.state.organs && S.state.organs.map) || {};
@@ -209,6 +217,12 @@ function screenToday() {
   const a = t.assignment || st.assignment || {};
   const s = el('div', { class: 'screen' });
   s.appendChild(el('h1', { text: 'Today' }));
+  /* The one way in, first on the screen and named the same everywhere: a new piece is four questions
+     and then the layers, and nothing else is on the way. */
+  s.appendChild(el('button', { class: 'big-btn', type: 'button', id: 'todayNewPiece',
+    onclick: function () { startNewPiece(); } }, ['Make a new piece']));
+  s.appendChild(el('p', { class: 'note', id: 'todayNewPieceNote', text:
+    'Four questions, then the layers of that piece. The other screens are there when you want them.' }));
   if (a && a.topic_why) s.appendChild(el('p', { class: 'src', id: 'topicFrom', text: a.topic_why }));
   const pieces = (a.numbers && a.numbers.published_total) || 0;
   const step = firstRunStep(st);
@@ -1347,6 +1361,21 @@ function screenPiece() {
   c.appendChild(pasteCard);
   c.appendChild(startCard);
   c.appendChild(lc);
+  /* The guided way in: with a new piece in hand the screen carries the four questions, then the
+     layers, then the paste - and not the log card, the draft card or the look-up card, which belong
+     to a piece that exists. Nothing is removed from the app; the flow just stops showing it. */
+  if (S.newPiece) {
+    s.appendChild(el('p', { class: 'hint', id: 'flowLine', text:
+      'A new piece, in order: answer the four questions, open it, then take the layers one at a time. ' +
+      'Logging it, the draft check and the look-up card are on this screen once the piece is open.' }));
+    s.appendChild(startCard);
+    s.appendChild(lc);
+    s.appendChild(pasteCard);
+    s.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'flowLeave',
+      onclick: function () { S.newPiece = false; render(); } },
+      ['Leave this and show every screen']));
+    return s;
+  }
 
   /* consent is the permission, not a courtesy: with nothing recorded the piece is not stamped,
      and the screen says it does not know rather than assuming either way */
@@ -3434,10 +3463,22 @@ function render() {
   main.innerHTML = '';
   const nav = document.getElementById('steps');
   nav.innerHTML = '';
-  STEPS.forEach(function (pair) {
-    nav.appendChild(el('button', { class: 'step', type: 'button', 'aria-current': String(S.screen === pair[0]),
-      onclick: function () { go(pair[0]); } }, [pair[1]]));
-  });
+  /* One way in. While a new piece is being made, the nav carries only the two screens that belong to
+     it and a way back to everything else: eleven buttons that all look equally first is the maze he
+     described. The other screens are not gone, they stop competing with the first step. */
+  const inFlow = !!S.newPiece;
+  (inFlow ? STEPS.filter(function (p) { return p[0] === 'today' || p[0] === 'piece'; }) : STEPS)
+    .forEach(function (pair) {
+      nav.appendChild(el('button', { class: 'step', type: 'button', 'aria-current': String(S.screen === pair[0]),
+        onclick: function () { go(pair[0]); } }, [pair[1]]));
+    });
+  if (inFlow) {
+    nav.appendChild(el('button', { class: 'step', type: 'button', id: 'navAllScreens',
+      onclick: function () { S.newPiece = false; render(); } }, ['All screens']));
+  } else {
+    nav.appendChild(el('button', { class: 'step newpiece', type: 'button', id: 'navNewPiece',
+      onclick: function () { startNewPiece(); } }, ['New piece']));
+  }
   let screen;
   if (S.coreError) screen = screenCoreDown();
   else if (S.screen === 'strategy') screen = screenStrategy();

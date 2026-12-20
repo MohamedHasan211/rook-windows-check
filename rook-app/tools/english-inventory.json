@@ -185,14 +185,19 @@
    "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
   },
   "tests/py/test_gate_copy_pass.py": {
-   "arabic_chars": 0,
+   "arabic_chars": 220,
    "label": "content",
    "why": "A test that writes Arabic copy on purpose: the copy the gate reads, and the kit titles the pickers show."
   },
   "tests/py/test_kit_topic_labels.py": {
-   "arabic_chars": 0,
+   "arabic_chars": 39,
    "label": "content",
    "why": "A test that writes Arabic copy on purpose: the copy the gate reads, and the kit titles the pickers show."
+  },
+  "seed/pillar_titles.json": {
+   "arabic_chars": 397,
+   "label": "content",
+   "why": "The plain Egyptian title of every pillar and topic Rook ships, keyed by id: the words the chips show, and the reason the wording changed."
   }
  },
  "note": "Every Arabic string in the tree, labelled. chrome is the files the person reads as the app itself, and they hold no Arabic at all: English-only is his first point. content is Arabic the work needs. A file that is not listed here and holds Arabic fails the test until it is labelled, and a file labelled chrome fails outright. core/rooklib.py is labelled content for his words and the book's, and its screen-bound strings are chrome and English: tools/screen_strings.py reads the file as a syntax tree and tests/py/test_english.py fails on any Arabic under a key the screens print. The ten section names that used to be listed here as content are gone: they were the label on every screen, they are English now, and tests/py/test_screen_language.py reads the payload the screens print rather than the source, so the next one cannot hide in a tuple.",

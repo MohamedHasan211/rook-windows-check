@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""The way in: four plain questions, in English, answered offline, opening the piece they describe.
+"""The way in: four plain questions, answered offline, opening the piece they describe.
 
 He asked for three things in this order: the entry and the plain words, the brand as one loadable
 thing, and ideas when he has none. This holds all three where they can be held without a window: the
-questions and their order, the picks in English, a piece opened only when the four answers are there,
+questions and their order, the platform and the kind in English and the subjects and topics in his own words, a piece opened only when the four answers are there,
 ideas made with no network, and a kit folder that every prompt reads its brand from.
 """
 import json, os, re, sys, tempfile
@@ -39,15 +39,29 @@ for s in steps:
     check(not plain_words.jargon_in(s['ask']), '%s is asked in a trade word: %r' % (s['id'], s['ask']))
     check(not plain_words.jargon_in(s['help']), '%s is explained in a trade word: %r' % (s['id'], s['help']))
 
-# ---- every pick is in English, and his own Arabic titles are not shown
+# ---- the platform and the kind of post are English, and the subjects and topics are his own words
+# The labels for pillars and topics used to be the English renderings, and on 20 December he said the
+# titles were written the hard way and he could not choose from them. So the two picks that name his
+# own material show his own titles; the English rendering stays in the specification, which is English.
 ch = start_flow.choices(PLATS, PILLARS, REND)
 check(len(ch['platform']) >= 2 and len(ch['type']) >= 80 and len(ch['topic']) >= 10,
       'the picks are too few to be the whole record: %d platforms, %d kinds, %d topics'
       % (len(ch['platform']), len(ch['type']), len(ch['topic'])))
-for kind in ('platform', 'type', 'subject', 'topic'):
+for kind in ('platform', 'type'):
     for c in ch[kind]:
         if AR.search(str(c['label'])):
             check(False, 'a %s pick is in Arabic: %r' % (kind, c['label']))
+            break
+_titles = {str(p['id']): p['title'] for p in PILLARS}
+for p in PILLARS:
+    for t in p.get('topics') or []:
+        _titles[str(t['id'])] = t['title']
+for kind in ('subject', 'topic'):
+    for c in ch[kind]:
+        want = _titles.get(str(c['id']))
+        if want and str(c['label']) != want:
+            check(False, 'a %s pick is not his own title: %r, wanted %r'
+                  % (kind, c['label'], want))
             break
 
 # ---- a missing answer comes back with the question that asks for it, and nothing is opened
@@ -67,7 +81,8 @@ check(r.get('layers') == len(layers.table_for('Facebook photo post')['layers']),
       'the flow does not say how many steps the post has')
 piece = r['piece']
 check(piece['subject'] == aim, 'the aim he typed is not the piece\u2019s subject')
-check(not AR.search(piece['topic_name']), 'the piece carries an Arabic topic title: %r' % piece['topic_name'])
+check(piece['topic_name'] == _titles.get(str(piece['topic']), piece['topic_name']),
+      'the piece does not carry the topic\u2019s own title: %r' % piece['topic_name'])
 prompt = layer_prompts.prompts_for('Facebook photo post', piece=piece)['prompts'][0]
 check(aim in prompt, 'the aim he typed is not in the prompt written for the piece')
 check('THIS PIECE' in prompt, 'the prompt written for the piece does not carry the piece')
@@ -129,7 +144,7 @@ if fails:
     if len(fails) > 20:
         print('... and %d more' % (len(fails) - 20))
     sys.exit(1)
-print('four plain questions in order; every pick in English; a missing answer comes back as its own '
+print('four plain questions in order; the platform and the kind in English, the subjects and topics in his own words; a missing answer comes back as its own '
       'question; the four answers open the piece and its prompt carries the aim and the brand; ideas '
       'are offline, repeatable and change with the theme; a kit folder is the brand every prompt reads; '
       'and all %d layers lose the trade words on the screen while the rule keeps them' % n)

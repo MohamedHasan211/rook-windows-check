@@ -2692,6 +2692,84 @@ test('Today: a new brief appears as soon as the two numbers are saved, without p
   } finally { app.close(); }
 });
 
+/* 92 - the top bar stayed with the page instead of over it. The cause was one rule: html/body height
+   100% made the body exactly the viewport, so the sticky header's containing block ended at the fold
+   and the header scrolled away with the rest. min-height lets the body grow with the page. */
+test('the top bar stays at the top of the window while the page scrolls', async function () {
+  const app = await boot({ fixture: path.join(__dirname, 'fixture-empty') });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 40000);
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()==="Piece"){s[i].click();return 1;}}return 0;})()');
+    await app.waitFor('!!document.getElementById("startCard")', 20000);
+    const tall = await app.js('(function(){return document.documentElement.scrollHeight > window.innerHeight + 100;})()');
+    if (!tall) throw new Error('the page is not tall enough to scroll, so this test proves nothing');
+    await app.js('window.scrollTo(0, 600); 1');
+    await new Promise(function (r) { setTimeout(r, 400); });
+    const seen = JSON.parse(await app.js('(function(){var h=document.querySelector("header.top");' +
+      'var r=h.getBoundingClientRect();return JSON.stringify({top:Math.round(r.top),y:Math.round(window.scrollY),' +
+      'pos:getComputedStyle(h).position});})()'));
+    if (seen.y < 100) throw new Error('the window did not scroll: ' + JSON.stringify(seen));
+    if (seen.top !== 0) throw new Error('the top bar scrolled away with the page: ' + JSON.stringify(seen));
+    if (seen.pos !== 'sticky' && seen.pos !== 'fixed') throw new Error('the top bar is not held by its own rule: ' + JSON.stringify(seen));
+  } finally { app.close(); }
+});
+
+/* 93 - the eleven screens were a maze: he did not know which to open first. There is one action now,
+   on Today and in the top bar, and while a piece is being made the rest stops competing with it. */
+test('one way in: a new piece from Today, and the other screens stop competing until it is open', async function () {
+  const app = await boot({ fixture: path.join(__dirname, 'fixture-empty') });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 40000);
+    const before = await app.js('document.querySelectorAll(".step").length');
+    if (before < 10) throw new Error('the nav is shorter than the screens it lists: ' + before);
+    const entry = await app.waitFor('!!document.getElementById("todayNewPiece")', 15000);
+    if (!entry) throw new Error('Today has no single action to start a piece');
+    await app.js('document.getElementById("todayNewPiece").click();1');
+    const flow = await app.waitFor('(function(){var f=document.getElementById("flowLine");' +
+      'var s=document.getElementById("startCard");var d=document.getElementById("draftCard");' +
+      'if(!f||!s)return "";if(d)return "the draft card is still on the screen";' +
+      'if(document.body.innerText.indexOf("What you published")>=0)return "the log card is still on the screen";' +
+      'return JSON.stringify({nav:document.querySelectorAll(".step").length,line:f.textContent.slice(0,40)});}())', 25000);
+    if (!flow || flow.charAt(0) !== '{') throw new Error('the guided screen is not the questions and the layers alone: ' + flow);
+    const got = JSON.parse(flow);
+    if (got.nav > 3) throw new Error('the nav still offers every screen during a new piece: ' + JSON.stringify(got));
+    /* the way back is there, and the other screens are still the other screens */
+    await app.js('document.getElementById("flowLeave").click();1');
+    const back = await app.waitFor('(function(){return document.querySelectorAll(".step").length>=10 ? document.querySelectorAll(".step").length : 0;})()', 15000);
+    if (!back) throw new Error('leaving the flow did not bring the screens back');
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()==="Record"){s[i].click();return 1;}}return 0;})()');
+    const rec = await app.waitFor('(function(){return /What it remembers/.test(document.body.innerText)?1:0;})()', 15000);
+    if (!rec) throw new Error('Record is not reachable after leaving the flow');
+  } finally { app.close(); }
+});
+
+/* 94 - the pillar and topic chips were English renderings, and he said the titles were written the
+   hard way and he could not choose from them. They are his own plain Egyptian titles now. */
+test('the pillar and topic chips show the plain Egyptian titles, not the English renderings', async function () {
+  const app = await boot({ fixture: path.join(__dirname, 'fixture-empty') });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 40000);
+    const plain = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed', 'pillar_titles.json'), 'utf8'));
+    const renderings = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed', 'renderings.json'), 'utf8'));
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){if(s[i].textContent.trim()==="Piece"){s[i].click();return 1;}}return 0;})()');
+    const chips = await app.waitFor('(function(){var n=document.getElementById("piecePillarsWhy");' +
+      'if(!n)return "";var card=n.closest(".card");' +
+      'return JSON.stringify(Array.from(card.querySelectorAll("button.chip")).map(function(x){return x.textContent.trim();}));}())', 20000);
+    if (!chips) throw new Error('the Piece screen has no pillar chips');
+    const labels = JSON.parse(chips);
+    const firstPillar = Object.keys(plain.pillars)[0];
+    if (labels.indexOf(plain.pillars[firstPillar]) < 0) {
+      throw new Error('the plain title is not on a chip: ' + JSON.stringify({want: plain.pillars[firstPillar], labels: labels}));
+    }
+    const english = Object.values(renderings.pillars);
+    english.forEach(function (t) {
+      if (labels.some(function (l) { return l.indexOf(t) === 0; })) {
+        throw new Error('an English rendering is still a chip label: ' + t);
+      }
+    });
+  } finally { app.close(); }
+});
+
 /* ---------- runner ---------- */
 (async function () {
   let bad = 0;

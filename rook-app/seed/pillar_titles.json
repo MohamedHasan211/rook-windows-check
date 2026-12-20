@@ -1,0 +1,31 @@
+{
+ "note": "The plain Egyptian title of every pillar and topic Rook ships, keyed by the id in seed/pillars.json. His words, not a friendlier version of them: each one is the sentence he uses in the pillar's own description or in the questions under the topic, said the way he would say it to a client. The ids and the chapter each row came from are untouched, and a kit that already carries these ids is shown with these titles - that is how a machine that loaded the kit before this file existed shows the new wording. A pillar or topic whose id is not here keeps the title its own file gives it.",
+ "written": "2026-12-20",
+ "pillars": {
+  "٠١": "اكتب الهدف قبل ما تتدرب",
+  "٠٢": "اللي بتتدرب عليه يطلع من شغلك",
+  "٠٣": "قيس اللي عملته مش اللي حسيته",
+  "٠٤": "اختبر وصولك في يوم محدد"
+ },
+ "topics": {
+  "٠١-1": "انت واقف فين النهارده",
+  "٠١-2": "الشهادة مش وصول",
+  "٠١-3": "من الفكرة للرقم",
+  "٠١-4": "هدف مينفعش تتغش فيه",
+  "٠٢-1": "المنهج يطلع من شغلك",
+  "٠٢-2": "قسّم الهدف على أسابيع",
+  "٠٢-3": "الأسبوع فيه إيه",
+  "٠٢-4": "التكرار والترتيب",
+  "٠٢-5": "المنهج اللي بيتغير",
+  "٠٣-1": "قيس من اللي عملته",
+  "٠٣-2": "التقرير فيه إيه",
+  "٠٣-3": "اللي وقع، وفين",
+  "٠٣-4": "امتى تقعد تقيس",
+  "٠٣-5": "التقرير اللي بيتعرض",
+  "٠٤-1": "يوم الاختبار",
+  "٠٤-2": "وصلت ولا لأ",
+  "٠٤-3": "لو وصلت نص الطريق",
+  "٠٤-4": "الإعادة مرة واحدة",
+  "٠٤-5": "بعد الاختبار"
+ }
+}

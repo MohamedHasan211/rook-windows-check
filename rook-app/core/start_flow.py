@@ -27,17 +27,19 @@ AR = re.compile('[\u0600-\u06ff]')
 
 
 def _label(english, fallback, kind, ident):
-    """Use an English rendering when one exists, then the row's own title in any language.
+    """The row's own title is the label, and the English rendering is only a fallback.
 
-    The id is only a last resort for a row without a title. Seed renderings stay first; an owner's
-    Arabic title is their label when the kit has no English rendering.
+    It used to be the other way round: the English rendering came first, so the chips on his screens
+    read "Write the goal before you train" and he said the titles were written the hard way and he
+    could not choose from them. The titles are his own words, and the English rendering is for the
+    prompt, which is English. A row with no title at all falls back to its rendering, then to its id.
     """
-    got = str(english or '').strip()
-    if got and not AR.search(got):
-        return got
     title = str(fallback or '').strip()
     if title:
         return title
+    got = str(english or '').strip()
+    if got and not AR.search(got):
+        return got
     return '%s %s' % (kind, ident)
 
 

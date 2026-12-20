@@ -10,7 +10,7 @@
   --teal:#10504F; --teal-deep:#0B3B3A; --ochre:#D9A15C; --orange:#D85D00;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%}
+html,body{margin:0;min-height:100%}
 body{background:var(--cream);color:var(--char);font:15px/1.6 'Space Grotesk',system-ui,sans-serif}
 .updatenote{margin:0;padding:12px 22px;background:#FBF3DF;border-bottom:1px solid var(--line);color:var(--char);font-size:14px;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .top{display:flex;align-items:center;gap:18px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}

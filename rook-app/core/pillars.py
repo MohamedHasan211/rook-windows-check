@@ -18,6 +18,13 @@ DATA_DIR = os.environ.get('ROOK_DATA') or os.path.join(os.path.expanduser('~'), 
 HIS = os.path.join(DATA_DIR, 'pillars.json')
 SEED = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                     'seed', 'pillars.json')
+# The plain Egyptian title of every row Rook ships, by id. He said the titles read like a textbook and
+# he could not choose from them, and that the ones he sees are in a language he does not use. The ids
+# and the chapter each row came from stay as they are; only the wording changes. A kit that already
+# carries these ids is shown with these titles, which is how a machine that loaded the kit before this
+# file existed shows the new wording.
+TITLES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                      'seed', 'pillar_titles.json')
 
 EXAMPLES = ('Rook carries four example pillars from the book. They are not yours: nothing here was '
             'written by you.')
@@ -63,20 +70,57 @@ def _load(path):
     return [p for p in rows if isinstance(p, dict)]
 
 
+def _titles():
+    """The plain titles, by id: what the screens say instead of the title in the source file."""
+    try:
+        with open(TITLES, encoding='utf-8') as f:
+            d = json.load(f) or {}
+    except (OSError, ValueError):
+        return {'pillars': {}, 'topics': {}}
+    return {'pillars': d.get('pillars') or {}, 'topics': d.get('topics') or {}}
+
+
+def _plain(rows, titles):
+    """Every row with its plain title, and nothing else touched: id, chapter and topics stay."""
+    out, renamed = [], 0
+    for p in rows or []:
+        p = dict(p)
+        got = str(titles.get('pillars', {}).get(str(p.get('id') or '')) or '').strip()
+        if got:
+            p['title'] = got
+            renamed += 1
+        topics = []
+        for t in p.get('topics') or []:
+            t = dict(t)
+            got = str(titles.get('topics', {}).get(str(t.get('id') or '')) or '').strip()
+            if got:
+                t['title'] = got
+                renamed += 1
+            topics.append(t)
+        p['topics'] = topics
+        out.append(p)
+    return out, renamed
+
+
 def read():
     """His pillars if he has any, otherwise the examples, and which of the two this is."""
+    titles = _titles()
     his = _load(HIS)
     if his:
         doc = _doc(HIS)
-        return {'ok': True, 'pillars': his, 'source': 'his', 'count': len(his),
-                'topics': sum(len(p.get('topics') or []) for p in his),
+        rows, renamed = _plain(his, titles)
+        return {'ok': True, 'pillars': rows, 'source': 'his', 'count': len(rows),
+                'topics': sum(len(p.get('topics') or []) for p in rows),
                 'off_topics': doc.get('off_topics') or [],
-                'renderings': doc.get('renderings') or {}, 'why': HIS_LINE}
+                'renderings': doc.get('renderings') or {}, 'why': HIS_LINE,
+                'plain_titles': renamed}
     doc = _doc(SEED)
     seed = [p for p in (doc.get('pillars') or []) if isinstance(p, dict)]
-    return {'ok': True, 'pillars': seed, 'source': 'examples', 'count': len(seed),
-            'topics': sum(len(p.get('topics') or []) for p in seed),
-            'off_topics': doc.get('off_topics') or [], 'renderings': {}, 'why': EXAMPLES}
+    rows, renamed = _plain(seed, titles)
+    return {'ok': True, 'pillars': rows, 'source': 'examples', 'count': len(rows),
+            'topics': sum(len(p.get('topics') or []) for p in rows),
+            'off_topics': doc.get('off_topics') or [], 'renderings': {}, 'why': EXAMPLES,
+            'plain_titles': renamed}
 
 
 def _check(rows):
