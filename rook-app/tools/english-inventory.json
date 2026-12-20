@@ -144,6 +144,11 @@
    "label": "content",
    "why": "Arabic the piece or the kit needs: his words, the rules he set, the examples a prompt prints, or a test that writes Arabic copy on purpose."
   },
+  "tests/py/test_kit_topic_labels.py": {
+   "arabic_chars": 39,
+   "label": "content",
+   "why": "Arabic the piece or the kit needs: a test that writes Arabic copy on purpose, to prove the label path: the kit\u2019s own title and chapter reach the screen as Arabic and not as an id."
+  },
   "tests/py/test_layer_compose.py": {
    "arabic_chars": 10,
    "label": "content",
