@@ -705,7 +705,25 @@ function withChapter(title, chapter) {
   return c ? (String(title || '') + ' \u00b7 ' + c) : String(title || '');
 }
 
+/* The piece is the screen. The log of published pieces, and the line under it that says "half built",
+   are not: a card that calls itself half finished in his face is worse than no card. They are taken
+   off this screen until the log is finished. */
+function dropUnfinishedLog(s) {
+  const kill = [];
+  Array.prototype.forEach.call(s.querySelectorAll('h1, p.sub, .organ, .organs, .organLine'), function (n) {
+    const t = String(n.textContent || '').trim();
+    if (t === 'Log a piece' || /^One line per published piece/.test(t) || /half built/i.test(t)) kill.push(n);
+  });
+  kill.forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+}
+
 function screenPiece() {
+  const s = screenPieceRaw();
+  dropUnfinishedLog(s);
+  return s;
+}
+
+function screenPieceRaw() {
   const st = S.state || {};
   const pillars = ((st.pillars || {}).pillars) || [];
   const s = el('div', { class: 'screen' });
@@ -994,13 +1012,34 @@ function screenPiece() {
       one.appendChild(pieceProgress);
       one.appendChild(pieceOut);
 
+      /* the words on the screen are plain lines: a marker from a prompt format is stripped here, and a
+         piece that still carries one is refused rather than shown with a pipe in the middle of it */
+      function plainPiece(t) {
+        return String(t || '').split('\n').map(function (line) {
+          return line.replace(/```|\*\*|<<|>>|\{\{|\}\}/g, '').replace(/\|/g, ' ')
+            .replace(/\t/g, ' ').replace(/ {2,}/g, ' ').trim();
+        }).join('\n').trim();
+      }
       function showPiece(text) {
         pieceOut.innerHTML = '';
+        const marks = String(text || '').match(/\||```|\*\*|<<|>>/);
+        if (text && marks) {
+          pieceOut.appendChild(el('p', { class: 'hint bad', id: 'pieceWhy',
+            text: 'The last step came back with a marker in it (' + marks[0] + '), not plain words: run '
+              + 'it again.' }));
+          return;
+        }
         if (!text) {
           pieceOut.appendChild(el('p', { class: 'hint', id: 'pieceEmpty', text: (w.empty || '') }));
           return;
         }
         const pre = el('pre', { class: 'layerPrompt', id: 'pieceText', text: text });
+        /* the bundled Cairo subset is missing some Arabic letters, and one of them came out as a bar in
+           the middle of a line. The piece is his words, so it is set in a font that has them all, and
+           the subset stays for the chrome until it is rebuilt with the whole block. */
+        pre.style.cssText = 'white-space:pre-wrap;font:16px/1.9 "Segoe UI", "Noto Naskh Arabic", '
+          + '"Traditional Arabic", Tahoma, sans-serif;direction:rtl;text-align:right;'
+          + 'unicode-bidi:plaintext;margin:10px 0 0';
         pieceOut.appendChild(pre);
         pieceOut.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'pieceCopy',
           onclick: function () {
@@ -1008,7 +1047,7 @@ function screenPiece() {
             catch (e) { toast('Copy did not work: select the words and copy them.'); }
           } }, [w.copy || 'Copy']));
       }
-      const answered = (((S.layerPiece || {}).answers || {})[ch.last] || {}).text || ch.piece || '';
+      const answered = plainPiece((((S.layerPiece || {}).answers || {})[ch.last] || {}).text || ch.piece || '');
       showPiece(answered);
 
       writeBtn.onclick = async function () {

@@ -150,6 +150,9 @@ def answer_for(piece, key):
     if not got and key == LAST:
         # a piece written before the chain existed kept its words under 'write'
         got = (_answers(piece).get('write') or {}).get('text') or ''
+    if key == LAST:
+        # the words reach the screen as plain lines: a marker that survived is stripped here, not shown
+        got = clean_piece(got)
     return str(got).strip()
 
 
@@ -311,6 +314,32 @@ def step_prompt(table, step, n, of, piece, brand=None):
 
 # The words of the one-button screen. They are Arabic because he reads them, and they live here, in
 # content, not in the chrome: the screens around them stay English.
+# What a piece may not carry: a pipe, a fence, a bold marker, a leftover separator from a prompt
+# format. A line with one of these is not a line of the piece, and showing it to him is worse than
+# saying the step came back wrong.
+PIECE_MARKS = ('|', '```', '**', '<<', '>>', '\t', '[](', '{{', '}}')
+
+
+def clean_piece(text):
+    """The piece as plain lines: markers taken out, empty lines kept as the paragraph breaks they are."""
+    out = []
+    for line in str(text or '').split('\n'):
+        row = line
+        for mark in ('```', '**', '<<', '>>', '{{', '}}'):
+            row = row.replace(mark, '')
+        row = row.replace('|', ' ').replace('\t', ' ')
+        row = re.sub(r'[ ]{2,}', ' ', row).strip()
+        if row in ('-', '--', '---', '*'):
+            row = ''
+        out.append(row)
+    return '\n'.join(out).strip('\n')
+
+
+def piece_marks(text):
+    """The markers still in the words, named: empty when the piece is plain lines."""
+    return [m for m in PIECE_MARKS if m in str(text or '')]
+
+
 UI_WORDS = {
     'subject_label': 'القطعة دي بتتكلم عن إيه؟',
     'subject_placeholder': 'اكتب الموضوع في كلمة أو سطر',
