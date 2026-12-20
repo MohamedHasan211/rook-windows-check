@@ -1375,7 +1375,9 @@ function screenPiece() {
       S.layerType = r.type;
       await loadLayers();
       render();
-      toast('The piece is open: ' + r.layers + ' steps. The first one is ready to copy.');
+      /* one number for one piece: the chain's own count, which is what the card and the step print */
+      const n = ((S.layers && S.layers.chain && S.layers.chain.of) || r.steps || r.layers);
+      toast('The piece is open: ' + n + ' steps. The first one is ready to copy.');
     } }, ['Start this post']);
   startGo.disabled = !kitIn;
   startCard.appendChild(startGo);

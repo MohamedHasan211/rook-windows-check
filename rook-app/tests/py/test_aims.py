@@ -202,7 +202,9 @@ check(start_flow.begin(dict(base, aim='save'), PLATS, PILLARS, REND,
 one = start_flow.begin(dict(base, aim='save', aim_id=aims.find('save', kit=KIT)['id'],
                             kit=KIT['kit'], kit_sha=KIT['kit_sha']),
                        PLATS, PILLARS, REND, aims.state(KIT))
-check(one.get('ok') is True and one['piece']['subject'] == 'save',
+# the aim he picked is recorded as the aim, not written into the subject: on 20 December he said
+# "be known" is the goal, and the subject is his own words about what the piece is about
+check(one.get('ok') is True and one['piece'].get('aim') == 'save' and one['piece'].get('subject') == '',
       'the aim he picked is not what the piece records: %r' % (one.get('why'),))
 check(one['piece']['aim_id'] == aims.find('save', kit=KIT)['id'],
       'the piece does not record the aim by its id')

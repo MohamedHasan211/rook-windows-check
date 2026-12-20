@@ -19,7 +19,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import layers  # noqa: E402
-import piece_state  # noqa: E402
+import piece_state
+import chain as _chain_mod  # noqa: E402
 import plain_words  # noqa: E402
 
 FIELDS = ('platform', 'type', 'aim', 'topic')
@@ -148,7 +149,7 @@ def begin(answers, platforms=None, pillars=None, renderings=None, aim_state=None
     subjects = {s['id']: s['label'] for s in ch['subject']}
     aim = str(answers.get('aim')).strip()
     piece = piece_state.new(piece_type, str(answers.get('platform')).strip(), pillar, topic,
-                            aim=aim, subject=aim,
+                            aim=aim, subject='',
                             aim_id=str(answers.get('aim_id') or '').strip(),
                             aim_parent=str(answers.get('aim_parent') or '').strip(),
                             kit=str(answers.get('kit') or '').strip(),
@@ -157,6 +158,9 @@ def begin(answers, platforms=None, pillars=None, renderings=None, aim_state=None
                             pillar_name=subjects.get(pillar, ''),
                             topic_name=labels.get(topic, ''))
     piece_state.save(piece)
+    # the number the screen says is the number of steps the chain has, not the number of rows the
+    # type's table carries: two numbers for one piece is how he came to read "0 of 43" beside "37"
     return {'ok': True, 'piece': piece, 'type': piece_type, 'layers': len(table['layers']),
-            'aim': piece['subject'],
+            'steps': len(_chain_mod.state(table, piece, None)['steps']),
+            'aim': aim,
             'first': (table['layers'][0] or {}).get('id')}

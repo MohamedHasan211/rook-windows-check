@@ -239,6 +239,9 @@ def step_prompt(table, step, n, of, piece, brand=None):
         subj = ' — '.join([x for x in parts if x])
     if subj:
         L.append('الموضوع: %s' % subj)
+    _aim = str((piece or {}).get('aim') or '').strip()
+    if _aim:
+        L.append('الهدف اللي انت بدأت بيه: %s' % _aim)
     cap = _cap(piece)
     if cap:
         L.append('الطول: %d كلمة كحد أقصى.' % cap)

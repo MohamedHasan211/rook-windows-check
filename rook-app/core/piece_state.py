@@ -128,4 +128,8 @@ def subject_line(piece):
                                     (' · %s' % piece['topic_name']) if piece.get('topic_name') else ''))
     if piece.get('subject'):
         bits.append('his words for the subject: %s' % piece['subject'])
+    if piece.get('aim'):
+        # the aim he typed when he opened the piece is the goal, not what the piece is about: it is
+        # named as the aim so a prompt cannot read it as the subject
+        bits.append('the aim he started with: %s' % piece['aim'])
     return '; '.join(bits)

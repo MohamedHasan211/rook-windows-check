@@ -3278,6 +3278,49 @@ test('connection: the settings screen has the one place for the key, and the pie
   } finally { app.close(); }
 });
 
+test('the piece screen says one number, and its subject is not the aim', async function () {
+  const app = await boot({ fixture: path.join(__dirname, 'fixture-empty') });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 40000);
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){' +
+      'if(s[i].textContent.trim()==="Piece"){s[i].click();return 1;}}return 0;})()');
+    await new Promise(function (r) { setTimeout(r, 1200); });
+    const picked = await app.js('(function(){var box=document.getElementById("startAimList");' +
+      'if(!box)return 0;var c=box.querySelectorAll("button.chip");if(!c.length)return 0;c[0].click();return 1;})()');
+    if (!picked) throw new Error('the aim list holds no aim to pick');
+    await new Promise(function (r) { setTimeout(r, 500); });
+    const aimText = await app.js('(function(){var box=document.getElementById("startAimList");' +
+      'var c=box.querySelectorAll("button.chip");return c.length?c[0].textContent.trim():"";})()');
+    await app.js('document.getElementById("startGo").click();1');
+    await app.waitFor('(function(){var n=document.getElementById("chainCount");return n?1:0;})()', 30000);
+    await new Promise(function (r) { setTimeout(r, 900); });
+    const read = JSON.parse(await app.js('(function(){' +
+      'var c=document.getElementById("chainCount");' +
+      'var st=document.getElementById("chainStep-pillar");' +
+      'var pre=st?st.querySelector("pre"):null;' +
+      'var sub=document.getElementById("writeSubject");' +
+      'return JSON.stringify({count:c?c.textContent:"", first:pre?pre.textContent:"",' +
+      'subject:sub?sub.value:"(no field)"});})()'));
+    const ofCount = (read.count.match(/of\s+(\d+)/) || [])[1];
+    const ofStep = (read.first.match(/الخطوة\s*1\s*من\s*(\d+)/) || [])[1];
+    if (!ofCount || !ofStep) throw new Error('the screen does not say how many steps there are: ' + JSON.stringify(read.count) + ' / ' + JSON.stringify(read.first.slice(0, 80)));
+    if (ofCount !== ofStep) {
+      throw new Error('the same piece has two counts: the card says ' + ofCount + ' and step one says ' + ofStep);
+    }
+    if (read.subject !== '') {
+      throw new Error('the subject was filled in before he wrote it: ' + JSON.stringify(read.subject));
+    }
+    /* the aim is a goal, not the subject: it may appear as the aim, never as what the piece is about */
+    const aboutLine = (read.first.split('\n').find(function (l) { return /الموضوع/.test(l); }) || '');
+    if (/[A-Za-z]{3,}/.test(aboutLine)) {
+      throw new Error('the line that says what the piece is about carries Latin words: ' + JSON.stringify(aboutLine));
+    }
+    if (aimText && aboutLine.indexOf(aimText) >= 0) {
+      throw new Error('the aim was written in as the subject: ' + JSON.stringify(aboutLine));
+    }
+  } finally { app.close(); }
+});
+
 /* ---------- runner ---------- */
 (async function () {
   let bad = 0;

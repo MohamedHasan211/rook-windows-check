@@ -80,7 +80,10 @@ check(r.get('ok') is True, 'the piece was not opened: %r' % (r.get('why'),))
 check(r.get('layers') == len(layers.table_for('Facebook photo post')['layers']),
       'the flow does not say how many steps the post has')
 piece = r['piece']
-check(piece['subject'] == aim, 'the aim he typed is not the piece\u2019s subject')
+# he said on 20 December that "be known" is the goal, not what the piece is about: the aim stays the
+# aim, and the subject is his own words, empty until he writes it or the subject step fills it
+check(piece.get('aim') == aim, 'the aim he typed is not kept as the aim')
+check(piece['subject'] == '', 'the aim he typed was written into the subject: %r' % (piece['subject'],))
 check(piece['topic_name'] == _titles.get(str(piece['topic']), piece['topic_name']),
       'the piece does not carry the topic\u2019s own title: %r' % piece['topic_name'])
 prompt = layer_prompts.prompts_for('Facebook photo post', piece=piece)['prompts'][0]
