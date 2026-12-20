@@ -41,10 +41,12 @@ contextBridge.exposeInMainWorld('rook', {
     list: () => ipcRenderer.invoke('connection:list'),
     save: (payload) => ipcRenderer.invoke('connection:save', payload || {}),
     remove: (name) => ipcRenderer.invoke('connection:remove', name),
-    models: (name) => ipcRenderer.invoke('connection:models', name)
+    models: (name) => ipcRenderer.invoke('connection:models', name),
+    check: (name) => ipcRenderer.invoke('connection:check', name)
   },
   chain: {
-    run: (payload) => ipcRenderer.invoke('chain:run', payload || {})
+    run: (payload) => ipcRenderer.invoke('chain:run', payload || {}),
+    lastRun: () => ipcRenderer.invoke('chain:last-run')
   },
   model: {
     run: (payload) => ipcRenderer.invoke('model:run', payload || {})

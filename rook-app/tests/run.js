@@ -2338,8 +2338,8 @@ function stageApp() {
   const resources = path.join(dir, 'resources');
   const app = path.join(resources, 'app');
   fs.mkdirSync(app, { recursive: true });
-  ['main.js', 'preload.js', 'updater.js', 'bridge.js', 'worker.js', 'monitor.js', 'vault.js',
-   'signin.js', 'selfdev.js', 'package.json', 'VERSION'].forEach(function (n) {
+  ['main.js', 'preload.js', 'connect.js', 'updater.js', 'bridge.js', 'worker.js', 'monitor.js',
+   'vault.js', 'signin.js', 'selfdev.js', 'package.json', 'VERSION'].forEach(function (n) {
     const p = path.join(ROOT, n);
     if (fs.existsSync(p)) fs.copyFileSync(p, path.join(app, n));
   });
@@ -3319,6 +3319,158 @@ test('the piece screen says one number, and its subject is not the aim', async f
       throw new Error('the aim was written in as the subject: ' + JSON.stringify(aboutLine));
     }
   } finally { app.close(); }
+});
+
+test('connection: a refused key, a wrong model and a provider error each say their own sentence', async function () {
+  const http = require('http');
+  let mode = 'auth';
+  const server = http.createServer(function (req, res) {
+    req.on('data', function () {});
+    req.on('end', function () {
+      res.setHeader('content-type', 'application/json');
+      if (mode === 'auth') {
+        res.statusCode = 401;
+        res.end(JSON.stringify({ error: { message: 'Incorrect API key provided: sk-revoked' } }));
+        return;
+      }
+      if (mode === 'model') {
+        res.statusCode = 404;
+        res.end(JSON.stringify({ error: { message: 'The model arena-typo does not exist' } }));
+        return;
+      }
+      res.statusCode = 500;
+      res.end(JSON.stringify({ error: { message: 'upstream overloaded, try later' } }));
+    });
+  });
+  await new Promise(function (r) { server.listen(0, '127.0.0.1', r); });
+  const port = server.address().port;
+  const conn = { name: 'Rakza', base_url: 'http://127.0.0.1:' + port + '/v1', model: 'arena-auto' };
+  const said = {};
+  try {
+    for (const m of ['auth', 'model', 'http']) {
+      mode = m;
+      const out = await connect.run({
+        ctx: { connection: 'Rakza', model: conn.model },
+        steps: [{ id: 'pillar', title: 'الزاوية', prompt: 'one' }],
+        askStep: function (st) { return connect.ask(conn, 'sk-revoked', st.prompt); },
+        save: function () { return { ok: true }; }
+      });
+      if (out.ok) throw new Error(m + ': a failed request finished as if it had worked');
+      said[m] = out.stopped.why;
+      if (!out.stopped.why || !out.stopped.why.length) throw new Error(m + ': the stop carries no reason');
+      if (out.stopped.why === out.stopped.title) throw new Error(m + ': the stop is only the step name');
+    }
+  } finally { server.close(); }
+  if (!/key was refused/i.test(said.auth)) throw new Error('a refused key does not say so: ' + said.auth);
+  if (!/sk-revoked/.test(said.auth)) throw new Error('the provider\'s own words are missing: ' + said.auth);
+  if (!/model/i.test(said.model) || !/arena-auto|does not exist/i.test(said.model)) {
+    throw new Error('a wrong model does not name the model: ' + said.model);
+  }
+  if (!/500|provider answered/i.test(said.http) || !/overloaded/.test(said.http)) {
+    throw new Error('a provider error does not carry the status and the message: ' + said.http);
+  }
+  if (said.auth === said.model || said.model === said.http) {
+    throw new Error('two different failures say the same sentence');
+  }
+});
+
+test('connection: an empty subject has its own sentence, and the run record keeps it after a reopen', async function () {
+  const empty = connect.preflight({ subject: '' });
+  if (empty.ok) throw new Error('a piece with no subject was allowed to run');
+  if (!/subject is empty/i.test(empty.stopped.why)) {
+    throw new Error('the empty subject does not say so: ' + empty.stopped.why);
+  }
+  if (!connect.preflight({ subject: 'الكتابة اللي بتفرق' }).ok) {
+    throw new Error('a piece with a subject was refused');
+  }
+  /* the sentence is kept against the run on disk: reopening the screen reads it back, not a toast */
+  const app = await boot({ fixture: path.join(__dirname, 'fixture-empty') });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 40000);
+    const dataDir = app.home && app.home.data;
+    if (!dataDir) throw new Error('the test app has no data folder to write the run into');
+    const row = { ts: new Date().toISOString(), connection: 'Rakza', ok: false, done: 0,
+                  stopped: { id: 'pillar', title: 'الزاوية',
+                             why: 'The key was refused for Rakza: Incorrect API key provided' } };
+    fs.writeFileSync(path.join(dataDir, 'runs.jsonl'), JSON.stringify(row) + '\n');
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){' +
+      'if(s[i].textContent.trim()==="Piece"){s[i].click();return 1;}}return 0;})()');
+    await new Promise(function (r) { setTimeout(r, 1000); });
+    const picked = await app.js('(function(){var box=document.getElementById("startAimList");' +
+      'if(!box)return 0;var c=box.querySelectorAll("button.chip");if(!c.length)return 0;c[0].click();return 1;})()');
+    if (!picked) throw new Error('the aim list holds no aim to pick');
+    await new Promise(function (r) { setTimeout(r, 500); });
+    await app.js('document.getElementById("startGo").click();1');
+    await app.waitFor('(function(){var n=document.getElementById("chainLastRun");return n?1:0;})()', 30000);
+    const line = await app.js('(function(){var n=document.getElementById("chainLastRun");' +
+      'return n?n.textContent:"";})()');
+    if (!/Last run/.test(line)) throw new Error('the screen does not say when the last run was: ' + line);
+    if (!/الزاوية/.test(line)) throw new Error('the line does not name the step: ' + line);
+    if (!/key was refused/i.test(line)) throw new Error('the line does not carry the reason: ' + line);
+    if (!/Incorrect API key/.test(line)) throw new Error('the provider\'s own words are missing: ' + line);
+  } finally { app.close(); }
+});
+
+test('connection: a connection with no model is refused at save and stopped before it sends anything', async function () {
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'rook-conn-'));
+  const store = connect.makeStore(dir, fakeSecret());
+  const refused = store.save({ name: 'Rakza', provider: 'arena', base_url: 'https://api.arena.ai/v1',
+                               model: '', key: 'sk-live-x' });
+  if (refused.ok) throw new Error('a connection with no model was saved');
+  if (!/model/i.test(refused.why || '')) throw new Error('the refusal does not name the model: ' + refused.why);
+  if (store.list().length) throw new Error('the refused connection was written anyway');
+  const out = await connect.run({ connection: { name: 'Rakza', base_url: 'https://api.arena.ai/v1', model: '' },
+                                  steps: [{ id: 'pillar', title: 'الزاوية', prompt: 'one' }],
+                                  askStep: function () { throw new Error('nothing should be sent'); },
+                                  save: function () { return { ok: true }; } });
+  if (out.ok) throw new Error('a run went ahead on a connection with no model');
+  if (!out.stopped || out.stopped.kind !== 'model-missing') {
+    throw new Error('the stop is not the missing model: ' + JSON.stringify(out.stopped));
+  }
+  if (!/no model/i.test(out.stopped.why)) throw new Error('the stop does not say what is wrong: ' + out.stopped.why);
+  if (!/Nothing was sent/.test(out.stopped.why)) throw new Error('the stop does not say nothing was sent');
+});
+
+test('connection: the sentence is built from the body the provider actually sent', async function () {
+  const http = require('http');
+  let plain = false;
+  const server = http.createServer(function (req, res) {
+    req.on('data', function () {});
+    req.on('end', function () {
+      if (plain) {
+        res.statusCode = 502;
+        res.setHeader('content-type', 'text/plain');
+        res.end('Bad Gateway: the router is down for maintenance');
+        return;
+      }
+      res.statusCode = 400;
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ error: { message: 'model arena-auto is not available in this region' } }));
+    });
+  });
+  await new Promise(function (r) { server.listen(0, '127.0.0.1', r); });
+  const port = server.address().port;
+  const conn = { name: 'Rakza', base_url: 'http://127.0.0.1:' + port + '/v1', model: 'arena-auto' };
+  try {
+    let jsonWhy = '';
+    try { await connect.ask(conn, 'k', 'x'); } catch (e) {
+      if (!e.raw || e.raw.status !== 400) throw new Error('the raw response was not kept: ' + JSON.stringify(e.raw));
+      jsonWhy = connect.whyOf(e, { connection: 'Rakza', model: conn.model });
+    }
+    if (!/not available in this region/.test(jsonWhy)) {
+      throw new Error('the sentence is not the message the provider sent: ' + jsonWhy);
+    }
+    plain = true;
+    let plainWhy = '';
+    try { await connect.ask(conn, 'k', 'x'); } catch (e) {
+      plainWhy = connect.whyOf(e, { connection: 'Rakza', model: conn.model });
+      if (!e.raw || !/Bad Gateway/.test(e.raw.body)) throw new Error('a non-JSON body was not kept');
+    }
+    if (!/Bad Gateway/.test(plainWhy)) {
+      throw new Error('a non-JSON body is not quoted back: ' + plainWhy);
+    }
+    if (plainWhy.length > 400) throw new Error('a non-JSON body was quoted whole, not cut to 200 characters');
+  } finally { server.close(); }
 });
 
 /* ---------- runner ---------- */

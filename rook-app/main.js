@@ -1114,9 +1114,19 @@ ipcMain.handle('connection:list', function () {
   return { ok: true, connections: connections.list() };
 });
 
-ipcMain.handle('connection:save', function (evt, payload) {
+ipcMain.handle('connection:save', async function (evt, payload) {
   const r = connections.save(payload || {});
   if (r.ok) {
+    /* the key is tested the moment it is saved, with the cheapest call the provider has: a key that
+       was revoked is the likeliest thing to be wrong, and he should never have to guess it */
+    const conn = connections.get(r.connection.name);
+    const key = connections.keyOf(r.connection.name);
+    if (conn && key) {
+      const check = await connect.checkKey(conn, key);
+      connections.setCheck(conn.name, check);
+      r.key_check = { ok: check.ok, said: check.said };
+      log('connection checked: ' + conn.name + ' · ' + (check.ok ? 'the key works' : check.said));
+    }
     /* the log says a connection was saved, and which one. It never says what the key is. */
     log('connection saved: ' + r.connection.name + ' · ' + r.connection.base_url +
         ' · ' + (r.connection.model || 'default model'));
@@ -1130,6 +1140,17 @@ ipcMain.handle('connection:remove', function (evt, name) {
   const r = connections.remove(String(name || ''));
   log('connection removed: ' + String(name || ''));
   return r;
+});
+
+ipcMain.handle('connection:check', async function (evt, name) {
+  const conn = connections.get(String(name || ''));
+  if (!conn) return { ok: false, said: 'There is no connection called ' + name + '.' };
+  const key = connections.keyOf(conn.name);
+  if (!key) return { ok: false, said: 'The key for this connection is not in the secret store. Paste it again.' };
+  const check = await connect.checkKey(conn, key);
+  connections.setCheck(conn.name, check);
+  log('connection checked: ' + conn.name + ' · ' + (check.ok ? 'the key works' : check.said));
+  return check;
 });
 
 ipcMain.handle('connection:models', async function (evt, name) {
@@ -1146,6 +1167,34 @@ ipcMain.handle('connection:models', async function (evt, name) {
 
 /* One button: the chain runs in order through the connection, keeps every answer, and stops at the
    first step whose answer is missing or malformed, naming it. The per-step prompts and boxes stay. */
+/* One line per run, kept on disk: what it did, when, and the sentence it stopped with. A stop that
+   is only a toast is gone the moment the screen redraws, and he is left guessing. */
+const RUNS_FILE = path.join(USER_DIR, 'runs.jsonl');
+
+function keepRun(out) {
+  const row = { ts: new Date().toISOString(), connection: (out && out.connection) || '',
+                ok: !!(out && out.ok), done: ((out && out.done) || []).length,
+                stopped: (out && out.stopped) || null };
+  try {
+    ensureDirs();
+    fs.appendFileSync(RUNS_FILE, JSON.stringify(row) + '\n');
+  } catch (e) { log('the run record could not be written: ' + e.message); }
+  /* the log line carries the connection, the step and the sentence. Never the key. */
+  log('chain run on ' + (row.connection || '(none)') + ': '
+      + (row.ok ? 'finished ' + row.done + ' steps'
+                : 'stopped at ' + ((row.stopped || {}).id || '?') + ' · ' + ((row.stopped || {}).why || '')));
+  return Object.assign({}, out, { record: row });
+}
+
+function lastRun() {
+  try {
+    const all = fs.readFileSync(RUNS_FILE, 'utf8').split('\n').filter(Boolean);
+    return all.length ? JSON.parse(all[all.length - 1]) : null;
+  } catch (e) { return null; }
+}
+
+ipcMain.handle('chain:last-run', function () { return { ok: true, run: lastRun() }; });
+
 ipcMain.handle('chain:run', async function (evt, payload) {
   const name = String((payload && payload.connection) || '').trim();
   const conn = connections.get(name);
@@ -1164,7 +1213,14 @@ ipcMain.handle('chain:run', async function (evt, payload) {
   const steps = chain.steps.map(function (x) {
     return { id: x.id, title: x.title, prompt: x.prompt, answer: x.answer };
   });
+  /* the piece has to be about something before a step can write about it: that is a stop with its
+     own sentence, not a provider failure dressed up as one */
+  const pieceRes = await bridge.call('api', { route: 'piece-state', body: body }, 60000);
+  const ready = connect.preflight(((((pieceRes || {}).result) || pieceRes || {}).piece) || {});
+  if (!ready.ok) return keepRun({ connection: name, ok: false, done: [], stopped: ready.stopped });
   const out = await connect.run({
+    connection: conn,
+    ctx: { connection: name, model: conn.model },
     steps: steps,
     askStep: function (step) { return connect.ask(conn, key, step.prompt); },
     check: function (step, text) {
@@ -1187,10 +1243,7 @@ ipcMain.handle('chain:run', async function (evt, payload) {
       }
     }
   });
-  /* the run itself says which step it reached and where it stopped; the key is not in this line */
-  log('chain run on ' + name + ': ' + (out.ok ? 'finished ' + out.done.length + ' steps'
-                                             : 'stopped at ' + (out.stopped || {}).id));
-  return out;
+  return keepRun(Object.assign({ connection: name }, out));
 });
 
 ipcMain.handle('app:version', function () {

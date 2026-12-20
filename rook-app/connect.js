@@ -49,7 +49,7 @@ function makeStore(dir, safeStorage) {
   function list() {
     return (read(dir).connections || []).map(function (c) {
       return { name: c.name, provider: c.provider, base_url: c.base_url, model: c.model,
-               has_key: !!c.key };
+               has_key: !!c.key, last_check: c.last_check || null };
     });
   }
 
@@ -59,6 +59,11 @@ function makeStore(dir, safeStorage) {
     if (!name) return { ok: false, why: 'The connection needs a name.' };
     if (!base) return { ok: false, why: 'The connection needs a base URL.' };
     if (!/^https?:\/\//i.test(base)) return { ok: false, why: 'The base URL has to start with https://' };
+    /* a connection with no model id cannot answer a single step, so it is not saved as if it could */
+    if (!String((c && c.model) || '').trim()) {
+      return { ok: false, why: 'The connection needs a model: the id the provider answers with, or '
+                             + 'arena-auto for Arena. Without one there is nothing to send the step to.' };
+    }
     const all = read(dir);
     const rows = all.connections || [];
     const at = rows.findIndex(function (x) { return x.name === name; });
@@ -105,13 +110,97 @@ function makeStore(dir, safeStorage) {
     try { return safeStorage.decryptString(Buffer.from(row.key, 'base64')); } catch (e) { return ''; }
   }
 
+  /* what the provider said the last time the key was tested: kept beside the connection, so the card
+     can say whether the key works without testing it again on every open */
+  function setCheck(name, res) {
+    const all = read(dir);
+    const rows = all.connections || [];
+    const row = rows.find(function (x) { return x.name === name; });
+    if (!row) return { ok: false };
+    row.last_check = { at: new Date().toISOString(), ok: !!(res && res.ok),
+                       said: String((res && res.said) || '') };
+    write(dir, { connections: rows });
+    return { ok: true, last_check: row.last_check };
+  }
+
+  function lastCheck(name) {
+    const row = (read(dir).connections || []).find(function (x) { return x.name === name; });
+    return (row && row.last_check) || null;
+  }
+
   function get(name) {
     const row = (read(dir).connections || []).find(function (x) { return x.name === name; });
     if (!row) return null;
     return { name: row.name, provider: row.provider, base_url: row.base_url, model: row.model };
   }
 
-  return { list: list, save: save, remove: remove, keyOf: keyOf, get: get };
+  return { list: list, save: save, remove: remove, keyOf: keyOf, get: get,
+           setCheck: setCheck, lastCheck: lastCheck };
+}
+
+
+/* What went wrong, said in one sentence he can act on. A stop that only names the step is a stop he
+   has to guess at: the key, the model, the subject and the provider's own refusal are four different
+   things and he should be able to tell them apart without trying anything. */
+/* The provider's own words: its JSON error message when the body is JSON, otherwise the first 200
+   characters of the body as it came. Nothing is inferred from the status alone. */
+function saidFromBody(body) {
+  const raw = String(body || '').trim();
+  if (!raw) return '';
+  try {
+    const d = JSON.parse(raw);
+    const m = (d && d.error && (d.error.message || d.error)) || d.message || d.detail || '';
+    if (typeof m === 'string' && m.trim()) return m.trim().slice(0, 400);
+  } catch (e) { /* not JSON: the body itself is what it said */ }
+  return raw.slice(0, 200);
+}
+
+function whyOf(err, ctx) {
+  const c = ctx || {};
+  const said = String((err && err.said) || (err && err.message) || '').trim();
+  const kind = (err && err.kind) || 'provider';
+  if (kind === 'unreachable') return 'The provider could not be reached: ' + said;
+  if (kind === 'auth') {
+    return 'The key was refused' + (c.connection ? ' for ' + c.connection : '')
+      + (said ? ': ' + said : ' (401 or 403, and the provider said nothing else).');
+  }
+  if (kind === 'model') {
+    return 'The model ' + (c.model ? '«' + c.model + '» ' : '') + 'was not found at this provider'
+      + (said ? ': ' + said : ' (404).');
+  }
+  if (kind === 'http') {
+    return 'The provider answered ' + (c.status || 'with an error') + (said ? ': ' + said : '.');
+  }
+  if (kind === 'empty') return said || 'The provider returned nothing for this step.';
+  return said || 'The provider refused the request and said nothing.';
+}
+
+function classify(status, said, model) {
+  const text = String(said || '');
+  const e = new Error(text);
+  e.said = text;
+  if (status === 401 || status === 403) { e.kind = 'auth'; return e; }
+  if (status === 404 || /model[^.]{0,40}(not found|does not exist|unknown)/i.test(text)) {
+    e.kind = 'model'; return e;
+  }
+  e.kind = 'http';
+  e.status = status;
+  return e;
+}
+
+
+/* The piece has to be about something before a step can write about it. That is a stop with its own
+   sentence, and it is checked before the provider is called, so it can never be mistaken for a key
+   or a model problem. */
+function preflight(piece) {
+  const subject = String((piece || {}).subject || '').trim();
+  if (!subject) {
+    return { ok: false,
+             stopped: { id: 'subject', title: 'الموضوع', kind: 'subject',
+                        why: 'The subject is empty: write what this piece is about in "What it is about" '
+                           + 'and press Use this subject before running the chain.' } };
+  }
+  return { ok: true };
 }
 
 /* one step, one request. The key goes to this URL and nowhere else. */
@@ -126,12 +215,25 @@ async function ask(conn, key, prompt, opts) {
                        body: JSON.stringify({ model: conn.model || 'arena-auto',
                                               messages: [{ role: 'user', content: String(prompt || '') }] }) });
   } catch (e) {
-    throw new Error('The provider could not be reached: ' + (e && e.message ? e.message : e));
+    const dead = new Error(e && e.message ? e.message : String(e));
+    dead.kind = 'unreachable';
+    throw dead;
   }
   const text = await r.text();
-  if (!r.ok) throw new Error(providerMessage(text) || ('The provider refused the request (' + r.status + ').'));
+  if (!r.ok) {
+    /* what the provider actually said, kept whole: the sentence he reads is built from this, not
+       from a guess about what a status code means */
+    const e = classify(r.status, saidFromBody(text), conn.model);
+    e.raw = { status: r.status, body: String(text || '').slice(0, 4000),
+              headers: { 'x-arena-routing-mode': (r.headers && r.headers.get
+                ? r.headers.get('x-arena-routing-mode') : '') || '' } };
+    e.conn = conn.name;
+    throw e;
+  }
   let data = null;
   try { data = JSON.parse(text); } catch (e) { throw new Error('The provider did not answer in JSON.'); }
+  /* the model the provider reports back is not the model that was asked for - Arena answers with
+     "arena-router" and its own routing header - so nothing here compares the two or reads it */
   const out = (((data || {}).choices || [])[0] || {}).message;
   const content = out && (typeof out.content === 'string' ? out.content
     : Array.isArray(out.content) ? out.content.map(function (x) { return x && x.text || ''; }).join('') : '');
@@ -141,12 +243,29 @@ async function ask(conn, key, prompt, opts) {
   return String(content).trim();
 }
 
+/* The cheapest call there is: the model list. It answers one question, whether the key is accepted,
+   and it is the question he should never have to answer by guessing. */
+async function checkKey(conn, key, opts) {
+  try {
+    const list = await models(conn, key, opts);
+    return { ok: true, said: 'The key works: the provider answered with ' + list.length + ' models.',
+             models: list };
+  } catch (e) {
+    return { ok: false, said: whyOf(e, { connection: conn && conn.name, model: conn && conn.model }),
+             kind: (e && e.kind) || 'provider' };
+  }
+}
+
 async function models(conn, key, opts) {
   const f = (opts && opts.fetch) || fetch;
   const r = await f(trimBase(conn.base_url) + '/models',
                     { headers: { authorization: 'Bearer ' + key } });
   const text = await r.text();
-  if (!r.ok) throw new Error(providerMessage(text) || ('The provider refused the request (' + r.status + ').'));
+  if (!r.ok) {
+    const e = classify(r.status, providerMessage(text), conn && conn.model);
+    e.conn = conn && conn.name;
+    throw e;
+  }
   let data = null;
   try { data = JSON.parse(text); } catch (e) { throw new Error('The provider did not answer in JSON.'); }
   return ((data || {}).data || []).map(function (m) { return m && m.id; }).filter(Boolean);
@@ -157,6 +276,14 @@ async function models(conn, key, opts) {
    the words are usable. Nothing here retries a failure into an answer. */
 async function run(opts) {
   const steps = (opts && opts.steps) || [];
+  /* a saved connection with no model cannot answer a step: it says so before anything is sent */
+  const conn = (opts && opts.connection) || null;
+  if (conn && !String(conn.model || '').trim()) {
+    return { ok: false, done: [],
+             stopped: { id: 'connection', title: 'الاتصال', kind: 'model-missing',
+                        why: 'This connection has no model: open Setup, put the model id in (arena-auto '
+                           + 'for Arena) and save it again. Nothing was sent.' } };
+  }
   const askStep = opts.askStep;
   const save = opts.save;
   const check = opts.check || function () { return { ok: true }; };
@@ -168,8 +295,9 @@ async function run(opts) {
     try {
       text = await askStep(step);
     } catch (e) {
-      return { ok: false, done: done, stopped: { id: step.id, title: step.title || step.id,
-                                                 why: String(e && e.message || e) } };
+      return { ok: false, done: done,
+               stopped: { id: step.id, title: step.title || step.id,
+                          why: whyOf(e, opts.ctx || {}), kind: (e && e.kind) || 'provider' } };
     }
     const verdict = check(step, text) || { ok: true };
     if (!verdict.ok) {
@@ -188,5 +316,6 @@ async function run(opts) {
   return { ok: true, done: done, stopped: null };
 }
 
-module.exports = { makeStore: makeStore, ask: ask, models: models, run: run,
-                   providerMessage: providerMessage, FILE: FILE };
+module.exports = { makeStore: makeStore, ask: ask, models: models, checkKey: checkKey, run: run,
+                   providerMessage: providerMessage, saidFromBody: saidFromBody, whyOf: whyOf, classify: classify,
+                   preflight: preflight, FILE: FILE };

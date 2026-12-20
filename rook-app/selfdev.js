@@ -44,7 +44,7 @@ const MAX_BYTES = 400 * 1024;
 
 const ALLOWED = [/^core\//, /^seed\//, /^platforms\//, /^worker\.js$/, /^monitor\.js$/,
                  /^ui\/app\.js$/, /^ui\/app\.css$/];
-const DENIED = ['main.js', 'preload.js', 'bridge.js', 'updater.js', 'vault.js', 'signin.js',
+const DENIED = ['main.js', 'preload.js', 'connect.js', 'bridge.js', 'updater.js', 'vault.js', 'signin.js',
                 'selfdev.js', 'VERSION', 'package.json', 'MANIFEST.json'];
 
 function nowIso() { return new Date().toISOString(); }

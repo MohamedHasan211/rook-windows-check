@@ -1002,7 +1002,9 @@ function screenPiece() {
       const runPick = el('select', { id: 'chainConn' });
       runPick.appendChild(el('option', { value: '', text: conns.length ? 'pick a connection' : 'no connection: add one in Setup' }));
       conns.forEach(function (c) { runPick.appendChild(el('option', { value: c.name, text: c.name })); });
+      /* one connection is no choice at all: it is picked, so the button works without a second step */
       if (S.connName) runPick.value = S.connName;
+      else if (conns.length === 1) { runPick.value = conns[0].name; S.connName = conns[0].name; }
       cc2.appendChild(field('Run it through', runPick));
       const runState = el('p', { class: 'src', id: 'chainRunState', text: '' });
       cc2.appendChild(el('div', { class: 'row' }, [
@@ -1013,19 +1015,39 @@ function screenPiece() {
           const r = await window.rook.chain.run({ connection: name,
             body: { piece_type: S.layerType || 'design post',
                     pid: (S.layerPiece && S.layerPiece.pid) || '' } });
+          const st = (r && r.stopped) || {};
+          const why = st.why || (r && r.why) || 'no reason was recorded';
           if (r && r.ok) {
             runState.textContent = 'All ' + (r.done || []).length + ' steps came back, and the piece is the last one.';
             toast('The piece is ready.');
           } else {
-            const st = (r && r.stopped) || {};
-            runState.textContent = 'Stopped at «' + (st.title || st.id || '?') + '»: ' + (st.why || (r && r.why) || '');
-            toast('Stopped at «' + (st.title || st.id || '?') + '».');
+            runState.textContent = 'Stopped at «' + (st.title || st.id || '?') + '»: ' + why;
+            /* the toast carries the sentence too: a stop that only names the step is a stop he guesses at */
+            toast('Stopped at «' + (st.title || st.id || '?') + '»: ' + why);
           }
+          if (r && r.record) S.lastRun = r.record;
           await loadLayers();
           render();
         } }, ['Run the chain'])
       ]));
       cc2.appendChild(runState);
+      /* what the last run did, with the time, kept on the record so a redraw does not wipe it */
+      const last = S.lastRun || null;
+      if (last) {
+        /* the time as he reads it, on his own clock, not the machine's UTC */
+        let when = String(last.ts || '');
+        try {
+          const d = new Date(last.ts);
+          when = d.toLocaleDateString(undefined, { day: '2-digit', month: '2-digit' })
+            + ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+        } catch (e) { when = when.replace('T', ' ').slice(0, 16); }
+        const said = last.ok
+          ? ('finished ' + (last.done || 0) + ' steps')
+          : ('stopped at «' + (((last.stopped || {}).title) || ((last.stopped || {}).id) || '?') + '»: '
+             + ((last.stopped || {}).why || 'no reason was recorded'));
+        cc2.appendChild(el('p', { class: last.ok ? 'src' : 'hint bad', id: 'chainLastRun',
+          text: 'Last run ' + when + ' · ' + said }));
+      }
       if (ch.stop && ch.stop.line) {
         cc2.appendChild(el('p', { class: 'hint bad', id: 'chainStop', text: ch.stop.line }));
       }
@@ -2713,7 +2735,7 @@ function screenSetup() {
   const pick = el('select', { id: 'connPick' });
   pick.appendChild(el('option', { value: '', text: list.length ? 'pick one' : 'no connection yet' }));
   list.forEach(function (c) {
-    pick.appendChild(el('option', { value: c.name, text: c.name + ' · ' + (c.model || 'default') }));
+    pick.appendChild(el('option', { value: c.name, text: c.name + ' · ' + (c.model || 'no model') }));
   });
   pick.value = S.connName || '';
   pick.onchange = function () { S.connName = pick.value; };
@@ -2729,11 +2751,18 @@ function screenSetup() {
                   anthropic: 'https://api.anthropic.com/v1', other: '' };
   const base = el('input', { type: 'text', id: 'connBase', placeholder: 'https://…/v1' });
   base.value = bases[prov.value] || '';
-  prov.onchange = function () { base.value = bases[prov.value] || ''; };
+  prov.onchange = function () {
+    base.value = bases[prov.value] || '';
+    if (prov.value === 'arena') mdl.value = 'arena-auto';
+    else if (mdl.value === 'arena-auto') mdl.value = '';
+  };
   connCard.appendChild(field('Provider', prov));
   connCard.appendChild(field('Base URL', base));
-  const mdl = el('input', { type: 'text', id: 'connModel', placeholder: 'arena-auto' });
-  mdl.value = S.connModel || '';
+  /* the model id is the one field a connection cannot work without, so Arena fills it rather than
+     hinting at it in grey: a placeholder he never replaced is how a saved connection came to have
+     no model at all */
+  const mdl = el('input', { type: 'text', id: 'connModel', placeholder: '(required)' });
+  mdl.value = S.connModel || (prov.value === 'arena' ? 'arena-auto' : '');
   connCard.appendChild(field('Model', mdl));
   const ky = el('input', { type: 'password', id: 'connKey', autocomplete: 'off',
                            placeholder: 'paste the key once' });
@@ -2741,6 +2770,12 @@ function screenSetup() {
   connCard.appendChild(el('p', { class: 'hint', text: 'Saved connections keep the key in this machine\'s secret '
     + 'store. After it is saved the key is not shown again, not even to you: saving again without a key '
     + 'keeps the one already there.' }));
+  const pickName = S.connName || (list.length === 1 ? list[0].name : '');
+  const keyState = S.connCheck || (list.find(function (c) { return c.name === pickName; }) || {}).last_check || null;
+  if (keyState) {
+    connCard.appendChild(el('p', { class: keyState.ok ? 'hint ok' : 'hint bad', id: 'connKeyState',
+      text: (keyState.ok ? 'The key works. ' : 'The key does not work. ') + (keyState.said || '') }));
+  }
   connCard.appendChild(el('div', { class: 'row' }, [
     el('button', { class: 'btn', type: 'button', id: 'connSave', onclick: async function () {
       const r = await window.rook.connection.save({ name: nm.value, provider: prov.value,
@@ -2748,13 +2783,23 @@ function screenSetup() {
       if (r.ok) {
         ky.value = '';
         S.connName = r.connection.name;
+        S.connCheck = r.key_check || null;
         S.connections = (await window.rook.connection.list()).connections || [];
-        toast('Saved. The key is in the secret store, and it will not be shown again.');
+        toast(r.key_check && !r.key_check.ok ? ('Saved, but the key does not work: ' + r.key_check.said)
+          : 'Saved. The key is in the secret store, and the provider answered with it.');
       } else {
         toast(r.why || 'That was not saved.');
       }
       render();
     } }, ['Save the connection']),
+    el('button', { class: 'btn ghost', type: 'button', id: 'connTest', onclick: async function () {
+      const name = nm.value || S.connName || '';
+      if (!name) { toast('Pick a connection first.'); return; }
+      const r = await window.rook.connection.check(name);
+      S.connCheck = r;
+      toast(r.ok ? 'The key works.' : ('The key does not work: ' + (r.said || '')));
+      render();
+    } }, ['Test the key']),
     el('button', { class: 'btn ghost', type: 'button', id: 'connModels', onclick: async function () {
       const r = await window.rook.connection.models(nm.value || S.connName || '');
       toast(r.ok ? ('The provider lists ' + (r.models || []).length + ' models: '
@@ -2772,7 +2817,8 @@ function screenSetup() {
   ]));
   if (list.length) {
     connCard.appendChild(el('p', { class: 'hint', id: 'connList', text: list.map(function (c) {
-      return c.name + ' · ' + c.base_url + ' · ' + (c.model || 'default model')
+      return c.name + ' · ' + c.base_url + ' · '
+        + (c.model ? ('model ' + c.model) : 'no model: it cannot run a step')
         + ' · ' + (c.has_key ? 'key saved' : 'no key');
     }).join(' · ') }));
   }
@@ -3972,6 +4018,8 @@ function loadLayers() {
       try {
         S.layers = await api('layers', { piece_type: S.layerType || 'design post',
                                          pid: (S.layerPiece && S.layerPiece.pid) || '' });
+        try { S.lastRun = (await window.rook.chain.lastRun()).run; } catch (e) { /* the line stays off */ }
+        try { S.connections = (await window.rook.connection.list()).connections || []; } catch (e) { /* the picker keeps what it had */ }
         if (S.layers && S.layers.piece) S.layerPiece = S.layers.piece;
       } catch (e) { /* the table is not the brand: the card keeps what it knows */ }
       try { S.sources = await api('sources', {}); } catch (e) { /* the sources card says its own gap */ }
