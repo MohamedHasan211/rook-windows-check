@@ -1,0 +1,257 @@
+# -*- coding: utf-8 -*-
+"""The chain: a piece is made in steps, and every step writes a piece of the content.
+
+His specification, 20 December: "the layers mustn't end with a question, it must end with a layer of
+the piece of the content... every word in every line, every analysis, seo, colors, placing, and a
+loooooot more, must be generated separately, or participate in the next layer generating if it has
+to."
+
+So a step is not a question put to him and not a field of a specification. Each step produces words
+that go into the piece, the next step reads them, and the last step is the piece itself. He never
+sees the intermediate reasoning: he sees the piece.
+
+The type's own table is not touched. The steps are chosen from it - the ones that produce content -
+and the ones that produce no words (platform, language, length, effort, slot, test) stop being steps
+and become inputs above the chain, which is what they were.
+"""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+# The order the piece is made in. Every key is an ingredient of the type's table, except the three
+# he named on 20 December (analysis, seo, colours) and the last step, which is the piece.
+ORDER = ['pillar', 'goal', 'reader', 'tone', 'promise', 'arc', 'hook_shape', 'beat_plan',
+         'analysis', 'seo', 'colours', 'vertical_frame', 'shot_list', 'music', 'captions',
+         'cover_frame', 'post_caption', 'result_link', 'disclosure', 'piece']
+
+# What each step produces, in Arabic, and the one line that says what the next step does with it.
+# A step that the type has no layer for is not in that type's chain.
+STEPS = {
+    'pillar': ('الزاوية', 'جملة واحدة تقول القطعة دي بتقول إيه عن الركيزة'),
+    'goal': ('الطلب', 'سطر الطلب زي ما هيظهر في القطعة'),
+    'reader': ('اللي بتكلمه', 'السطر اللي بيسمي القارئ ويكلمه'),
+    'tone': ('الصوت', 'سطر واحد بمثال على النبرة، والسطور اللي بعده بتتكتب بنفس النبرة'),
+    'promise': ('الوعد', 'جملة الوعد زي ما هتظهر، ومعاها شرطها'),
+    'arc': ('الترتيب', 'ترتيب المقاطع مكتوب، مقطع ورا مقطع'),
+    'hook_shape': ('سطر الافتتاح', 'سطر الافتتاح زي ما هيظهر على الشاشة'),
+    'beat_plan': ('المقاطع', 'كل مقطع واللي بيتقال فيه بالكلمات'),
+    'analysis': ('التحليل', 'لكل سطر: بيقول إيه، وليه هو في المكان ده'),
+    'seo': ('السيو', 'الكلمات اللي الناس بتدور بيها، وأول سطرين زي ما يظهروا في البحث'),
+    'colours': ('الألوان', 'ألوان القطعة، في حدود قواعد البراند'),
+    'vertical_frame': ('المكان', 'سطر مكان لكل مقطع: الكلام بيقف فين على الشاشة'),
+    'shot_list': ('اللي على الشاشة', 'كل مقطع وبيظهر فيه إيه بالكلمات، ومين اللي فيه'),
+    'music': ('الصوت والموسيقى', 'سطر واحد عن الصوت، لو النوع محتاج صوت'),
+    'captions': ('الكابشنز', 'الكابشنز زي ما هتتقرا على الشاشة'),
+    'cover_frame': ('الغلاف', 'سطر واحد بيوصف الغلاف'),
+    'post_caption': ('الكابشن', 'الكابشن زي ما هيتلزق، جاهز للنشر'),
+    'result_link': ('الرابط', 'السطر اللي بيوصّل للنتيجة، لو القطعة فيها رابط'),
+    'disclosure': ('الإفصاح', 'سطر الإفصاح زي ما هيظهر، لو فيه سبب يتحط'),
+    'platform': ('المنصة', 'المنصة اللي القطعة بتتنشر عليها، والسقف اللي بيحكم على اللي بعدها'),
+    'language': ('اللغة', 'اللغة اللي كل السطور بتتكتب بيها'),
+    'length': ('الطول', 'عدد الكلمات أو الثواني اللي القطعة لازم تقف عنده'),
+    'destination': ('المكان اللي بتوصل له', 'المكان اللي القطعة بتوصل له في الآخر'),
+    'people': ('مين اللي بيظهر', 'مين اللي بيظهر، وحالة الموافقة'),
+    'effort': ('الجهد', 'الوقت اللي محتاجه، والوقت اللي متاح'),
+    'slot': ('الميعاد', 'الميعاد اللي القطعة بتنزل فيه'),
+    'test': ('الاختبار', 'المتغير اللي بتقيسه، وعلامة النجاح، والمدة'),
+    'piece': ('القطعة', 'القطعة الجاهزة للنشر: سطر الافتتاح، المقاطع واللي بيتقال فيها، '
+                        'الكابشن، والقفل'),
+}
+
+# The ingredients that produce no words. They stay in the app as inputs above the chain and stop
+# being steps: the platform and the language constrain every line, the length is arithmetic, and
+# the effort, the slot and the test belong to the record, not to the piece.
+INPUTS = {'platform': 'المنصة', 'language': 'اللغة', 'length': 'الطول',
+          'effort': 'الجهد', 'slot': 'الميعاد', 'test': 'الاختبار'}
+
+LAST = 'piece'
+
+
+def _table_ingredients(table):
+    out = []
+    for L in table.get('layers') or []:
+        ing = str(L.get('ingredient') or '')
+        if ing and ing not in out:
+            out.append(ing)
+    return out
+
+
+# The three steps he named on 20 December are not in any type's table: they are added to every
+# chain, after the layer that writes the words, because they read those words.
+NEW_STEPS = ['analysis', 'seo', 'colours']
+AFTER = 'beat_plan'
+
+
+def steps(table):
+    """Every step of this type's chain, in the order the piece is made in.
+
+    Nothing is dropped: the 24 of the reel stay steps, and the ones that produce no words say in one
+    line what they settle for the step that reads them. The three he named are added after the words,
+    and the piece is last.
+    """
+    out = []
+    names = {}
+    for L in table.get('layers') or []:
+        names[str(L.get('ingredient') or '')] = str(L.get('name') or '')
+    have = _table_ingredients(table)
+    order = []
+    for ing in have:
+        order.append(ing)
+        if ing == AFTER:
+            order.extend(NEW_STEPS)
+    if not any(x in order for x in NEW_STEPS):
+        order.extend(NEW_STEPS)
+    order.append(LAST)
+    for key in order:
+        if key in STEPS:
+            title, produces = STEPS[key]
+        else:
+            # a layer of a type with no Arabic wording here keeps its own name and says what it
+            # settles, so the step is still a step and the next one still reads it
+            title = names.get(key) or key
+            produces = 'اللي الخطوة دي بتحدده، في سطر واحد، واللي بعدها بيقراه'
+        out.append({'key': key, 'id': key, 'title': title, 'produces': produces})
+    return out
+
+
+def _answers(piece):
+    return (piece or {}).get('answers') or {}
+
+
+def answer_for(piece, key):
+    got = (_answers(piece).get(str(key)) or {}).get('text') or ''
+    if not got and key == LAST:
+        # a piece written before the chain existed kept its words under 'write'
+        got = (_answers(piece).get('write') or {}).get('text') or ''
+    return str(got).strip()
+
+
+def _brand_name(brand):
+    if not brand:
+        return ''
+    ident = brand.get('identity') or {}
+    return str(ident.get('name_ar') or ident.get('name_latin') or brand.get('name') or '').strip()
+
+
+def _brand_rules(brand):
+    if not brand:
+        return []
+    try:
+        import brand_exec
+        return [str(x) for x in brand_exec.prompt_lines(brand) if str(x).strip()]
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _cap(piece):
+    try:
+        import rooklib
+        specs = rooklib.platform_specs()
+        spec = next((x for x in specs if x.get('id') == (piece or {}).get('platform')), None)
+        fm = None
+        if spec:
+            fm = next((f for f in (spec.get('formats') or [])
+                       if f.get('id') == (piece or {}).get('format')), None)
+            if fm is None and spec.get('formats'):
+                fm = spec['formats'][0]
+        cap, _what = rooklib.cap_for(fm or {})
+        return int(cap or 0)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def step_prompt(table, step, n, of, piece, brand=None):
+    """One step of the chain: what it produces, what it reads, and what it must not do.
+
+    It carries the answers of the steps before it, so it is pasted into a model on its own with
+    nothing to follow it up. It is Arabic end to end; the brand's own rules are quoted as they are,
+    because they are the brand's words and not this file's.
+    """
+    key = step['key']
+    title, produces = step['title'], step['produces']
+    L = ['الخطوة %d من %d · %s' % (n, of, title)]
+    bits = []
+    if piece and piece.get('platform'):
+        bits.append('بتتنشر على %s' % piece['platform'])
+    L.append(' · '.join(bits) if bits else '')
+    if not bits:
+        L.pop()
+    L.append('')
+    L.append('البراند: %s' % (_brand_name(brand) or 'البراند اللي القطعة دي بتتكلم بصوته'))
+    subj = str((piece or {}).get('subject') or '').strip()
+    if not subj and piece:
+        parts = [str(piece.get('pillar_name') or piece.get('pillar') or ''),
+                 str(piece.get('topic_name') or piece.get('topic') or '')]
+        subj = ' — '.join([x for x in parts if x])
+    if subj:
+        L.append('الموضوع: %s' % subj)
+    cap = _cap(piece)
+    if cap:
+        L.append('الطول: %d كلمة كحد أقصى.' % cap)
+    if piece and piece.get('platform'):
+        L.append('المنصة: %s' % piece['platform'])
+    L.append('')
+    # what the steps before this one produced, which is what this step reads
+    allsteps = steps(table)
+    pos = [x['key'] for x in allsteps].index(key)
+    before = allsteps[:pos]
+    got = [(s, answer_for(piece, s['id'])) for s in before]
+    if got:
+        L.append('اللي الخطوات اللي فاتت طلّعته:')
+        for s, a in got:
+            L.append('- %s: %s' % (s['title'], a if a else 'مش متسجل'))
+        L.append('')
+    else:
+        L.append('دي أول خطوة، فمفيش حاجة قبلها غير اللي فوق.')
+        L.append('')
+    L.append('اللي انت بتطلعه في الخطوة دي: %s.' % produces)
+    nxt = allsteps[pos + 1] if pos + 1 < len(allsteps) else None
+    if nxt:
+        L.append('اللي بيقراه بعدك: %s.' % nxt['title'])
+    L.append('')
+    if key == LAST:
+        L.append('المطلوب: القطعة نفسها، جاهزة للنشر، بالترتيب ده:')
+        L.append('- سطر الافتتاح زي ما هيظهر على الشاشة.')
+        L.append('- المقاطع بالترتيب، وكل مقطع فيه اللي بيتقال فيه بالكلمات.')
+        L.append('- الكابشن زي ما هيتلزق.')
+        L.append('- القفل: آخر سطر، واللي عايز القارئ يعمله.')
+        L.append('اللي بيرجع لي هو القطعة بس: مفيش خطوات مكتوبة، ومفيش شرح، ومفيش قايمة.')
+    else:
+        L.append('المطلوب: %s، في رد واحد.' % produces)
+    L.append('')
+    L.append('قواعد:')
+    L.append('- عربي مصري، بصوت البراند وبنفس قواعده اللي تحت.')
+    L.append('- جاهز زي ما هو: مفيش أقواس، مفيش «اكتب هنا»، مفيش بدائل، مفيش شرح.')
+    L.append('- ممنوع ترد بملخص للمواصفات، أو بجدول، أو بإعادة التعليمات.')
+    L.append('- ممنوع تسأل سؤال، وممنوع تقترح اختيارات. لو ناقصك حاجة، خدها من اللي فوق.')
+    rules = _brand_rules(brand)
+    if rules:
+        L.append('')
+        L.append('قواعد البراند زي ما هي، وبتتكلم بصوتها:')
+        for r in rules:
+            L.append('- %s' % r)
+    return '\n'.join(L).strip()
+
+
+def state(table, piece=None, brand=None):
+    """The whole chain for one piece: every step, its prompt, and what he put back for it."""
+    if not piece:
+        return {'ok': False, 'why': 'No piece is open, so there is no chain to run.',
+                'steps': [], 'of': 0, 'done': 0, 'piece': ''}
+    steps_ = steps(table)
+    out = []
+    done = 0
+    for i, s in enumerate(steps_, 1):
+        a = answer_for(piece, s['id'])
+        if a:
+            done += 1
+        out.append({'id': s['id'], 'key': s['key'], 'title': s['title'],
+                    'label': 'الخطوة %d من %d · %s' % (i, len(steps_), s['title']),
+                    'produces': s['produces'], 'n': i, 'of': len(steps_),
+                    'prompt': step_prompt(table, s, i, len(steps_), piece, brand),
+                    'answer': a})
+    return {'ok': True, 'steps': out, 'of': len(steps_), 'done': done,
+            'last': LAST, 'piece': answer_for(piece, LAST),
+            'inputs': [INPUTS[k] for k in ('platform', 'language', 'length')
+                       if k in INPUTS]}

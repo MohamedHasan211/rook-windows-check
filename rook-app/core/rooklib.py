@@ -4607,6 +4607,11 @@ def dispatch(path, payload):
         res = layer_prompts.prompts_for(want, piece=_piece, brand=_brand_line(), memory=_memory(),
                                         source_for=_source_for())
         res['piece'] = _piece
+        # the chain: a piece is made in steps, and every step writes a piece of the content. The
+        # type's own table is untouched; the steps are chosen from it, and the ones that produce no
+        # words become inputs above the chain instead of steps.
+        import chain as _chain
+        res['chain'] = _chain.state(layer_prompts.layers.table_for(want), _piece, _brand_line())
         # a prompt is not stored, so one line keeps its derivation: the prompt's hash, the layer, and the
         # chapter versions the piece was written under. The hash is what finds the prompt again.
         if _piece:

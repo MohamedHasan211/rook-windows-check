@@ -967,21 +967,21 @@ function screenPiece() {
       });
       body.appendChild(box2);
     }
-    /* The thing he came for, above the layers and not instead of them. The 24 decide what the piece
-       must be and the assembly collects them; neither writes anything, which is how he did all 24
-       for a reel and got a production plan. This is one prompt that asks a model for the piece
-       itself, in the language he judges in, standing on the brand, the pillar, the platform, the
-       length and the subject he gives - so it works in Arena with nothing to follow it up - and the
-       one box the answer goes in. It is not a layer and is not counted as one: the table stays 24. */
-    if (S.layers.write && S.layerPiece) {
-      const wc = el('div', { class: 'card', id: 'writeCard' });
-      wc.appendChild(el('h2', { id: 'writeTitle', text: S.layers.write_title || 'Write the piece' }));
-      /* the subject, in his words: it is what the prompt is about, and it is the one thing the
-         prompt cannot read from anywhere else */
+    /* The chain, above the layers: a piece is made in steps, every step writes a piece of the
+       content, and the next step reads it. The steps run inside the model, so he never sees them -
+       what comes back for each one is content, and the last step is the piece. The type's own table
+       below is untouched. */
+    const ch = S.layers.chain || null;
+    if (ch && ch.ok && ch.steps && ch.steps.length) {
+      const cc2 = el('div', { class: 'card', id: 'chainCard' });
+      cc2.appendChild(el('h2', { id: 'chainTitle', text: 'The piece, in steps' }));
+      cc2.appendChild(el('p', { class: 'hint', id: 'chainHow', text:
+        'Copy this step, paste it into the model, put what comes back in the box; the next step reads it.' }));
+      /* the subject, in his words: it is what the whole chain is about */
       const wsub = el('input', { type: 'text', id: 'writeSubject', placeholder: 'The subject, in your words' });
       wsub.value = (S.layerPiece && S.layerPiece.subject) || '';
-      wc.appendChild(field('What it is about', wsub));
-      wc.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'writeSubjectSave',
+      cc2.appendChild(field('What it is about', wsub));
+      cc2.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'writeSubjectSave',
         onclick: async function () {
           const r = await route('piece-state', { action: 'subject', pid: S.layerPiece.pid,
                                                  subject: wsub.value });
@@ -994,42 +994,49 @@ function screenPiece() {
             toast((r && r.why) || 'The subject was not saved.');
           }
         } }, ['Use this subject']));
-      wc.appendChild(el('p', { class: 'hint', id: 'writeHow', text: S.layers.write_how || '' }));
-      const wpre = el('pre', { class: 'layerPrompt', id: 'writePrompt' });
-      promptInto(wpre, S.layers.write);
-      wpre.style.cssText = 'white-space:pre-wrap;font:12px/1.6 ui-monospace,monospace;' +
-        'direction:rtl;text-align:right;unicode-bidi:plaintext;margin:8px 0 0';
-      wc.appendChild(wpre);
-      wc.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'writeCopy',
-        onclick: function () {
-          navigator.clipboard.writeText(S.layers.write).then(function () {
-            toast('The prompt is on the clipboard.');
-          });
-        } }, ['Copy this prompt']));
-      const wbox = el('textarea', { id: 'writeAnswer', rows: '8',
-                                    placeholder: 'The piece the model gave back' });
-      wbox.value = S.layers.write_answer || '';
-      wbox.style.cssText = 'width:100%;min-height:140px;margin:6px 0 0;font:13px/1.6 inherit;' +
-        'direction:rtl;text-align:right;unicode-bidi:plaintext';
-      wc.appendChild(el('div', { class: 'field' }, [
-        el('label', { text: 'The piece' }), wbox]));
-      wc.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'writeSave',
-        onclick: async function () {
-          const r = await route('piece-state', { action: 'answer', pid: S.layerPiece.pid,
-                                                 layer: 'write', text: wbox.value });
-          if (r && r.piece) {
-            S.layerPiece = r.piece;
-            await loadLayers();
-            render();
-            toast('Saved. The piece is on the piece it belongs to.');
-          } else {
-            toast((r && r.why) || 'The piece was not saved.');
-          }
-        } }, ['Save the piece']));
-      body.appendChild(wc);
-      /* and once there is an answer, the piece itself is on the screen with its own copy button.
-         Empty until then: a card that says "the piece" and holds nothing reads as a piece. */
-      const done = String(S.layers.write_answer || '');
+      cc2.appendChild(el('p', { class: 'src', id: 'chainCount',
+        text: ch.done + ' of ' + ch.of + ' steps done.' }));
+      let opened = false;
+      (ch.steps || []).forEach(function (s) {
+        const d = el('details', { class: 'trace', id: 'chainStep-' + s.id });
+        if (!s.answer && !opened) { d.setAttribute('open', 'open'); opened = true; }
+        d.appendChild(el('summary', { text: (s.label || s.title) + (s.answer ? ' · done' : '') }));
+        const pre = el('pre', { class: 'layerPrompt', id: 'chainPrompt-' + s.id });
+        promptInto(pre, s.prompt);
+        pre.style.cssText = 'white-space:pre-wrap;font:12px/1.6 ui-monospace,monospace;' +
+          'direction:rtl;text-align:right;unicode-bidi:plaintext;margin:8px 0 0';
+        d.appendChild(pre);
+        d.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'chainCopy-' + s.id,
+          onclick: function () {
+            navigator.clipboard.writeText(s.prompt).then(function () {
+              toast('The step is on the clipboard.');
+            });
+          } }, ['Copy this step']));
+        const box = el('textarea', { id: 'chainAnswer-' + s.id, rows: '4',
+                                     placeholder: 'What the model gave back' });
+        box.value = s.answer || '';
+        box.style.cssText = 'width:100%;min-height:80px;margin:6px 0 0;font:13px/1.6 inherit;' +
+          'direction:rtl;text-align:right;unicode-bidi:plaintext';
+        d.appendChild(el('div', { class: 'field' }, [
+          el('label', { text: 'What this step produced' }), box]));
+        d.appendChild(el('button', { class: 'btn ghost', type: 'button', id: 'chainSave-' + s.id,
+          onclick: async function () {
+            const r = await route('piece-state', { action: 'answer', pid: S.layerPiece.pid,
+                                                   layer: s.id, text: box.value });
+            if (r && r.piece) {
+              S.layerPiece = r.piece;
+              await loadLayers();
+              render();
+              toast('Saved. The next step reads it.');
+            } else {
+              toast((r && r.why) || 'That was not saved.');
+            }
+          } }, ['Save this step']));
+        cc2.appendChild(d);
+      });
+      body.appendChild(cc2);
+      /* the last step is the piece, and it is the only thing he is meant to read at the end */
+      const done = String(ch.piece || '');
       if (done) {
         const pc2 = el('div', { class: 'card', id: 'pieceFinal' });
         pc2.appendChild(el('h2', { text: 'The piece' }));
