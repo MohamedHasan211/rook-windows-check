@@ -1,6 +1,6 @@
 {
  "version": "2.7.0",
- "built": "2026-12-21T15:31:52.168Z",
+ "built": "2026-12-21T15:32:28.036Z",
  "files": {
   ".gitignore": {
    "sha256": "de86a3b858432e9d86730a07d4a72df5c3b2912656831878381cabbb8005a873",
@@ -49,6 +49,10 @@
   "core/aims.py": {
    "sha256": "cbec22ab8583dec37fe1093c30591983ca20e48a785d2415e14cafb4d4c6df72",
    "bytes": 19091
+  },
+  "core/assets.py": {
+   "sha256": "fd4aebe5b442898d8d176795cbfd0de7a02c96c4438fe0055fd357e717b26fc3",
+   "bytes": 4910
   },
   "core/bank.py": {
    "sha256": "295ca157858369c729f133dbcf5e3a27eceff0819effcd37680943db369fb6cc",
@@ -121,6 +125,10 @@
   "core/design.py": {
    "sha256": "378c73976a46c0172f860f6a69746c2b220f8c9778e2c72a5abba555898299c8",
    "bytes": 12484
+  },
+  "core/design_spec.py": {
+   "sha256": "0d62c165bc5d5159cfc3bee0f94b002cfa2ddb3602c698874bf7783570fda99b",
+   "bytes": 11425
   },
   "core/evaluation.py": {
    "sha256": "87154d18a19fee589dfe0561b5f36a7f3c19c475158828880de3aaf4b0533b15",
@@ -822,6 +830,10 @@
    "sha256": "8a07ece7017bb2a827c7b490d703224e3c7f5d944710cb73ac49a5f91b3540ff",
    "bytes": 1681
   },
+  "tests/py/test_design_spec.py": {
+   "sha256": "ba5b26ae9aebe04ed5a5e24fc8de5156781513edf57ca760dc195645c40709a5",
+   "bytes": 6703
+  },
   "tests/py/test_draft.py": {
    "sha256": "c7d7d34785e0e2c894d1d28dada2caee98b5bdd3a1e55447efa46fb7892c0c27",
    "bytes": 3975
@@ -1019,8 +1031,8 @@
    "bytes": 762
   },
   "tools/english-inventory.json": {
-   "sha256": "32bed979fc1fa3c2780571d3bb87e5b80be9be54f9b67ac8d523d6f2daea9ab7",
-   "bytes": 68377
+   "sha256": "6a819f807b66cd00aea7e2687f582335c1d637b755d97e7ff64ba7de6da4013e",
+   "bytes": 68598
   },
   "tools/import_strategy.py": {
    "sha256": "cadde5e03545d175d6ff85bbd890850f14f758a959b5b356617948134d7673ea",

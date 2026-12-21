@@ -273,6 +273,11 @@
       "arabic_chars": 281,
       "label": "content",
       "why": "The test ingests Arabic documents, because that is what his sources are."
+    },
+    "tests/py/test_design_spec.py": {
+      "arabic_chars": 59,
+      "label": "content",
+      "why": "The design is tested with his words, because a line of Arabic and a line of English do not measure the same."
     }
   },
   "note": "Every Arabic string in the tree, labelled. chrome is the files the person reads as the app itself, and they hold no Arabic at all: English-only is his first point. content is Arabic the work needs. A file that is not listed here and holds Arabic fails the test until it is labelled, and a file labelled chrome fails outright. core/rooklib.py is labelled content for his words and the book's, and its screen-bound strings are chrome and English: tools/screen_strings.py reads the file as a syntax tree and tests/py/test_english.py fails on any Arabic under a key the screens print. The ten section names that used to be listed here as content are gone: they were the label on every screen, they are English now, and tests/py/test_screen_language.py reads the payload the screens print rather than the source, so the next one cannot hide in a tuple.",
