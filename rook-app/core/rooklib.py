@@ -5685,6 +5685,16 @@ def dispatch(path, payload):
             return _json_passthrough({'ok': True, 'format': fmt_check, 'judge': judged,
                                       'evidence': _ev.state(brief),
                                       'line': _review_line(fmt_check, judged)})
+        if action == 'package':
+            text = str(payload.get('text') or '').strip() or \
+                str((((piece.get('answers') or {}).get('piece') or {}).get('text')) or '').strip()
+            brief = _ev.brief(job)
+            fmt_check = _fm.check(fmt['format'], text)
+            judged = _judge_piece(piece, text, brief)
+            checks = dict(fmt_check)
+            checks['unsupported'] = ((judged.get('writing') or {}).get('unsupported') or [])
+            doc = _cj.package(job, draft=text, brief=brief, checks=checks)
+            return _json_passthrough({'ok': True, 'package': doc})
         if action == 'feedback':
             got = _cj.feedback(job['job_id'], payload.get('verdict'), payload.get('reason') or '',
                                payload.get('text') or '')

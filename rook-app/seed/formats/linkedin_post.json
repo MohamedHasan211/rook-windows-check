@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "format_id": "linkedin_post",
+  "version": "1.0",
+  "platform": "linkedin",
+  "piece_type": "LinkedIn post",
+  "piece_types": ["LinkedIn post"],
+  "display_name": "LinkedIn post",
+  "deliverables": ["post_text"],
+  "constraints": {
+    "max_words": 250,
+    "min_words": 30,
+    "max_chars": 3000,
+    "no_labels": true,
+    "no_markers": true,
+    "language": "ar-EG",
+    "requires_media": false
+  },
+  "required_evidence": true,
+  "validation_rules": [
+    {"id": "fmt-words", "rule": "between 30 and 250 words", "check": "words"},
+    {"id": "fmt-chars", "rule": "at most 3000 characters", "check": "max_chars"}
+  ]
+}

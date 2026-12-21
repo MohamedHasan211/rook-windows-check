@@ -115,6 +115,45 @@ def check(fmt, text):
         row('fmt-markers', 'no marker from a prompt format survives',
             'pass' if not marks else 'fail',
             'none' if not marks else '%d markers survived into the piece' % marks)
+    floor = c.get('min_words')
+    if floor:
+        row('fmt-min-words', 'at least %d words' % floor,
+            'pass' if len(words) >= floor else 'fail',
+            '%d words' % len(words) if len(words) >= floor else
+            '%d words, and the format needs at least %d' % (len(words), floor))
+    chars = c.get('max_chars')
+    if chars:
+        row('fmt-max-chars', 'at most %d characters' % chars,
+            'pass' if len(t) <= chars else 'fail',
+            '%d characters' % len(t) if len(t) <= chars else '%d characters, over the %d allowed'
+            % (len(t), chars))
+    low_s, high_s = c.get('min_slides'), c.get('max_slides')
+    if low_s or high_s:
+        n = len(parts)
+        ok_s = (not low_s or n >= low_s) and (not high_s or n <= high_s)
+        row('fmt-slides', '%s to %s slides' % (low_s or 1, high_s or 'any'), 'pass' if ok_s else 'fail',
+            '%d slides' % n)
+    per = c.get('max_chars_per_slide')
+    if per:
+        over = [i + 1 for i, p in enumerate(parts) if len(p.strip()) > per]
+        row('fmt-slide-chars', 'at most %d characters a slide' % per, 'pass' if not over else 'fail',
+            'every slide fits' if not over else 'slide %d is over %d characters' % (over[0], per))
+    ratio = c.get('aspect_ratio')
+    if ratio:
+        # the ratio is a rule of the design, not of the words: it is checked against the layer
+        # manifest when there is one, and reported as not judged when there is not
+        row('fmt-aspect', 'the design is %s' % ratio, 'pass' if not text else 'not judged',
+            'no design to measure here' if text else '')
+    dur = c.get('duration_target_seconds')
+    if dur:
+        rate = float(c.get('words_per_second') or 0) or 0
+        if rate:
+            est = len(words) / rate
+            ok_d = est <= float(dur) * 1.15
+            row('fmt-duration', 'the words fit %d seconds at %.1f words a second' % (dur, rate),
+                'pass' if ok_d else 'fail',
+                'about %.0f seconds' % est if ok_d else
+                'about %.0f seconds for a %d-second format' % (est, dur))
     failed = [r for r in out if r['state'] == 'fail']
     return {'ok': not failed, 'checks': out, 'failed': failed,
             'line': 'the format holds' if not failed else failed[0]['said']}

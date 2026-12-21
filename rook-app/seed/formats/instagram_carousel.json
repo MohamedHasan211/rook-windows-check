@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "format_id": "instagram_carousel",
+  "version": "1.0",
+  "platform": "instagram",
+  "piece_type": "Instagram carousel",
+  "piece_types": ["Instagram carousel", "carousel"],
+  "display_name": "Instagram carousel",
+  "deliverables": ["slides_text", "caption"],
+  "constraints": {
+    "max_words": 40,
+    "min_slides": 3,
+    "max_slides": 10,
+    "max_chars_per_slide": 220,
+    "aspect_ratio": "4:5",
+    "no_labels": true,
+    "no_markers": true,
+    "language": "ar-EG",
+    "requires_media": true
+  },
+  "required_evidence": true,
+  "validation_rules": [
+    {"id": "fmt-slides", "rule": "3 to 10 slides, separated by a blank line", "check": "slides"},
+    {"id": "fmt-slide-chars", "rule": "at most 220 characters a slide", "check": "max_chars_per_slide"},
+    {"id": "fmt-aspect", "rule": "4:5, the ratio the platform shows a carousel in", "check": "aspect_ratio"},
+    {"id": "fmt-markers", "rule": "no marker from a prompt format survives", "check": "no_markers"}
+  ]
+}

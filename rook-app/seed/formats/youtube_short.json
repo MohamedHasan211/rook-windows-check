@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "format_id": "youtube_short",
+  "version": "1.0",
+  "platform": "youtube",
+  "piece_type": "YouTube short",
+  "piece_types": ["YouTube short", "short"],
+  "display_name": "YouTube short",
+  "deliverables": ["spoken_script", "on_screen_text", "title"],
+  "constraints": {
+    "max_words": 160,
+    "duration_target_seconds": 60,
+    "words_per_second": 2.6,
+    "aspect_ratio": "9:16",
+    "no_labels": true,
+    "no_markers": true,
+    "language": "ar-EG",
+    "requires_media": true
+  },
+  "required_evidence": true,
+  "validation_rules": [
+    {"id": "fmt-words", "rule": "at most 160 spoken words for a sixty-second short", "check": "max_words"},
+    {"id": "fmt-duration", "rule": "the spoken words fit the target duration at the stated speaking rate", "check": "duration"},
+    {"id": "fmt-aspect", "rule": "9:16", "check": "aspect_ratio"}
+  ]
+}

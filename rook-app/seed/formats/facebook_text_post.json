@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "format_id": "facebook_text_post",
+  "version": "1.0",
+  "platform": "facebook",
+  "piece_type": "Facebook text post",
+  "piece_types": ["Facebook text post", "text post", "Facebook link post"],
+  "display_name": "Facebook text post",
+  "deliverables": ["post_text"],
+  "constraints": {
+    "max_words": 220,
+    "min_words": 20,
+    "max_chars": 1500,
+    "min_parts": 1,
+    "no_labels": true,
+    "no_markers": true,
+    "language": "ar-EG",
+    "requires_media": false
+  },
+  "required_evidence": true,
+  "validation_rules": [
+    {"id": "fmt-words", "rule": "between 20 and 220 words", "check": "words"},
+    {"id": "fmt-chars", "rule": "at most 1500 characters", "check": "max_chars"},
+    {"id": "fmt-labels", "rule": "no label opens the post", "check": "no_labels"},
+    {"id": "fmt-markers", "rule": "no marker from a prompt format survives", "check": "no_markers"}
+  ]
+}

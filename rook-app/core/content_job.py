@@ -195,6 +195,58 @@ def feedback(jid, verdict, reason='', draft=''):
     return {'ok': True, 'row': row}
 
 
+def package(job, draft='', brief=None, checks=None, design=None, files=None):
+    """The final package: separate items, each with an id and a version, and the references beside them.
+
+    A prompt or a plan is not a deliverable, so the items are named by what they are: the publishable
+    text, the research notes with their source ids, the design layers, the validation results. The
+    package records which of them is missing rather than leaving it out silently.
+    """
+    job = job or {}
+    brief = brief or {}
+    checks = checks or {}
+    items = []
+    version = 1
+    if draft:
+        items.append({'item_id': 'item-text-1', 'kind': 'publishable_text', 'version': version,
+                      'deliverable': (job.get('deliverables') or ['text'])[0],
+                      'sha256': _sha(draft), 'chars': len(draft), 'text': draft})
+    items.append({'item_id': 'item-research-1', 'kind': 'research_notes', 'version': version,
+                  'brief_id': brief.get('brief_id') or '',
+                  'source_ids': list(brief.get('source_ids') or []),
+                  'cards': len(brief.get('evidence_cards') or []),
+                  'confidence_notes': list(brief.get('confidence_notes') or [])})
+    if design:
+        items.append({'item_id': 'item-design-1', 'kind': 'design_layers', 'version': version,
+                      'design_id': design.get('design_id') or '',
+                      'layers': len(design.get('layers') or []),
+                      'rendered': design.get('rendered') or ''})
+    items.append({'item_id': 'item-checks-1', 'kind': 'validation_results', 'version': version,
+                  'format_ok': bool(checks.get('ok')), 'checks': checks.get('checks') or [],
+                  'unsupported': checks.get('unsupported') or []})
+    for f in files or []:
+        items.append({'item_id': 'item-asset-%d' % (len(items) + 1), 'kind': 'asset', 'version': version,
+                      'path': f.get('path') or '', 'sha256': f.get('sha256') or '',
+                      'alt': f.get('alt') or ''})
+    missing = []
+    if not draft:
+        missing.append('the publishable text')
+    if (job.get('visual_asset_requirements') or []) and not design and not files:
+        missing.append('the visual asset the job asks for')
+    if not (brief.get('source_ids') or []):
+        missing.append('evidence behind the piece')
+    doc = {'schema_version': SCHEMA, 'package_id': 'pkg-' + _sha('%s|%s' % (job.get('job_id'), draft))[:10],
+           'job_id': job.get('job_id'), 'brand_id': job.get('brand_id'),
+           'brand_version': job.get('brand_version'), 'format_id': job.get('format_id'),
+           'items': items, 'references': list(brief.get('source_ids') or []),
+           'missing': missing, 'approval_mode': job.get('approval_mode') or 'draft_only',
+           'created': _now()}
+    os.makedirs(DIR, exist_ok=True)
+    with open(os.path.join(DIR, '%s.package.json' % job.get('job_id')), 'w', encoding='utf-8') as f:
+        json.dump(doc, f, ensure_ascii=False, indent=2)
+    return doc
+
+
 def state(jid):
     job = load(jid)
     if not job:

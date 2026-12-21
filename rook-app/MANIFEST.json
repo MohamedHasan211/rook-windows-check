@@ -1,6 +1,6 @@
 {
  "version": "2.7.0",
- "built": "2026-12-21T15:31:18.475Z",
+ "built": "2026-12-21T15:31:52.168Z",
  "files": {
   ".gitignore": {
    "sha256": "de86a3b858432e9d86730a07d4a72df5c3b2912656831878381cabbb8005a873",
@@ -115,8 +115,8 @@
    "bytes": 23494
   },
   "core/content_job.py": {
-   "sha256": "f1376f74e06fbf312a738c93a4c518267bd7f37d95078f1e175a693def49c907",
-   "bytes": 8783
+   "sha256": "92e92d5e08dd32fb23cfcc1707c8831cc7ff1b5995596e33a10300aaa14864ec",
+   "bytes": 11828
   },
   "core/design.py": {
    "sha256": "378c73976a46c0172f860f6a69746c2b220f8c9778e2c72a5abba555898299c8",
@@ -131,8 +131,8 @@
    "bytes": 10942
   },
   "core/formats.py": {
-   "sha256": "57a5d189016de5ff019575fe57ce4cfc5d67100c79f305bf07ace108bae75e7a",
-   "bytes": 5547
+   "sha256": "2468a1a1e0e28e148d10152b4630630ff24cb0109a0c09ec3632a170c19f28c7",
+   "bytes": 7635
   },
   "core/growth.py": {
    "sha256": "ee104a19dfe87b44af74c1056ecceb8277f00f69f15201a084943a66b88a4b0c",
@@ -207,8 +207,8 @@
    "bytes": 19815
   },
   "core/rooklib.py": {
-   "sha256": "4d3ac04ca41508e1bf33c6efb2d7ee2b5cdff6b285e8d53ac8543ca200a8919d",
-   "bytes": 289240
+   "sha256": "ee15be63648d2ab8a33868abc110fddf137d198d1e48e6af226539456537c1b6",
+   "bytes": 289850
   },
   "core/run_tests.py": {
    "sha256": "19dcd156f12ebb31bc775c9d58880edd9197300163760e3f8bebc33826b4f3e0",
@@ -309,6 +309,22 @@
   "seed/formats/facebook_reel.json": {
    "sha256": "18333fee23ebabf99ee71abb5580569dbaade10c55c9d090bddd1f72a2894efd",
    "bytes": 1136
+  },
+  "seed/formats/facebook_text_post.json": {
+   "sha256": "d619bdc7bc68f8d5ef67b449f858ffd3a19bf263d996468b6e035bdd2caff9c1",
+   "bytes": 912
+  },
+  "seed/formats/instagram_carousel.json": {
+   "sha256": "39b47d383820992861ebbcb29ddb0789f93a79bf3da7c98e0b6c5229573ee306",
+   "bytes": 1008
+  },
+  "seed/formats/linkedin_post.json": {
+   "sha256": "a23c4525dc19569273d0e5ca5313f71e4e77c0b3f3238636940329ff783cf752",
+   "bytes": 653
+  },
+  "seed/formats/youtube_short.json": {
+   "sha256": "9cabbaf7a82054f3370e072f7011ef29ccfbc549b36c7ed1d119fd30c90e20d5",
+   "bytes": 882
   },
   "seed/layers/FA.json": {
    "sha256": "45596c4e3a99867d474d50ebabc9489e331c7ffea09955bbcd608f54cf8cbd4d",
@@ -799,8 +815,8 @@
    "bytes": 17171
   },
   "tests/py/test_content_job.py": {
-   "sha256": "d5d23ea1f98c66d643d48a4a1864c5848e70844d2f14e6e7afaab266a8a866f2",
-   "bytes": 5379
+   "sha256": "486f5f8d263ecede0792ed8f15910e5a71da144d327c3c7094bb948441a3e47b",
+   "bytes": 8334
   },
   "tests/py/test_decision_log.py": {
    "sha256": "8a07ece7017bb2a827c7b490d703224e3c7f5d944710cb73ac49a5f91b3540ff",
