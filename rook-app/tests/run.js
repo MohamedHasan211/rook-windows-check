@@ -3901,7 +3901,12 @@ test('the review names the part the evidence does not support, and the evaluatio
   if (!got.ok) throw new Error('the review route refused: ' + JSON.stringify(got));
   const unsupported = ((got.judge || {}).writing || {}).unsupported || [];
   if (!unsupported.length) throw new Error('a quotation nothing said was not named as unsupported');
-  if (!/مش مسنود/.test(got.line || '')) throw new Error('the line does not say what is unsupported: ' + got.line);
+  if (!/مش مسنود|traces to the evidence/.test(got.line || '')) {
+    throw new Error('the line does not say what is unsupported: ' + got.line);
+  }
+  if (!/الجملة دي محدش قالها/.test(got.line || '')) {
+    throw new Error('the line does not name the part it refused: ' + got.line);
+  }
   if (!(got.evidence || {}).source_ids || !got.evidence.source_ids.length) {
     throw new Error('the review did not carry the evidence the piece was written from');
   }
@@ -3978,6 +3983,50 @@ test('ui/app.js: the piece screen carries the evidence with its ids, and his ver
     if (!parts.review || !parts.check || !parts.ok || !parts.no || !parts.why) {
       throw new Error('the review line or the verdict is not on the piece screen: ' + JSON.stringify(parts));
     }
+  } finally { app.close(); }
+});
+
+test('ui/app.js: the library screen shows the sources and the ingestions, and the health screen shows the gates', async function () {
+  /* The two screens the spec asks for: the operator can see what the library holds and where each
+     source came from, and the health view answers the gates one by one rather than with a light. */
+  const os2 = require('os');
+  const data = fs.mkdtempSync(path.join(os2.tmpdir(), 'rook-kn-screen-'));
+  const row = { id: 'src-kn12345678', sha256: 'x', url: 'https://writing.example/stop',
+                title: 'Owner topic one, explained', author: 'A writer', read_on: '2026-12-19',
+                kind: 'page', chars: 120, collection: 'rook-writing',
+                text: 'Owner topic one is the first thing a reader meets, and owner topic two is what '
+                  + 'they meet when the first one held them.' };
+  fs.writeFileSync(path.join(data, 'sources.jsonl'), JSON.stringify(row) + '\n');
+  const { makeHome } = require('./harness');
+  const home = makeHome(FIXTURE);
+  fs.cpSync(data, home.data, { recursive: true, force: true });
+  const app = await boot({ home: home });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 40000);
+    const went = await app.js('(function(){var s=document.querySelectorAll(".step");' +
+      'for(var i=0;i<s.length;i++){if(/Knowledge/i.test(s[i].textContent.trim())){s[i].click();return 1;}}' +
+      'return 0;})()');
+    if (!went) throw new Error('there is no Knowledge screen in the app');
+    const shown = await app.waitFor('(function(){var n=document.getElementById("knowledgeCount");' +
+      'return n && n.textContent ? n.textContent : "";})()', 20000);
+    if (!shown) throw new Error('the library screen says nothing about what it holds');
+    const body = await app.js('document.body.innerText');
+    if (!/sources/.test(body)) throw new Error('the library screen does not say how many sources: ' + String(body).slice(0, 300));
+    if (!/Nothing has been ingested yet|complete|failed/.test(body)) {
+      throw new Error('the library screen says nothing about the ingestions');
+    }
+    await app.js('(function(){var s=document.querySelectorAll(".step");' +
+      'for(var i=0;i<s.length;i++){if(/Health/i.test(s[i].textContent.trim())){s[i].click();return 1;}}' +
+      'return 0;})()');
+    const gates = await app.waitFor('(function(){var n=document.getElementById("gate-1");' +
+      'return n && n.textContent ? n.textContent : "";})()', 40000);
+    if (!/met|not yet|not met/.test(gates)) {
+      throw new Error('the health screen does not answer the first gate: ' + String(gates).slice(0, 200));
+    }
+    const gate16 = await app.js('(function(){var n=document.getElementById("gate-16");return n?n.textContent:"";})()');
+    if (!gate16) throw new Error('the health screen does not carry all sixteen gates');
+    const loop = await app.js('(function(){var n=document.getElementById("loopCount");return n?n.textContent:"";})()');
+    if (!/runs/.test(loop)) throw new Error('the health screen says nothing about the improvement loop');
   } finally { app.close(); }
 });
 

@@ -3450,6 +3450,122 @@ async function runCheck() {
    are discussing, and whether a topic has the numbers behind it to be worth a piece. A judgement with
    no source is refused by the core and is not shown here at all. */
 
+/* ------------------------------------------------------------------ the knowledge store
+
+   What the library actually holds: every source with its type, its address and the day it was read,
+   every ingestion with the stage it reached, and a search that answers from this tool's collections
+   only. Nothing on this screen is a summary of a summary: it is the rows. */
+
+async function loadKnowledge() {
+  S.knowledge = await route('knowledge', { action: 'state' });
+  render();
+}
+
+function screenKnowledge() {
+  const s = el('div', { class: 'screen' });
+  s.appendChild(el('h1', { text: 'The library' }));
+  s.appendChild(el('p', { class: 'sub', text:
+    'Every source the writer can be given, with where it came from and the day it was read. The piece '
+    + 'screen quotes from these by their id.' }));
+  const kn = S.knowledge || {};
+  const stats = kn.stats || {};
+  const head = card('What is in it', 'One store for this tool. Another tool has its own file, and a '
+    + 'search here never reads it.');
+  head.appendChild(el('p', { class: 'src', id: 'knowledgeCount', text:
+    (stats.sources || 0) + ' sources, ' + (stats.chunks || 0) + ' passages · fts ' + (stats.fts || '?' )
+    + ' · collections: ' + ((stats.collections || []).join(', ') || 'none') }));
+  const box = el('input', { type: 'text', id: 'knowledgeQuery', placeholder: 'Search the library' });
+  const found = el('div', { id: 'knowledgeHits' });
+  head.appendChild(field('', box));
+  head.appendChild(el('button', { class: 'btn', type: 'button', id: 'knowledgeSearch', text: 'Search',
+    onclick: async function () {
+      const r = await route('knowledge', { action: 'search', query: box.value, limit: 5 });
+      found.innerHTML = '';
+      if (!r || r.status !== 'ok') {
+        found.appendChild(el('p', { class: 'hint bad', id: 'knowledgeWhy', text:
+          (r && r.why) || 'nothing in the library matches that' }));
+        return;
+      }
+      (r.results || []).forEach(function (x) {
+        found.appendChild(el('p', { class: 'hint', text:
+          '[' + x.source_id + '] ' + (x.snippet || '') + ' · ' + ((x.source || {}).title || '') }));
+      });
+    } }));
+  head.appendChild(found);
+  s.appendChild(head);
+
+  const list = card('The sources', 'A source that failed to parse is not here: it is in the jobs below, '
+    + 'with the stage it stopped at.');
+  (kn.sources || []).forEach(function (x) {
+    list.appendChild(el('div', { class: 'trow' }, [
+      el('div', { class: 'role', text: (x.title || x.canonical_url_or_local_uri || x.source_id) }),
+      el('div', {}, [el('div', { class: 'num', text: (x.source_type || '') + ' · '
+        + (x.processing_status || '') + ' · ' + String(x.retrieved_at || '').slice(0, 10) })])
+    ]));
+  });
+  if (!(kn.sources || []).length) {
+    list.appendChild(el('p', { class: 'hint', id: 'knowledgeEmpty', text:
+      'The library is empty: nothing has been read into it yet.' }));
+  }
+  s.appendChild(list);
+
+  const jobs = card('The ingestions', 'Each one says the stage it reached, and why it stopped when it '
+    + 'did.');
+  (kn.jobs || []).forEach(function (j) {
+    jobs.appendChild(el('p', { class: 'hint', id: 'job-' + j.job_id, text:
+      (j.source_ref || '') + ' · ' + (j.state || '') + (j.error ? (' · ' + j.error) : '') }));
+  });
+  if (!(kn.jobs || []).length) {
+    jobs.appendChild(el('p', { class: 'hint', text: 'Nothing has been ingested yet.' }));
+  }
+  s.appendChild(jobs);
+  return s;
+}
+
+/* ------------------------------------------------------------------ health and the gates
+
+   The operator view: what is working, checked by running it, and the sixteen acceptance gates answered
+   one by one with the evidence for each. */
+
+async function loadHealth() {
+  S.health = await route('health', { deep: true });
+  S.gates = await route('gates', { deep: true });
+  S.loop = await route('improve', { action: 'state' });
+  render();
+}
+
+function screenHealth() {
+  const s = el('div', { class: 'screen' });
+  s.appendChild(el('h1', { text: 'Health' }));
+  s.appendChild(el('p', { class: 'sub', text:
+    'What is working, because it was run, and what is not measured said as not measured.' }));
+  const h = S.health || {};
+  const box = card('The checks', (h.why || 'everything below is working'));
+  (h.lines || []).forEach(function (l) {
+    box.appendChild(el('p', { class: 'hint' + (l.ok === false ? ' bad' : ''), id: 'health-' + String(l.what).replace(/\s+/g, '-'),
+      text: l.what + ': ' + String(l.value) + (l.said ? (' · ' + l.said) : '') }));
+  });
+  s.appendChild(box);
+
+  const g = S.gates || {};
+  const gates = card('The acceptance gates', (g.line || ''));
+  (g.gates || []).forEach(function (x) {
+    gates.appendChild(el('p', { class: 'hint' + (x.met === false ? ' bad' : ''), id: 'gate-' + x.n,
+      text: x.n + '. ' + x.gate + ' · ' + (x.met === true ? 'met' : (x.met === false ? 'not met' : 'not yet'))
+        + ' · ' + (x.evidence || '') }));
+  });
+  s.appendChild(gates);
+
+  const loop = S.loop || {};
+  const sum = (loop.summary || {});
+  const lp = card('The improvement loop', 'What it may change, and what it never changes.');
+  lp.appendChild(el('p', { class: 'src', id: 'loopCount', text:
+    (sum.runs || 0) + ' runs · waiting for him: ' + (sum.waiting_for_him || 0)
+    + ' · ' + JSON.stringify(sum.by_decision || {}) }));
+  s.appendChild(lp);
+  return s;
+}
+
 async function loadMarket() {
   S.market = await route('marsad', { action: 'state' });
   render();
@@ -3949,7 +4065,8 @@ function screenStrategy() {
 
 const STEPS = [
   ['today', 'Today'], ['strategy', 'Strategy'], ['readings', 'Readings'], ['piece', 'Piece'], ['judgment', 'Judgment'],
-  ['plan', 'Plan'], ['gate', 'Gate'], ['record', 'Record'], ['review', 'Review'], ['market', 'Market'], ['setup', 'Setup']
+  ['plan', 'Plan'], ['gate', 'Gate'], ['record', 'Record'], ['review', 'Review'], ['market', 'Market'],
+  ['knowledge', 'Knowledge'], ['health', 'Health'], ['setup', 'Setup']
 ];
 
 /* what the update card prints comes from the last check, kept in settings by the window that made
@@ -3985,6 +4102,8 @@ function go(screen) {
     route('phrases', { action: 'search', q: '' }).then(function (r) { S.phrases = r; render(); })
       .catch(function () {});
   }
+  if (screen === 'knowledge') { loadKnowledge(); return; }
+  if (screen === 'health') { loadHealth(); return; }
   if (screen === 'market') {
     loadMarket().catch(function () {});
   }
@@ -4044,6 +4163,8 @@ function render() {
   else if (S.screen === 'record') screen = screenRecord();
   else if (S.screen === 'review') screen = screenReview();
   else if (S.screen === 'market') screen = screenMarket();
+  else if (S.screen === 'knowledge') screen = screenKnowledge();
+  else if (S.screen === 'health') screen = screenHealth();
   else if (S.screen === 'setup') screen = screenSetup();
   else screen = screenToday();
   main.appendChild(screen);

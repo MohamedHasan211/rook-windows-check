@@ -1,13 +1,13 @@
 {
- "version": "2.7.0",
- "built": "2026-12-21T15:43:47.811Z",
+ "version": "3.0.0",
+ "built": "2026-12-21T15:52:09.987Z",
  "files": {
   ".gitignore": {
    "sha256": "de86a3b858432e9d86730a07d4a72df5c3b2912656831878381cabbb8005a873",
    "bytes": 37
   },
   "VERSION": {
-   "sha256": "f972084131b8c2eba9339f5bc95cf6d85183eb1b1af87c723f12c48542f84445",
+   "sha256": "c9163ff21f1f2b0390dc48bdda47179718f772f507a7cebceca59ce1a7129029",
    "bytes": 5
   },
   "brand-src/GOVERNANCE.md": {
@@ -291,7 +291,7 @@
    "bytes": 5782
   },
   "package.json": {
-   "sha256": "9d40b7d8b5e55faa29fe8a663afbd2b35fac88efe3a3a9862f76e2bda3d9dc74",
+   "sha256": "2401469b0889bdf5ea014ef88e7d428bb4e8fa61c8ff08d0941bacc57173680a",
    "bytes": 426
   },
   "platforms/01-facebook.json": {
@@ -1063,8 +1063,8 @@
    "bytes": 2467
   },
   "tests/run.js": {
-   "sha256": "e5c745b398d1b86fd1882d78ad54d73f7ab40e1d8c822e34346f840d47aec610",
-   "bytes": 276137
+   "sha256": "4e5bd0c3a4726698dbfa7e0100afd6fd19a0c5c029c7f45f9b8dba1091eed452",
+   "bytes": 279436
   },
   "tests/vault-windows.js": {
    "sha256": "be74dce5dd82acaf69a0ea4869c0ce1bf55627157c75dc07bd256a805ffd9490",
@@ -1123,8 +1123,8 @@
    "bytes": 7278
   },
   "ui/app.js": {
-   "sha256": "3dc5a6228b23f73d229873c6de17458c910e7f3fe2338d3401c7ea81046ddd96",
-   "bytes": 246031
+   "sha256": "c58b6f9e7c0e8a1838288f9e85dc2c08409c849c2a230d713e4514e045fd26ed",
+   "bytes": 251679
   },
   "ui/fonts/OFL-Amiri.txt": {
    "sha256": "72de68e5954f4fdd24702292ef5a32f003ca960ec9330dc86e5eefb5dffb9b22",
