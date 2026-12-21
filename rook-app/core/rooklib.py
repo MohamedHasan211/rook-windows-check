@@ -5676,15 +5676,21 @@ def dispatch(path, payload):
             brief = _ev.brief(job)
             fmt_check = _fm.check(fmt['format'], text)
             judged = _judge_piece(piece, text, brief)
+            # every check this build can run, in one pass: the format, the brand kit, the evidence and
+            # the fact, and repetition against what he has already published
+            import review as _review
+            full = _review.review(text, job, brief, brand(), fmt['format'], fact=piece.get('fact') or '')
             _cj.stage(job, 'run_brand_claim_policy_and_format_checks',
-                      'complete' if fmt_check['ok'] else 'failed',
+                      'complete' if full['ok'] else 'failed',
                       artifact=text, evidence_ids=brief['source_ids'],
-                      why=fmt_check['line'] if not fmt_check['ok'] else '')
+                      why='' if full['ok'] else full['line'])
             _cj.stage(job, 'package_draft_with_sources_and_trace', 'complete', artifact=text,
                       evidence_ids=brief['source_ids'])
             return _json_passthrough({'ok': True, 'format': fmt_check, 'judge': judged,
                                       'evidence': _ev.state(brief),
-                                      'line': _review_line(fmt_check, judged)})
+                                      'review': _review.report(full),
+                                      'checks': full['checks'], 'duplicates': full['duplicates'],
+                                      'line': full['line']})
         if action == 'package':
             text = str(payload.get('text') or '').strip() or \
                 str((((piece.get('answers') or {}).get('piece') or {}).get('text')) or '').strip()
