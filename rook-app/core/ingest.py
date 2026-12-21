@@ -190,7 +190,9 @@ def chunk(blocks, size=CHUNK_CHARS, overlap=CHUNK_OVERLAP):
                         'heading_path': (meta or {}).get('heading_path') or [],
                         'page_start': (meta or {}).get('page'),
                         'page_end': (meta or {}).get('page'),
-                        'modality': 'text',
+                        'time_start_seconds': (meta or {}).get('time_start_seconds'),
+                        'time_end_seconds': (meta or {}).get('time_end_seconds'),
+                        'modality': (meta or {}).get('modality') or 'text',
                         'language': (meta or {}).get('language') or 'unknown'})
         buf = ''
 
@@ -203,13 +205,20 @@ def chunk(blocks, size=CHUNK_CHARS, overlap=CHUNK_OVERLAP):
             flush()
         if not buf:
             meta = {'heading_path': b.get('heading_path') or [], 'page': b.get('page'),
-                    'language': b.get('language')}
+                    'language': b.get('language'), 'modality': b.get('modality'),
+                    'time_start_seconds': b.get('time_start_seconds'),
+                    'time_end_seconds': b.get('time_end_seconds')}
         if len(buf) + len(t) + 1 > size and buf:
             tail = buf[-overlap:] if overlap else ''
             flush()
             buf = tail
             meta = {'heading_path': b.get('heading_path') or [], 'page': b.get('page'),
-                    'language': b.get('language')}
+                    'language': b.get('language'), 'modality': b.get('modality'),
+                    'time_start_seconds': b.get('time_start_seconds'),
+                    'time_end_seconds': b.get('time_end_seconds')}
+        if b.get('time_end_seconds') is not None:
+            meta['time_end_seconds'] = max(float(meta.get('time_end_seconds') or 0),
+                                           float(b['time_end_seconds']))
         buf = (buf + ' ' + t).strip()
     flush()
     return out
@@ -385,6 +394,60 @@ def ingest_file(tool_id, collection_id, path, meta=None):
     return run(tool_id, collection_id, path, ext or 'txt', data,
                dict(meta or {}, title=(meta or {}).get('title') or os.path.basename(str(path)),
                     source_type='document'))
+
+
+def ingest_captions(tool_id, collection_id, path, meta=None, language='unknown'):
+    """A caption file into the store, with a time range on every chunk and its modality kept.
+
+    This is the one media source this build can read: the platform's own captions or a file he has.
+    Speech, sound events and frames need services this build does not configure, and say so.
+    """
+    import media
+    got = media.from_captions(path, language=language)
+    if not got.get('ok'):
+        job = {'job_id': 'ing-' + knowledge._sha('%s|%s|%s' % (tool_id, collection_id, path))[:12],
+               'tool_id': tool_id, 'collection_id': collection_id, 'source_ref': path,
+               'state': 'failed', 'stage_times': {'parsing': {'start': _now(), 'end': _now()}},
+               'retry_count': 0, 'warnings': [], 'error': got.get('why') or 'no cue could be read',
+               'created_at': _now()}
+        _job_save(tool_id, job)
+        return {'ok': False, 'job': job, 'why': job['error']}
+    blocks = got['blocks']
+    job = {'job_id': 'ing-' + knowledge._sha('%s|%s|%s' % (tool_id, collection_id, path))[:12],
+           'tool_id': tool_id, 'collection_id': collection_id, 'source_ref': path,
+           'state': 'queued', 'stage_times': {}, 'retry_count': 0, 'warnings': [],
+           'created_at': _now()}
+    for stage_name in ('queued', 'fetching', 'parsing', 'extracting', 'normalizing'):
+        _stage(job, stage_name)
+        _stage_done(job, stage_name)
+    _stage(job, 'chunking')
+    chunks = chunk(blocks)
+    _stage_done(job, 'chunking')
+    _stage(job, 'indexing')
+    record = {'source_type': 'video' if str(path).lower().endswith(('.mp4', '.mov', '.mkv', '.webm')) else 'audio',
+              'title': (meta or {}).get('title') or os.path.basename(str(path)),
+              'author_or_publisher': (meta or {}).get('author_or_publisher') or '',
+              'canonical_url_or_local_uri': (meta or {}).get('url') or path,
+              'published_at': (meta or {}).get('published_at') or '',
+              'retrieved_at': _now(), 'language': language,
+              'license_or_permission': (meta or {}).get('license_or_permission') or 'user-provided',
+              'content_sha256': knowledge._sha('\n'.join(b['text'] for b in blocks)),
+              'extractor_name_and_version': got.get('extractor') or 'rook-media/1.0+captions',
+              'processing_status': 'complete',
+              'source_quality_notes': ['captions only: this source is what the captions say, not what the '
+                                       'film shows or sounds like']}
+    added = knowledge.add_source(tool_id, collection_id, record, chunks)
+    if not added.get('ok'):
+        return _fail(job, 'indexing', added.get('why') or 'the source was not written')
+    job['source_id'] = added['source_id']
+    _stage_done(job, 'indexing')
+    _stage(job, 'validating')
+    _stage_done(job, 'validating')
+    job['state'] = 'partial'
+    _stage_done(job, 'partial')
+    return {'ok': True, 'job': job, 'source_id': added['source_id'], 'chunks': len(chunks),
+            'cues': got['cues'], 'span_seconds': got['span_seconds'],
+            'note': 'captions only: speech, sound events and frames were not read'}
 
 
 def ingest_url(tool_id, collection_id, url, meta=None, getter=None, robots=None):

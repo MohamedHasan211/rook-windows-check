@@ -2763,6 +2763,15 @@ def _review_line(fmt_check, judged):
     return 'مفيش حاجة مش مسنودة: الشكل والقواعد والدليل كله متطابق.'
 
 
+def _ingest_captions(payload):
+    import ingest as _ing
+    return _ing.ingest_captions(str(payload.get('tool') or 'rook-writing'),
+                                str(payload.get('collection') or 'research'),
+                                payload.get('path') or '',
+                                {'title': payload.get('title') or ''},
+                                language=payload.get('language') or 'unknown')
+
+
 def _ev_state(brief):
     import evidence as _ev
     return _ev.state(brief)
@@ -5594,6 +5603,38 @@ def dispatch(path, payload):
         except Exception:  # noqa: BLE001
             return _json_passthrough({'ok': False,
                                'message': 'No file picker on this machine. Type the path.'})
+    if path == '/api/connectors':
+        # Read only, through a documented method, and never a post. What is not authorised says so.
+        import connectors as _cn
+        action = str(payload.get('action') or 'state').strip()
+        if action == 'state':
+            return _json_passthrough(_cn.state())
+        if action == 'authorise':
+            return _json_passthrough(_cn.authorise(payload.get('connector_id') or '',
+                                                   payload.get('token_ref') or '',
+                                                   payload.get('scopes') or []))
+        if action == 'revoke':
+            return _json_passthrough(_cn.revoke(payload.get('connector_id') or ''))
+        if action == 'monitor':
+            import piece_memory
+            return _json_passthrough(_cn.monitor(piece_memory.history(limit=200)))
+        if action == 'refuse':
+            return _json_passthrough(_cn.refuse(payload.get('what') or ''))
+        return _json_passthrough({'ok': False, 'why': 'Unknown action for the connectors: %s' % action})
+
+    if path == '/api/media':
+        # The media contract: which modality sources a job uses, and what this build cannot read.
+        import media as _md
+        action = str(payload.get('action') or 'state').strip()
+        if action == 'state':
+            return _json_passthrough(_md.adapter_state())
+        if action == 'plan':
+            return _json_passthrough(_md.plan(payload.get('mode') or 'AUDIO_ONLY',
+                                              bool(payload.get('requires_visual'))))
+        if action == 'captions':
+            return _json_passthrough(_ingest_captions(payload))
+        return _json_passthrough({'ok': False, 'why': 'Unknown action for media: %s' % action})
+
     if path == '/api/health':
         # The operator view: what is working, checked by running it, and what is not measured said so.
         import health as _health

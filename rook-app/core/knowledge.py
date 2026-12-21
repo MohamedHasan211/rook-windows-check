@@ -82,7 +82,7 @@ def db(tool_id, root=None):
             title TEXT, author_or_publisher TEXT, canonical_url_or_local_uri TEXT,
             published_at TEXT, retrieved_at TEXT, language TEXT, license_or_permission TEXT,
             content_sha256 TEXT, extractor_name_and_version TEXT, processing_status TEXT,
-            source_quality_notes TEXT, created_at TEXT);
+            source_quality_notes TEXT, previous_source_id TEXT, created_at TEXT);
         CREATE TABLE IF NOT EXISTS chunks (
             chunk_id TEXT PRIMARY KEY, source_id TEXT, tool_id TEXT, collection_id TEXT,
             text_original TEXT, text_search_normalized TEXT, heading_path TEXT,
@@ -99,6 +99,9 @@ def db(tool_id, root=None):
         CREATE INDEX IF NOT EXISTS chunks_source ON chunks(source_id);
         CREATE INDEX IF NOT EXISTS chunks_collection ON chunks(tool_id, collection_id);
     ''')
+    cols = [r['name'] for r in conn.execute('PRAGMA table_info(sources)').fetchall()]
+    if 'previous_source_id' not in cols:
+        conn.execute('ALTER TABLE sources ADD COLUMN previous_source_id TEXT')
     try:
         conn.execute('CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5('
                      'text_search_normalized, chunk_id UNINDEXED, source_id UNINDEXED, '
@@ -152,6 +155,14 @@ def add_source(tool_id, collection_id, record, chunks, root=None):
                     'why': 'this text is already in the collection, unchanged'}
         sid = str(record.get('source_id') or source_id_for(tool_id, record.get('canonical_url_or_local_uri'),
                                                            record.get('title'), sha))
+        # a page that changed is a new version beside the old one, never over it: the earlier evidence
+        # stays readable, and the new row says which one it replaces
+        url = str(record.get('canonical_url_or_local_uri') or '')
+        prev = None
+        if url:
+            prev = conn.execute('SELECT source_id FROM sources WHERE tool_id=? AND collection_id=? '
+                                'AND canonical_url_or_local_uri=? AND content_sha256<>? '
+                                'ORDER BY created_at DESC', (tool_id, collection_id, url, sha)).fetchone()
         conn.execute('INSERT INTO sources (source_id, tool_id, collection_id, source_type, title, '
                      'author_or_publisher, canonical_url_or_local_uri, published_at, retrieved_at, '
                      'language, license_or_permission, content_sha256, extractor_name_and_version, '
@@ -166,6 +177,9 @@ def add_source(tool_id, collection_id, record, chunks, root=None):
                       sha, str(record.get('extractor_name_and_version') or ''),
                       str(record.get('processing_status') or 'complete'),
                       json.dumps(record.get('source_quality_notes') or [], ensure_ascii=False), _now()))
+        if prev:
+            conn.execute('UPDATE sources SET previous_source_id=? WHERE source_id=?',
+                         (prev['source_id'], sid))
         n = 0
         for i, c in enumerate(chunks or []):
             text = str(c.get('text_original') or '').strip()
@@ -207,7 +221,8 @@ def _row_source(r):
             'content_sha256': r['content_sha256'],
             'extractor_name_and_version': r['extractor_name_and_version'],
             'processing_status': r['processing_status'],
-            'source_quality_notes': json.loads(r['source_quality_notes'] or '[]')}
+            'source_quality_notes': json.loads(r['source_quality_notes'] or '[]'),
+            'previous_source_id': r['previous_source_id'] if 'previous_source_id' in r.keys() else ''}
 
 
 def search(tool_id, query, collection_ids=None, limit=5, root=None):
