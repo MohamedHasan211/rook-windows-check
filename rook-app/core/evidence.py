@@ -15,9 +15,16 @@ import hashlib
 import json
 import os
 
+import knowledge as knowledge_store
 import sources as sources_store
 
+TOOL_ID = 'rook-writing'
+
 COLLECTION = 'rook-writing'
+# the collections a writing job may read: the research that was ingested for it, and the brand's own
+# approved claims. Customer inputs and published content stay their own namespaces, per the spec: a
+# public post is not a representative customer study.
+COLLECTIONS = ('research', 'approved_brand_claims')
 LIMIT = 4
 MIN_SCORE = 0.15
 
@@ -59,11 +66,27 @@ def retrieve(job, store=None, limit=LIMIT, collection=COLLECTION):
     `store` is for the tests: a callable (query, limit) returning passages in the sources shape.
     """
     collection = str((job or {}).get('collection') or collection or COLLECTION)
+    cols = [collection] if (job or {}).get('collection') else list(COLLECTIONS)
     found, seen = [], {}
     qs = variants(job)
     for q in qs:
-        got = (store(q, limit) if store else
-               sources_store.search(q, limit=limit, min_score=MIN_SCORE, collection=collection)) or []
+        if store:
+            got = store(q, limit) or []
+        else:
+            # the indexed store first: sqlite with FTS5 and BM25, which is the retrieval the
+            # specification asks for. The material store is the fallback for a machine that has not
+            # ingested anything yet, so the brief is never empty because of which store is newer.
+            got = []
+            for c in cols:
+                got.extend(_from_knowledge(q, c, limit))
+            if not got:
+                got = [{'text': p.get('text'), 'score': p.get('score'),
+                        'source': {'id': (p.get('source') or {}).get('id'),
+                                   'title': (p.get('source') or {}).get('title') or '',
+                                   'url': (p.get('source') or {}).get('url') or '',
+                                   'read_on': (p.get('source') or {}).get('read_on') or ''}}
+                       for p in (sources_store.search(q, limit=limit, min_score=MIN_SCORE,
+                                                      collection=collection) or [])]
         for p in got:
             src = (p or {}).get('source') or {}
             text = str((p or {}).get('text') or '').strip()
@@ -75,6 +98,7 @@ def retrieve(job, store=None, limit=LIMIT, collection=COLLECTION):
                     seen[key]['score'] = round(float(p['score']), 3)
                 continue
             card = {'card_id': 'ev-' + _sha('%s|%s' % (src.get('id'), text))[:10],
+                    'chunk_id': str((p or {}).get('chunk_id') or ''),
                     'text': text, 'source_id': str(src.get('id') or ''),
                     'title': str(src.get('title') or ''), 'url': str(src.get('url') or ''),
                     'read_on': str(src.get('read_on') or ''), 'score': round(float(p.get('score') or 0), 3),
@@ -85,9 +109,26 @@ def retrieve(job, store=None, limit=LIMIT, collection=COLLECTION):
     found = found[:limit]
     status = 'ok' if found else 'insufficient_evidence'
     return {'status': status, 'cards': found, 'query_variants': qs,
-            'collection_ids_searched': [collection],
+            'collection_ids_searched': cols,
             'warnings': ([] if found else
                          ['Nothing in %s answers this job, so nothing is quoted for it.' % collection])}
+
+
+def _from_knowledge(query, collection, limit):
+    """The indexed store's answer, in the same shape the material store returns."""
+    try:
+        got = knowledge_store.search(TOOL_ID, query, collection_ids=[collection], limit=limit)
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for r in got.get('results') or []:
+        src = r.get('source') or {}
+        out.append({'chunk_id': r.get('chunk_id'), 'text': r.get('text'), 'score': r.get('score'),
+                    'collection_id': r.get('collection_id'),
+                    'source': {'id': src.get('source_id'), 'title': src.get('title') or '',
+                               'url': src.get('canonical_url_or_local_uri') or '',
+                               'read_on': str(src.get('retrieved_at') or '')[:10]}})
+    return out
 
 
 def brief(job, brand_facts=None, store=None, limit=LIMIT):
@@ -99,6 +140,13 @@ def brief(job, brand_facts=None, store=None, limit=LIMIT):
     for c in cards:
         if c['source_id'] not in source_ids:
             source_ids.append(c['source_id'])
+    # what was searched and exactly which chunks go in front of the model, on the record
+    _logged = knowledge_store.log_retrieval(
+        TOOL_ID, job.get('job_id'), question(job), got['query_variants'],
+        got['collection_ids_searched'],
+        [{'chunk_id': c.get('chunk_id') or c.get('card_id'), 'source_id': c.get('source_id')}
+         for c in cards],
+        [c.get('chunk_id') or c.get('card_id') for c in cards], got['status'])
     unknowns = []
     if not cards:
         unknowns.append('No source in this tool\'s library speaks to this job.')
@@ -128,6 +176,7 @@ def brief(job, brand_facts=None, store=None, limit=LIMIT):
         'query_variants': got['query_variants'],
         'collection_ids_searched': got['collection_ids_searched'],
         'warnings': got['warnings'],
+        'trace_id': _logged.get('trace_id', ''),
     }
 
 

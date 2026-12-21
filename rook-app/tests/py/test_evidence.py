@@ -50,8 +50,8 @@ check(card['title'] and card['read_on'], 'the card does not say what it is or wh
 check(brief['source_ids'] == [card['source_id']], 'the brief\'s ids are not the cards\' ids: %r'
       % brief.get('source_ids'))
 check(brief['query_variants'] == evidence.variants(job), 'the brief does not keep what was searched')
-check(brief['collection_ids_searched'] == ['rook-writing'],
-      'the brief does not say which collection was searched: %r' % brief.get('collection_ids_searched'))
+check(brief['collection_ids_searched'] == ['research', 'approved_brand_claims'],
+      'the brief does not say which collections were searched: %r' % brief.get('collection_ids_searched'))
 
 # the same job over the same store is the same brief: a test can hold it
 check(evidence.brief(job)['brief_id'] == brief['brief_id'], 'the same job gave a different brief')

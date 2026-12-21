@@ -5594,6 +5594,45 @@ def dispatch(path, payload):
         except Exception:  # noqa: BLE001
             return _json_passthrough({'ok': False,
                                'message': 'No file picker on this machine. Type the path.'})
+    if path == '/api/knowledge':
+        # The knowledge store: one sqlite file per tool, FTS5, and an ingestion that keeps every stage.
+        # Every action names the tool and the collection; nothing defaults to a global library.
+        import knowledge as _kn, ingest as _ing
+        action = str(payload.get('action') or 'state').strip()
+        tool = str(payload.get('tool') or 'rook-writing').strip()
+        collection = str(payload.get('collection') or 'research').strip()
+        if action == 'state':
+            return _json_passthrough({'ok': True, 'stats': _kn.stats(tool),
+                                      'sources': _kn.sources(tool, collection or None),
+                                      'jobs': _ing.jobs(tool),
+                                      'retrievals': _kn.retrievals(tool)})
+        if action == 'search':
+            return _json_passthrough(_kn.search(tool, payload.get('query') or '',
+                                                collection_ids=[collection] if collection else None,
+                                                limit=int(payload.get('limit') or 5)))
+        if action == 'source':
+            return _json_passthrough(_kn.get_source(tool, payload.get('source_id') or ''))
+        if action == 'delete':
+            return _json_passthrough(_kn.delete_source(tool, payload.get('source_id') or ''))
+        if action == 'ingest-text':
+            return _json_passthrough(_ing.ingest_text(
+                tool, collection, payload.get('title') or 'a note', payload.get('text') or '',
+                {'language': payload.get('language') or 'unknown',
+                 'license_or_permission': payload.get('license') or 'user-provided'}))
+        if action == 'ingest-file':
+            return _json_passthrough(_ing.ingest_file(
+                tool, collection, payload.get('path') or '',
+                {'language': payload.get('language') or 'unknown',
+                 'license_or_permission': payload.get('license') or 'user-provided'}))
+        if action == 'ingest-url':
+            return _json_passthrough(_ing.ingest_url(
+                tool, collection, payload.get('url') or '',
+                {'language': payload.get('language') or 'unknown',
+                 'license_or_permission': payload.get('license') or 'user-provided'}))
+        if action == 'retry':
+            return _json_passthrough(_ing.retry(tool, payload.get('job_id') or ''))
+        return _json_passthrough({'ok': False, 'why': 'Unknown action for the knowledge store: %s' % action})
+
     if path == '/api/job':
         # One content job: the typed record of what was asked for, the stages it ran, and the trace.
         # The evaluation runs here too, because the only honest place for a number about the pipeline
