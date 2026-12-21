@@ -5594,6 +5594,11 @@ def dispatch(path, payload):
         except Exception:  # noqa: BLE001
             return _json_passthrough({'ok': False,
                                'message': 'No file picker on this machine. Type the path.'})
+    if path == '/api/health':
+        # The operator view: what is working, checked by running it, and what is not measured said so.
+        import health as _health
+        return _json_passthrough(_health.report(deep=bool(payload.get('deep', True))))
+
     if path == '/api/improve':
         # Section 12.1's loop: what it may change, what it refuses, and every run it has made. A run is
         # only started by the worker or by him; this route reports and records.
