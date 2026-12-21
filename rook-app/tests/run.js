@@ -2561,12 +2561,15 @@ test('chain: the steps are on the screen above the layers, the last one is the p
     /* answered the way he answers them: in the step's own box, in order, the first step first */
     for (let i = 0; i < order.length - 1; i++) {
       const id = order[i];
-      const box = await app.js('(function(){var b=document.getElementById("chainAnswer-' + id + '");' +
-        'return b?1:0;})()');
-      if (!box) throw new Error('step ' + id + ' has no box although every step before it is answered');
-      await app.js('(function(){document.getElementById("chainAnswer-' + id + '").value=' +
-        JSON.stringify('جواب الخطوة ' + (i + 1)) + ';' +
-        'document.getElementById("chainSave-' + id + '").click();return 1;})()');
+      /* the box is looked for and filled in one page call, and the call is retried until it lands: the
+         screen is redrawn after every save, so a box seen in one call can be gone in the next */
+      const filled = await app.waitFor('(function(){' +
+        'var b=document.getElementById("chainAnswer-' + id + '");if(!b)return 0;' +
+        'b.value=' + JSON.stringify('جواب الخطوة ' + (i + 1)) + ';' +
+        'var s=document.getElementById("chainSave-' + id + '");if(!s)return 0;s.click();return 1;})()', 20000);
+      if (!filled) {
+        throw new Error('step ' + id + ' has no box although every step before it is answered');
+      }
       /* a save goes through the core and comes back before the next step is drawn, and how long that
          takes is the machine's business: wait for the next step to be there instead of guessing */
       const nextId = order[i + 1];
@@ -2590,8 +2593,11 @@ test('chain: the steps are on the screen above the layers, the last one is the p
     if (!fields.box) throw new Error('a step whose preparation is answered still has no box');
 
     const PIECE = 'افتتاحية: اللي بيتدرب بيفرق\nالمقطع الأول: بيتكلم عن الفرق\nالكابشن: جرب بنفسك\nالقفل: ابعتلي كلمة هدف';
-    await app.js('(function(){var b=document.getElementById("chainAnswer-piece");b.value=' + JSON.stringify(PIECE) + ';return 1;})()');
-    await app.js('document.getElementById("chainSave-piece").click();1');
+    /* the last step is filled and saved in one call, retried, for the same reason as the others */
+    const saved = await app.waitFor('(function(){var b=document.getElementById("chainAnswer-piece");' +
+      'if(!b)return 0;b.value=' + JSON.stringify(PIECE) + ';' +
+      'var s=document.getElementById("chainSave-piece");if(!s)return 0;s.click();return 1;})()', 20000);
+    if (!saved) throw new Error('the last step has no box to paste the piece into');
     const got = await app.waitFor('(function(){var n=document.getElementById("pieceFinalText");' +
       'return n && n.textContent.indexOf("اللي بيتدرب بيفرق") >= 0 ? JSON.stringify({' +
       'text:n.textContent, copy:!!document.getElementById("pieceFinalCopy")}) : "";})()', 20000);

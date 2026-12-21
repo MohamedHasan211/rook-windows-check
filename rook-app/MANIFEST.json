@@ -1,13 +1,13 @@
 {
- "version": "3.0.1",
- "built": "2026-12-21T16:11:44.039Z",
+ "version": "3.0.2",
+ "built": "2026-12-21T16:28:19.738Z",
  "files": {
   ".gitignore": {
    "sha256": "de86a3b858432e9d86730a07d4a72df5c3b2912656831878381cabbb8005a873",
    "bytes": 37
   },
   "VERSION": {
-   "sha256": "892bef45a1a5205bfddb7849303ee13093d77185b84931419c334a38bc035672",
+   "sha256": "757e22f369dffc928e2dd522ad8e016be49416267acf8a82afd3dbc3e920700c",
    "bytes": 5
   },
   "brand-src/GOVERNANCE.md": {
@@ -291,7 +291,7 @@
    "bytes": 5782
   },
   "package.json": {
-   "sha256": "50fdb32a537fe6df7b427420c2cdcb5a5070ba972d1e35eb4360fe5d79787615",
+   "sha256": "6abf3d18975e7c1b2e518fe683b70f9ad5fae07b375f68f4eb39b7085f79be62",
    "bytes": 426
   },
   "platforms/01-facebook.json": {
@@ -1063,8 +1063,8 @@
    "bytes": 2467
   },
   "tests/run.js": {
-   "sha256": "4cd50545abcdd0479307357f61e4c68eb2a67de4cec7673d5f178382dbeeffb1",
-   "bytes": 279973
+   "sha256": "3cad8ef90e32e5375726d898b8cee12027d89a632ec3908fde9e18f27b962b9a",
+   "bytes": 280401
   },
   "tests/vault-windows.js": {
    "sha256": "be74dce5dd82acaf69a0ea4869c0ce1bf55627157c75dc07bd256a805ffd9490",
