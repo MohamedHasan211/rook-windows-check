@@ -5603,6 +5603,30 @@ def dispatch(path, payload):
         except Exception:  # noqa: BLE001
             return _json_passthrough({'ok': False,
                                'message': 'No file picker on this machine. Type the path.'})
+    if path == '/api/gates':
+        # The acceptance gates, answered from the code and the record, and the ones not met named.
+        import gates as _gates
+        return _json_passthrough(_gates.report(deep=bool(payload.get('deep', True))))
+
+    if path == '/api/learning':
+        # His edits, the pattern in them, and a proposal that waits for his approval.
+        import learning as _learn
+        action = str(payload.get('action') or 'state').strip()
+        if action == 'state':
+            return _json_passthrough(_learn.state())
+        if action == 'record':
+            return _json_passthrough(_learn.record(payload.get('pid') or '', payload.get('draft') or '',
+                                                   payload.get('edited') or '',
+                                                   payload.get('reason') or '',
+                                                   payload.get('job_id') or ''))
+        if action == 'propose':
+            return _json_passthrough(_learn.propose(payload.get('pid') or '', payload.get('draft') or '',
+                                                    payload.get('edited') or '',
+                                                    payload.get('reason') or '',
+                                                    payload.get('path') or 'seed/brand.json',
+                                                    payload.get('before'), payload.get('after')))
+        return _json_passthrough({'ok': False, 'why': 'Unknown action for learning: %s' % action})
+
     if path == '/api/connectors':
         # Read only, through a documented method, and never a post. What is not authorised says so.
         import connectors as _cn

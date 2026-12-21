@@ -1,6 +1,6 @@
 {
  "version": "2.7.0",
- "built": "2026-12-21T15:42:24.520Z",
+ "built": "2026-12-21T15:43:09.184Z",
  "files": {
   ".gitignore": {
    "sha256": "de86a3b858432e9d86730a07d4a72df5c3b2912656831878381cabbb8005a873",
@@ -146,6 +146,10 @@
    "sha256": "2468a1a1e0e28e148d10152b4630630ff24cb0109a0c09ec3632a170c19f28c7",
    "bytes": 7635
   },
+  "core/gates.py": {
+   "sha256": "0d9df689e7ddedc26fee3d3feb09206bd7ee4b95c0d88918ca2e721cc4586acc",
+   "bytes": 5939
+  },
   "core/growth.py": {
    "sha256": "ee104a19dfe87b44af74c1056ecceb8277f00f69f15201a084943a66b88a4b0c",
    "bytes": 7638
@@ -181,6 +185,10 @@
   "core/layers.py": {
    "sha256": "21aadbf98a59aa8b5edc239fb7416082d91d4eda047d2b3343e95d77f4ce105b",
    "bytes": 14224
+  },
+  "core/learning.py": {
+   "sha256": "60f2b0c45aef25d5c197c383ea24c890254d3c18535fd41b6fdb6cdcdd7d7a1a",
+   "bytes": 5136
   },
   "core/local_stores.py": {
    "sha256": "3ada896c9c3a6c39159491ca722ce6b1b5d3ba5684a1c03e007517690cdb7d15",
@@ -235,8 +243,8 @@
    "bytes": 19815
   },
   "core/rooklib.py": {
-   "sha256": "66e979ebb6b7c8c065758817c5766d7d74aef547cfcff78f16f57dc578419adb",
-   "bytes": 293939
+   "sha256": "03c10c3a3d0376a7d41c5666b18bddf3abb3e48dcd934b1ccc5847b9da8a6bc1",
+   "bytes": 295452
   },
   "core/run_tests.py": {
    "sha256": "19dcd156f12ebb31bc775c9d58880edd9197300163760e3f8bebc33826b4f3e0",
@@ -946,6 +954,10 @@
    "sha256": "4ab0a7ce8ce8d45b3fae3e3073e7ce794f082f98773a3e0c554fe16d5e576dfc",
    "bytes": 8526
   },
+  "tests/py/test_learning_gates.py": {
+   "sha256": "dc2c40cea7cbd8af92ddfac0543ab5eb6029375d089b7f74fee760c98995d615",
+   "bytes": 4196
+  },
   "tests/py/test_local_stores.py": {
    "sha256": "af7bcda1659e8117c9e6d69e214b843851d75ba2d01765d7b65ed2f188aa2b6d",
    "bytes": 9690
@@ -1067,8 +1079,8 @@
    "bytes": 762
   },
   "tools/english-inventory.json": {
-   "sha256": "2e6835c2eb16e249f42a27cb8e157a72010c94b2611b47afded143d46c807297",
-   "bytes": 69968
+   "sha256": "8689fd576f7b454e415fae9db5b89122f1a91559849c91f11dfb851b48ce5852",
+   "bytes": 70157
   },
   "tools/import_strategy.py": {
    "sha256": "cadde5e03545d175d6ff85bbd890850f14f758a959b5b356617948134d7673ea",
