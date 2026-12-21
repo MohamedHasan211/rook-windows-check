@@ -2567,7 +2567,16 @@ test('chain: the steps are on the screen above the layers, the last one is the p
       await app.js('(function(){document.getElementById("chainAnswer-' + id + '").value=' +
         JSON.stringify('جواب الخطوة ' + (i + 1)) + ';' +
         'document.getElementById("chainSave-' + id + '").click();return 1;})()');
-      await new Promise(function (r) { setTimeout(r, 400); });
+      /* a save goes through the core and comes back before the next step is drawn, and how long that
+         takes is the machine's business: wait for the next step to be there instead of guessing */
+      const nextId = order[i + 1];
+      const nextIsPiece = (i + 1) === (order.length - 1);
+      const drawn = await app.waitFor(nextIsPiece
+        ? '!!document.getElementById("pieceWrite")'
+        : '!!document.getElementById("chainAnswer-' + nextId + '")', 20000);
+      if (!drawn) {
+        throw new Error('after answering ' + id + ' the next step ' + nextId + ' was not drawn');
+      }
     }
     await app.js('(function(){var b=document.querySelectorAll(".step");for(var i=0;i<b.length;i++){if(b[i].textContent.trim()==="Piece"){b[i].click();return 1;}}return 0;})()');
     await new Promise(function (r) { setTimeout(r, 900); });
