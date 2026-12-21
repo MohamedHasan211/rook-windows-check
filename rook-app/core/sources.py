@@ -36,12 +36,30 @@ must shall about across after before between during through what which who whom 
 why how there here one two'''.split())
 
 
+TASHKEEL = re.compile('[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06dc\u06df-\u06e8\u06ea-\u06ed\u0640]')
+
+
+def ar_norm(word):
+    """The search form of an Arabic word: no diacritics, and the letter variants that are the same
+    letter to a reader folded to one. It is used for matching only; the stored text keeps its own
+    spelling, so what the prompt prints is what the source wrote."""
+    w = TASHKEEL.sub('', str(word or ''))
+    for a, b in (('\u0623', '\u0627'), ('\u0625', '\u0627'), ('\u0622', '\u0627'),
+                 ('\u0649', '\u064a'), ('\u0629', '\u0647')):
+        w = w.replace(a, b)
+    return w
+
+
 def _words(text):
     out = []
     for w in re.findall(r"[A-Za-z][A-Za-z'\-]+", str(text or '').lower()):
         if w in STOP or len(w) < 3:
             continue
         out.append(w[:-1] if w.endswith('s') and len(w) > 4 else w)
+    for w in re.findall('[\u0600-\u06ff]+', str(text or '')):
+        n = ar_norm(w)
+        if len(n) >= 3:
+            out.append(n)
     return out
 
 
@@ -72,7 +90,7 @@ def _append(row):
     return row
 
 
-def add_text(text, url='', title='', author='', read_on='', kind='page'):
+def add_text(text, url='', title='', author='', read_on='', kind='page', collection='rook-writing'):
     """One thing read, with its source. A passage with no page, no author and no title is refused."""
     text = str(text or '').strip()
     if len(text) < 40:
@@ -89,6 +107,7 @@ def add_text(text, url='', title='', author='', read_on='', kind='page'):
             return {'ok': True, 'already': True, 'source': row,
                     'why': 'This text is already in the store, unchanged.'}
     row = {'id': 'src-' + sha[:12], 'sha256': sha, 'url': url, 'title': title, 'author': author,
+           'collection': str(collection or 'rook-writing'),
            'read_on': str(read_on or '').strip() or time.strftime('%Y-%m-%d'),
            'kind': kind, 'chars': len(text), 'text': text,
            'added': time.strftime('%Y-%m-%d %H:%M')}
@@ -182,7 +201,7 @@ def passages(row):
     return out
 
 
-def search(query, limit=3, min_score=0.12):
+def search(query, limit=3, min_score=0.12, collection='rook-writing'):
     """The passages that answer this query, best first, with their source beside them.
 
     Scoring is overlap with the query's own words, so it is the same answer every time and it can be
@@ -193,6 +212,10 @@ def search(query, limit=3, min_score=0.12):
         return []
     scored = []
     for row in _read():
+        # a row with no collection was written before collections existed, and belongs to the writing
+        # tool: that is the only store there was
+        if str(row.get('collection') or 'rook-writing') != str(collection or 'rook-writing'):
+            continue
         for p in passages(row):
             have = set(_words(p))
             hit = [w for w in want if w in have]
@@ -203,7 +226,7 @@ def search(query, limit=3, min_score=0.12):
                 continue
             scored.append({'score': round(score, 3), 'text': p,
                            'source': {k: row.get(k) for k in ('id', 'title', 'author', 'url',
-                                                              'read_on', 'kind')}})
+                                                              'read_on', 'kind', 'collection')}})
     scored.sort(key=lambda x: (-x['score'], x['source']['id']))
     return scored[:limit]
 

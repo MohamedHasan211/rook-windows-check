@@ -238,6 +238,36 @@
       "arabic_chars": 71,
       "label": "content",
       "why": "The judge names the thing a piece left out in the words he reads: the fact he wrote, quoted back, and the part of the piece that is unsupported because of it."
+    },
+    "core/evidence.py": {
+      "arabic_chars": 268,
+      "label": "content",
+      "why": "The evidence brief prints the passages and their source ids in the words he reads, and says in his language when the library has nothing on the job."
+    },
+    "core/evaluation.py": {
+      "arabic_chars": 388,
+      "label": "content",
+      "why": "The fixtures are written in his language, so the checks are proven against the words a piece is actually made of."
+    },
+    "core/formats.py": {
+      "arabic_chars": 17,
+      "label": "content",
+      "why": "The format check names the labels a part may not open with, and those labels are Arabic because the pieces are."
+    },
+    "tests/py/test_content_job.py": {
+      "arabic_chars": 90,
+      "label": "content",
+      "why": "The test writes the fact and the subject in his language, because that is what a piece is made of."
+    },
+    "tests/py/test_evidence.py": {
+      "arabic_chars": 396,
+      "label": "content",
+      "why": "The canary and the sources are in his language, which is the language the retrieval has to answer in."
+    },
+    "tests/py/test_evaluation.py": {
+      "arabic_chars": 206,
+      "label": "content",
+      "why": "The pieces the evaluation runs on are in his language."
     }
   },
   "note": "Every Arabic string in the tree, labelled. chrome is the files the person reads as the app itself, and they hold no Arabic at all: English-only is his first point. content is Arabic the work needs. A file that is not listed here and holds Arabic fails the test until it is labelled, and a file labelled chrome fails outright. core/rooklib.py is labelled content for his words and the book's, and its screen-bound strings are chrome and English: tools/screen_strings.py reads the file as a syntax tree and tests/py/test_english.py fails on any Arabic under a key the screens print. The ten section names that used to be listed here as content are gone: they were the label on every screen, they are English now, and tests/py/test_screen_language.py reads the payload the screens print rather than the source, so the next one cannot hide in a tuple.",
@@ -1269,6 +1299,16 @@
         "count": 1,
         "label": "content",
         "why": "The one-line notice the brief asks for when the platform has no number on record, and the phrasings the gate reads back as that notice."
+      },
+      "الجزء ده مش مسنود: «%s» — %s": {
+        "count": 1,
+        "label": "content",
+        "why": "The review line that names the part of the piece nothing supports, in his words."
+      },
+      "مفيش حاجة مش مسنودة: الشكل والقواعد والدليل كله متطابق.": {
+        "count": 1,
+        "label": "content",
+        "why": "The review line for a piece that passed every check, in his words."
       }
     }
   }

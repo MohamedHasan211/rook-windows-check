@@ -349,7 +349,8 @@ def _default_state(layer, facts):
                    'guessed.'}
 
 
-def judge(piece_type, platform, facts, words=None, directory=None, action='', sources='', fact=''):
+def judge(piece_type, platform, facts, words=None, directory=None, action='', sources='', fact='',
+          evidence=None):
     """Every layer of the type's own table, judged against the measurements it was given."""
     table = layers.table_for(piece_type, directory)
     if table is None:
@@ -392,7 +393,9 @@ def judge(piece_type, platform, facts, words=None, directory=None, action='', so
     spoken = '\n'.join([str((words or {}).get('on_screen') or ''),
                         str((words or {}).get('caption') or '')]).strip()
     # the fact he wrote is a source like the answers above: a number in the piece may come from it
-    source_text = (str(sources or '') + '\n' + str(fact or '')).strip()
+    cards = ((evidence or {}).get('evidence_cards') or [])
+    evidence_text = '\n'.join([str(c.get('text') or '') for c in cards])
+    source_text = ('\n'.join([str(sources or ''), str(fact or ''), evidence_text])).strip()
     said = humanizer.judge(spoken, action=action, sources=source_text) if spoken else ''
     # a post that does not carry the fact he gave is not the post he asked for, however well it reads
     missing_fact = ''
@@ -410,10 +413,28 @@ def judge(piece_type, platform, facts, words=None, directory=None, action='', so
                             'حصلت، فهو مش من القطعة.' % str(fact)[:160])
             if not said:
                 said = missing_fact
+    # a quotation in the piece has to be one that was said: in the evidence, in his fact, or above in
+    # the chain. This is the check that names an unsupported part instead of calling the writing bad.
+    unsupported = []
+    if spoken:
+        flat = ' '.join(source_text.split())
+        for q in re.findall(r'[\u00ab\u201c"]([^\u00bb\u201d"]{12,})[\u00bb\u201d"]', spoken):
+            if ' '.join(q.split()) and ' '.join(q.split()) not in flat:
+                unsupported.append({'kind': 'quotation', 'text': q[:160],
+                                    'why': 'This is quoted as something that was said, and nothing in the '
+                                           'evidence or in his fact says it.'})
+    evidence_status = str((evidence or {}).get('status') or ('skipped' if evidence is None else ''))
+    evidence_note = ''
+    if evidence is not None and evidence_status == 'insufficient_evidence' and spoken:
+        evidence_note = ('مفيش مصدر في المكتبة على القطعة دي، فكل اللي فيها عن القارئ فرض مش حقيقة.')
     return {'ok': True, 'piece_type': table.get('piece_type'), 'platform': platform or '',
             'measured_on': _today(),
             'writing': {'checked': bool(spoken), 'clean': not said, 'said': said,
                         'fact': str(fact or ''), 'missing_fact': missing_fact,
+                        'evidence_status': evidence_status,
+                        'evidence_ids': [str(c.get('source_id') or '') for c in cards],
+                        'evidence_note': evidence_note,
+                        'unsupported': unsupported,
                         'hits': (humanizer.check(spoken, action)
                                  + humanizer.protect(spoken, sources, action)) if spoken else [],
                         'action': action},

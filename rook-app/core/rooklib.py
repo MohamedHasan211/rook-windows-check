@@ -2734,6 +2734,40 @@ def brief_set(count=1, platform=None, lang=None, shape=None):
             'short_note': note, 'why': '', 'mix_is_default': mix_is_default}
 
 
+def _judge_piece(piece, text, brief):
+    """The judge over a finished piece, with the evidence it was written from."""
+    import piece_judge
+    goal = ''
+    try:
+        import chain as _chain
+        goal = _chain.answer_for(piece, 'goal')
+    except Exception:  # noqa: BLE001
+        goal = ''
+    return piece_judge.judge(piece.get('piece_type') or '', piece.get('platform') or '', {},
+                             words={'on_screen': text, 'caption': ''}, action=goal, sources='',
+                             fact=piece.get('fact') or '', evidence=brief)
+
+
+def _review_line(fmt_check, judged):
+    """One line for the screen: what the review found, the unsupported part first."""
+    w = (judged or {}).get('writing') or {}
+    if w.get('unsupported'):
+        u = w['unsupported'][0]
+        return 'الجزء ده مش مسنود: «%s» — %s' % (str(u.get('text') or '')[:80], u.get('why') or '')
+    if not w.get('clean') and w.get('said'):
+        return w['said']
+    if not (fmt_check or {}).get('ok'):
+        return (fmt_check or {}).get('line') or 'the format does not hold'
+    if w.get('evidence_note'):
+        return w['evidence_note']
+    return 'مفيش حاجة مش مسنودة: الشكل والقواعد والدليل كله متطابق.'
+
+
+def _ev_state(brief):
+    import evidence as _ev
+    return _ev.state(brief)
+
+
 def _source_for():
     """The lookup the prompt uses for its material slot: the passage that answers a rule, or nothing."""
     import sources
@@ -4611,7 +4645,28 @@ def dispatch(path, payload):
         # type's own table is untouched; the steps are chosen from it, and the ones that produce no
         # words become inputs above the chain instead of steps.
         import chain as _chain
-        res['chain'] = _chain.state(layer_prompts.layers.table_for(want), _piece, _brand_line())
+        _brief = None
+        if _piece:
+            # the evidence brief for this piece, built from this tool's own collection, and the two
+            # stages that produce it are recorded against the job before any prompt is written
+            import content_job as _cj, evidence as _ev, formats as _fm
+            _fmt = _fm.for_piece_type(want)
+            if _fmt.get('ok'):
+                _job = _cj.from_piece(_piece, brand(), _fmt['format'])
+                _v = _cj.validate(_job)
+                _cj.stage(_job, 'validate_job_and_brand_profile',
+                          'complete' if _v['ok'] else 'failed', artifact=_v['why'] or 'ok',
+                          why=_v['why'])
+                _cj.stage(_job, 'select_platform_format_spec', 'complete',
+                          artifact=_fm.stamp(_fmt['format']))
+                _brief = _ev.brief(_job)
+                _cj.stage(_job, 'retrieve_or_discover_evidence', 'complete',
+                          artifact=_brief['brief_id'], evidence_ids=_brief['source_ids'],
+                          why='' if _brief['status'] == 'ok' else 'insufficient evidence')
+                _cj.stage(_job, 'build_evidence_brief', 'complete', artifact=_brief['brief_id'],
+                          evidence_ids=_brief['source_ids'])
+        res['chain'] = _chain.state(layer_prompts.layers.table_for(want), _piece, _brand_line(), _brief)
+        res['evidence'] = _ev_state(_brief) if _piece else None
         # a prompt is not stored, so one line keeps its derivation: the prompt's hash, the layer, and the
         # chapter versions the piece was written under. The hash is what finds the prompt again.
         if _piece:
@@ -4707,6 +4762,21 @@ def dispatch(path, payload):
             piece = piece_state.load(pid)
             log_event(kind='piece_state', pid=pid, what='answered',
                       layer=(payload.get('layer') or '').strip())
+            if (payload.get('layer') or '').strip() == 'piece':
+                # the drafting stage is done when the words land, and the trace says which evidence
+                # ids the prompt that produced them carried
+                try:
+                    import content_job as _cj, evidence as _ev, formats as _fm
+                    _fmt = _fm.for_piece_type(piece.get('piece_type') or '')
+                    if _fmt.get('ok'):
+                        _job = _cj.from_piece(piece, brand(), _fmt['format'])
+                        _brief = _ev.brief(_job)
+                        _cj.stage(_job, 'generate_text_deliverables', 'complete',
+                                  artifact=payload.get('text') or '',
+                                  evidence_ids=_brief['source_ids'],
+                                  model=str(payload.get('model') or ''))
+                except Exception:  # noqa: BLE001
+                    pass
         if action == 'subject':
             # the subject the piece is written about, in his words: the write prompt carries it, and
             # an empty one clears it rather than leaving the last subject on the piece
@@ -5524,6 +5594,64 @@ def dispatch(path, payload):
         except Exception:  # noqa: BLE001
             return _json_passthrough({'ok': False,
                                'message': 'No file picker on this machine. Type the path.'})
+    if path == '/api/job':
+        # One content job: the typed record of what was asked for, the stages it ran, and the trace.
+        # The evaluation runs here too, because the only honest place for a number about the pipeline
+        # is beside the job it was measured on.
+        import content_job as _cj, evidence as _ev, formats as _fm, piece_state
+        action = str(payload.get('action') or 'state').strip()
+        if action == 'evaluate':
+            import evaluation as _eval
+            return _json_passthrough(_eval.run())
+        if action == 'catalog':
+            return _json_passthrough(_fm.catalog())
+        pid = (payload.get('pid') or '').strip()
+        piece = piece_state.load(pid)
+        if not piece:
+            return _json_passthrough({'ok': False, 'why': 'No piece %r is open.' % pid})
+        fmt = _fm.for_piece_type(piece.get('piece_type') or '')
+        if not fmt.get('ok'):
+            return _json_passthrough({'ok': False, 'why': fmt.get('why') or 'no format'})
+        job = _cj.from_piece(piece, brand(), fmt['format'])
+        valid = _cj.validate(job)
+        if action in ('state', ''):
+            brief = _ev.brief(job)
+            return _json_passthrough({'ok': True, 'job': job, 'validation': valid,
+                                      'evidence': _ev.state(brief), 'trace': _cj.trace(job['job_id']),
+                                      'format': _fm.stamp(fmt['format'])})
+        if action == 'evidence':
+            brief = _ev.brief(job)
+            _cj.stage(job, 'retrieve_or_discover_evidence',
+                      'complete' if brief['status'] == 'ok' else 'skipped',
+                      artifact=brief['brief_id'], evidence_ids=brief['source_ids'],
+                      why='' if brief['status'] == 'ok' else 'nothing in the library answers this job')
+            _cj.stage(job, 'build_evidence_brief', 'complete', artifact=brief['brief_id'],
+                      evidence_ids=brief['source_ids'])
+            return _json_passthrough({'ok': True, 'evidence': _ev.state(brief), 'brief': brief})
+        if action == 'review':
+            # the review stage: the format's rules in code, then the judge over the words, and the
+            # things it cannot support are named one by one
+            text = str(payload.get('text') or '').strip()
+            if not text:
+                text = str((((piece.get('answers') or {}).get('piece') or {}).get('text')) or '').strip()
+            brief = _ev.brief(job)
+            fmt_check = _fm.check(fmt['format'], text)
+            judged = _judge_piece(piece, text, brief)
+            _cj.stage(job, 'run_brand_claim_policy_and_format_checks',
+                      'complete' if fmt_check['ok'] else 'failed',
+                      artifact=text, evidence_ids=brief['source_ids'],
+                      why=fmt_check['line'] if not fmt_check['ok'] else '')
+            _cj.stage(job, 'package_draft_with_sources_and_trace', 'complete', artifact=text,
+                      evidence_ids=brief['source_ids'])
+            return _json_passthrough({'ok': True, 'format': fmt_check, 'judge': judged,
+                                      'evidence': _ev.state(brief),
+                                      'line': _review_line(fmt_check, judged)})
+        if action == 'feedback':
+            got = _cj.feedback(job['job_id'], payload.get('verdict'), payload.get('reason') or '',
+                               payload.get('text') or '')
+            return _json_passthrough(got)
+        return _json_passthrough({'ok': False, 'why': 'Unknown action for the job: %s' % action})
+
     if path == '/api/marsad':
         # Rook's own Marsad: the market, read. Its judgements carry the outlet, the page and the day
         # each one was read; a judgement with no source is refused and counted, never softened.

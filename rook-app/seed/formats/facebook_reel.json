@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "format_id": "facebook_reel",
+  "version": "1.0",
+  "platform": "facebook",
+  "piece_type": "reel",
+  "display_name": "Facebook reel",
+  "deliverables": [
+    "script",
+    "caption"
+  ],
+  "constraints": {
+    "max_words": 120,
+    "min_parts": 3,
+    "no_labels": true,
+    "no_markers": true,
+    "language": "ar-EG"
+  },
+  "required_evidence": true,
+  "validation_rules": [
+    {
+      "id": "fmt-words",
+      "rule": "the piece is at most 120 words",
+      "check": "max_words"
+    },
+    {
+      "id": "fmt-parts",
+      "rule": "the piece comes in at least three parts, separated by a blank line",
+      "check": "min_parts"
+    },
+    {
+      "id": "fmt-labels",
+      "rule": "no part opens with a label or a number",
+      "check": "no_labels"
+    },
+    {
+      "id": "fmt-markers",
+      "rule": "no marker from a prompt format survives into the piece",
+      "check": "no_markers"
+    }
+  ],
+  "note": "The one format Phase 1 runs end to end. A second format is a second file here, not a change to the engine.",
+  "piece_types": [
+    "reel",
+    "Facebook reel",
+    "Instagram reel"
+  ]
+}

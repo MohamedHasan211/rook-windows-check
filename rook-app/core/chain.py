@@ -217,7 +217,7 @@ def _voice_lines(piece):
     return out
 
 
-def step_prompt(table, step, n, of, piece, brand=None):
+def step_prompt(table, step, n, of, piece, brand=None, brief=None):
     """One step of the chain: what it produces, what it reads, and what it must not do.
 
     It carries the answers of the steps before it, so it is pasted into a model on its own with
@@ -288,6 +288,12 @@ def step_prompt(table, step, n, of, piece, brand=None):
         else:
             L.append('مفيش حقيقة مسجلة على القطعة دي: لو القطعة اتبنت على حاجة حصلت فعلاً، اكتبها في '
                      'خانة الحقيقة الأول.')
+        if brief:
+            # what the library says about this job, with an id on every card. It is printed here, in
+            # the prompt that reaches the model, which is the only place evidence can change the words
+            import evidence as _evidence
+            L.append('')
+            L.extend(_evidence.prompt_lines(brief))
         _goal = answer_for(piece, 'goal')
         if _goal:
             L.append('- القفل: آخر سطر، وبيطلب الحاجة اللي في الطلب بالحرف: «%s».' % _goal.strip()[:200])
@@ -354,6 +360,14 @@ UI_WORDS = {
     'running': 'بكتب…',
     'steps': 'ورّيني الخطوات',
     'fact_label': 'إيه اللي حصل فعلاً؟ سطر أو اتنين بكلامك',
+    'evidence_none': 'مفيش دليل في المكتبة على القطعة دي، فأي حاجة فيها عن القارئ فرض مش حقيقة.',
+    'evidence_label': 'الدليل',
+    'review_btn': 'راجع القطعة',
+    'approve_btn': 'موافق عليها',
+    'reject_btn': 'مش نافعة',
+    'verdict_why': 'ليه؟ (اختياري)',
+    'said_approved': 'اتسجلت: موافق عليها.',
+    'said_rejected': 'اتسجلت: مش نافعة، والسبب محفوظ.',
     'fact_ask': 'اكتب الحقيقة الأول: إيه اللي حصل فعلاً؟ القطعة بتتبني على الحاجة دي.',
     'copy': 'انسخ القطعة',
     'empty': 'لسه مفيش قطعة. اكتب الموضوع واضغط الزر اللي فوق.',
@@ -364,7 +378,7 @@ def ui_words():
     return dict(UI_WORDS)
 
 
-def state(table, piece=None, brand=None):
+def state(table, piece=None, brand=None, brief=None):
     """The whole chain for one piece: every step with its four fields, and where it stops.
 
     His rule: the chain is ordered and nothing may be skipped, and a chain with a piece missing is
@@ -399,13 +413,20 @@ def state(table, piece=None, brand=None):
                     'blocked_line': (('السلسلة واقفة هنا: ناقص «%s»' % '»، «'.join(x['title'] for x in gaps))
                                      if gaps else ''),
                     'ready': not gaps,
-                    'prompt': step_prompt(table, s, i, len(steps_), piece, brand),
-                    'answer': a})
+                    'prompt': step_prompt(table, s, i, len(steps_), piece, brand, brief),
+                    'answer': a,
+                    'evidence_ids': ([str(x) for x in ((brief or {}).get('source_ids') or [])]
+                                     if (brief and s['key'] in WRITING) else [])})
         if gaps and stop is None:
             stop = {'at': s['title'], 'id': s['id'], 'missing': [x['title'] for x in gaps],
                     'line': 'السلسلة واقفة عند «%s»: ناقص «%s»'
                             % (s['title'], '»، «'.join(x['title'] for x in gaps))}
+    ev = {'status': (brief or {}).get('status') or 'skipped',
+          'brief_id': (brief or {}).get('brief_id') or '',
+          'source_ids': [str(x) for x in ((brief or {}).get('source_ids') or [])],
+          'collection_ids_searched': (brief or {}).get('collection_ids_searched') or []}
     return {'ok': True, 'words': ui_words(), 'steps': out, 'of': len(steps_), 'done': done,
+            'evidence': ev,
             'last': LAST, 'piece': answer_for(piece, LAST), 'stop': stop,
             'inputs': [INPUTS[k] for k in ('platform', 'language', 'length')
                        if k in INPUTS]}

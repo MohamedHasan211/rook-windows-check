@@ -3804,6 +3804,183 @@ test('connection: a piece that does not carry the fact is named by the judge, wi
   if (j2.missing_fact) throw new Error('a piece that carries the fact was still called unsupported');
 });
 
+/* Phase 1, end to end through the app's own run: the evidence brief is built from this tool's
+   collection, its source ids are in the prompt the provider receives, and the review names a part the
+   evidence does not support. The core is the one the app ships, so this is what a run does, not a
+   second implementation written to pass. */
+function evidenceHelper() {
+  const os2 = require('os');
+  const dir = fs.mkdtempSync(path.join(os2.tmpdir(), 'rook-ev-'));
+  const file = path.join(dir, 'evidence_core.py');
+  fs.writeFileSync(file, [
+    '# -*- coding: utf-8 -*-',
+    'import json, os, sys',
+    'ROOT = sys.argv[1]',
+    'mode = sys.argv[2]',
+    'os.environ["ROOK_DATA"] = sys.argv[3]',
+    'sys.path.insert(0, os.path.join(ROOT, "core"))',
+    'import sources, rooklib  # noqa: E402',
+    'sources.add_text("الناس بتوقف عن الكتابة لأن مفيش حد بيقرا أول صفحة، والأسبوع التاني هو اللي بيكسرهم.",',
+    '                 "https://writing.example/stop", "ليه الناس بتوقف", "كاتب", "2026-12-19")',
+    'opened = rooklib.dispatch("/api/piece-state", {"action": "open", "piece_type": "facebook reel",',
+    '                          "platform": "facebook", "pillar": "01", "topic": "01",',
+    '                          "subject": "ليه الناس بتوقف عن الكتابة"})',
+    'pid = opened["piece"]["pid"]',
+    'rooklib.dispatch("/api/piece-state", {"action": "fact", "pid": pid,',
+    '                  "fact": "كتبت 12 صفحة في أسبوعين ووقفت"})',
+    'out = {"pid": pid}',
+    'if mode == "prompt":',
+    '    res = rooklib.dispatch("/api/layers", {"piece_type": "facebook reel", "pid": pid})',
+    '    step = [x for x in res["chain"]["steps"] if x["id"] == "piece"][0]',
+    '    out["prompt"] = step["prompt"]',
+    '    out["ids"] = step["evidence_ids"]',
+    '    out["evidence"] = res.get("evidence") or {}',
+    'elif mode == "review":',
+    '    res = rooklib.dispatch("/api/job", {"action": "review", "pid": pid,',
+    '                           "text": sys.stdin.read()})',
+    '    out["review"] = res',
+    'elif mode == "evaluate":',
+    '    out["evaluation"] = rooklib.dispatch("/api/job", {"action": "evaluate"})',
+    'print(json.dumps(out, ensure_ascii=False))',
+    ''
+  ].join('\n'));
+  return file;
+}
+
+test('connection: the evidence brief reaches the prompt the provider gets, with its source id', async function () {
+  const http = require('http');
+  const os2 = require('os');
+  const py = evidenceHelper();
+  const data = fs.mkdtempSync(path.join(os2.tmpdir(), 'rook-ev-data-'));
+  const made = spawnSync('python3', [py, ROOT, 'prompt', data], { encoding: 'utf8', env: pyEnv() });
+  if (made.status !== 0) throw new Error('the core could not build the chain: ' + String(made.stderr).slice(0, 400));
+  const core = JSON.parse(made.stdout);
+  if (!core.ids || !core.ids.length) throw new Error('the brief carried no source id');
+  if (core.prompt.indexOf('[' + core.ids[0] + ']') < 0) {
+    throw new Error('the source id is not in the piece step prompt');
+  }
+  const seen = [];
+  const server = http.createServer(function (req, res) {
+    let body = '';
+    req.on('data', function (c) { body += c; });
+    req.on('end', function () {
+      seen.push((((JSON.parse(body || '{}').messages || [])[0]) || {}).content || '');
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ choices: [{ message: { role: 'assistant',
+        content: 'الناس بتوقف عن الكتابة لأن مفيش حد بيقرا أول صفحة\n\nوالأسبوع التاني هو اللي بيكسرهم'
+          + '\n\nابعتلي كلمة' } }] }));
+    });
+  });
+  await new Promise(function (r) { server.listen(0, '127.0.0.1', r); });
+  const port = server.address().port;
+  try {
+    const conn = { name: 'fake', base_url: 'http://127.0.0.1:' + port + '/v1', model: 'arena-auto' };
+    const out = await connect.run({
+      steps: [{ id: 'piece', title: 'القطعة', prompt: core.prompt }],
+      askStep: function (st) { return connect.ask(conn, 'sk-test-ev', st.prompt); },
+      check: function () { return { ok: true }; },
+      save: function () { return { ok: true }; }
+    });
+    if (!out.ok) throw new Error('the run did not finish: ' + JSON.stringify(out));
+  } finally { server.close(); }
+  if (!seen.length) throw new Error('the provider was never called');
+  if (seen[0].indexOf('[' + core.ids[0] + ']') < 0) {
+    throw new Error('the prompt that went to the provider carries no source id');
+  }
+});
+
+test('the review names the part the evidence does not support, and the evaluation runs on his pieces', async function () {
+  const os2 = require('os');
+  const py = evidenceHelper();
+  const data = fs.mkdtempSync(path.join(os2.tmpdir(), 'rook-ev-data-'));
+  const bad = 'الناس بتوقف عن الكتابة\n\nقالوا «الجملة دي محدش قالها في أي مصدر»\n\nابعتلي كلمة';
+  const made = spawnSync('python3', [py, ROOT, 'review', data],
+    { encoding: 'utf8', env: pyEnv(), input: bad });
+  if (made.status !== 0) throw new Error('the review did not run: ' + String(made.stderr).slice(0, 400));
+  const got = JSON.parse(made.stdout).review || {};
+  if (!got.ok) throw new Error('the review route refused: ' + JSON.stringify(got));
+  const unsupported = ((got.judge || {}).writing || {}).unsupported || [];
+  if (!unsupported.length) throw new Error('a quotation nothing said was not named as unsupported');
+  if (!/مش مسنود/.test(got.line || '')) throw new Error('the line does not say what is unsupported: ' + got.line);
+  if (!(got.evidence || {}).source_ids || !got.evidence.source_ids.length) {
+    throw new Error('the review did not carry the evidence the piece was written from');
+  }
+  const ev = spawnSync('python3', [py, ROOT, 'evaluate', data], { encoding: 'utf8', env: pyEnv() });
+  if (ev.status !== 0) throw new Error('the evaluation did not run: ' + String(ev.stderr).slice(0, 400));
+  const e = JSON.parse(ev.stdout).evaluation || {};
+  if (!e.gates || typeof e.gates.marsad_evidence_injection_rate !== 'number') {
+    throw new Error('the evaluation returned no gates: ' + JSON.stringify(e).slice(0, 300));
+  }
+  if (e.ok !== true) throw new Error('a healthy store failed the evaluation: ' + JSON.stringify(e.failed_gates));
+  if (!e.cases || !e.cases.length) throw new Error('the evaluation evaluated no case');
+});
+
+test('ui/app.js: the piece screen carries the evidence with its ids, and his verdict on the draft', async function () {
+  /* the brief the writer was given is on the screen he reads, with the id of every source, and the
+     review line and the verdict sit under the piece. A screen that shows the piece and hides the
+     evidence behind it would leave him unable to tell what the words were built on. */
+  const os2 = require('os');
+  const data = fs.mkdtempSync(path.join(os2.tmpdir(), 'rook-ev-screen-'));
+  /* the fixture's own topic, so the retrieval answers the subject the screen opens with: the search
+     is lexical, so the source has to be in the language of the question */
+  const row = { id: 'src-ev12345678', sha256: 'x', url: 'https://writing.example/stop',
+                title: 'Owner topic one, explained', author: 'A writer', read_on: '2026-12-19',
+                kind: 'page', chars: 90, collection: 'rook-writing',
+                text: 'Owner topic one is the first thing a reader meets, and owner topic two is what '
+                  + 'they meet when the first one held them.' };
+  fs.writeFileSync(path.join(data, 'sources.jsonl'), JSON.stringify(row) + '\n');
+  const { makeHome } = require('./harness');
+  const home = makeHome(FIXTURE);
+  fs.cpSync(data, home.data, { recursive: true, force: true });
+  const app = await boot({ home: home });
+  try {
+    await app.waitFor('document.querySelectorAll(".step").length >= 5', 40000);
+    await app.js('(function(){var s=document.querySelectorAll(".step");for(var i=0;i<s.length;i++){' +
+      'if(s[i].textContent.trim()==="Piece"){s[i].click();return 1;}}return 0;})()');
+    await new Promise(function (r) { setTimeout(r, 1200); });
+    /* the reel is the format Phase 1 runs end to end, so the piece is opened on it */
+    await app.js('(function(){var sel=document.getElementById("layerType");if(!sel)return 0;' +
+      'for(var i=0;i<sel.options.length;i++){if(/reel/i.test(sel.options[i].value)){' +
+      'sel.value=sel.options[i].value;sel.dispatchEvent(new Event("change"));return 1;}}return 0;})()');
+    await new Promise(function (r) { setTimeout(r, 900); });
+    const picked = await app.js('(function(){var box=document.getElementById("startAimList");' +
+      'if(!box)return 0;var c=box.querySelectorAll("button.chip");if(!c.length)return 0;c[0].click();return 1;})()');
+    if (!picked) throw new Error('the aim list holds no aim to pick');
+    await new Promise(function (r) { setTimeout(r, 500); });
+    await app.js('document.getElementById("startGo").click();1');
+    await app.waitFor('(function(){var n=document.getElementById("pieceWrite");return n?1:0;})()', 30000);
+    /* the subject is what the library is searched for: set the one this machine's store answers,
+       save it, and the brief is rebuilt for it */
+    await app.js('(function(){var s=document.getElementById("writeSubject");' +
+      'if(!s)return 0;s.value="Owner topic one";return 1;})()');
+    await app.js('(function(){var b=document.getElementById("writeSubjectSave");' +
+      'if(!b)return 0;b.click();return 1;})()');
+    await new Promise(function (r) { setTimeout(r, 1800); });
+    const shown = await app.waitFor('(function(){var e=document.getElementById("pieceEvidenceLine");' +
+      'return e && /src-/.test(e.textContent) ? e.textContent : "";})()', 20000);
+    if (!shown) {
+      const diag = await app.js('(async function(){' +
+        'var out={};' +
+        'try{var st=await window.rook.call("api",{route:"sources",body:{action:"state"}});' +
+        'out.sources=JSON.stringify(st).slice(0,200);}catch(e){out.sources="err "+e.message;}' +
+        'try{var sub=document.getElementById("pieceSubject");out.subject=sub?sub.value:"(none)";}catch(e){}' +
+        'try{var jb=await window.rook.call("api",{route:"job",body:{action:"state",pid:(window.__pid||"")}});' +
+        'out.job=JSON.stringify(jb).slice(0,200);}catch(e){out.job="err "+e.message;}' +
+        'return JSON.stringify(out);})()');
+      throw new Error('the piece screen does not show the evidence with its source id. The card said: ' +
+        JSON.stringify(String(await app.js('(function(){var e=document.getElementById("pieceEvidence");return e?e.innerText:"";})()')).slice(0, 200)) +
+        ' DIAG ' + String(diag).slice(0, 600));
+    }
+    const parts = JSON.parse(await app.js('(function(){return JSON.stringify({' +
+      'review:!!document.getElementById("pieceReview"), check:!!document.getElementById("pieceCheck"),' +
+      'ok:!!document.getElementById("pieceApprove"), no:!!document.getElementById("pieceReject"),' +
+      'why:!!document.getElementById("pieceWhy2")});})()'));
+    if (!parts.review || !parts.check || !parts.ok || !parts.no || !parts.why) {
+      throw new Error('the review line or the verdict is not on the piece screen: ' + JSON.stringify(parts));
+    }
+  } finally { app.close(); }
+});
+
 /* ---------- runner ---------- */
 (async function () {
   let bad = 0;

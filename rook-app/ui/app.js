@@ -1012,6 +1012,10 @@ function screenPieceRaw() {
       const factAsk = el('p', { class: 'hint bad', id: 'pieceFactAsk', text: '' });
       one.appendChild(field('', pfact));
       one.appendChild(factAsk);
+      /* the evidence: what the library says about this job, with the id of every source. It is the
+         same brief the drafting prompt carries, so what he reads here is what the writer was given. */
+      const pieceEvidence = el('div', { id: 'pieceEvidence' });
+      const pieceReview = el('p', { class: 'hint', id: 'pieceReview', text: '' });
       const pieceOut = el('div', { id: 'pieceOut' });
       const pieceProgress = el('p', { class: 'src', id: 'pieceProgress', text: '' });
       const writeBtn = el('button', { class: 'btn', type: 'button', id: 'pieceWrite',
@@ -1026,7 +1030,41 @@ function screenPieceRaw() {
       };
       one.appendChild(el('div', { class: 'row' }, [writeBtn, stopBtn]));
       one.appendChild(pieceProgress);
+      one.appendChild(pieceEvidence);
+      one.appendChild(pieceReview);
       one.appendChild(pieceOut);
+
+      async function loadEvidence() {
+        if (!S.layerPiece) return;
+        const r = await route('job', { action: 'state', pid: S.layerPiece.pid });
+        const ev = (r && r.evidence) || {};
+        pieceEvidence.innerHTML = '';
+        if (r && r.ok === false) {
+          /* this type is not in Phase 1 yet: said, rather than shown as an empty library */
+          pieceEvidence.appendChild(el('p', { class: 'hint bad', id: 'pieceEvidenceLine',
+            text: (r.why || '') }));
+          return;
+        }
+        const ids = ev.source_ids || [];
+        const cards = ev.cards || [];
+        const line = el('p', { class: 'src', id: 'pieceEvidenceLine', text: ids.length
+          ? ((w.evidence_label || 'Evidence') + ': ' + ids.length + ' · ' + ids.join(' · '))
+          : (w.evidence_none || '') });
+        pieceEvidence.appendChild(line);
+        cards.forEach(function (c) {
+          pieceEvidence.appendChild(el('p', { class: 'hint', text:
+            '[' + c.source_id + '] ' + (c.title || '') + (c.read_on ? (' · ' + c.read_on) : '') }));
+        });
+      }
+
+      async function reviewPiece() {
+        if (!S.layerPiece) return;
+        const text = String((((S.layerPiece.answers || {})[ch.last] || {}).text) || '');
+        const r = await route('job', { action: 'review', pid: S.layerPiece.pid, text: text });
+        pieceReview.textContent = (r && r.line) || '';
+        pieceReview.className = 'hint' + ((r && r.format && r.format.ok) ? '' : ' bad');
+        return r;
+      }
 
       /* the words on the screen are plain lines: a marker from a prompt format is stripped here, and a
          piece that still carries one is refused rather than shown with a pipe in the middle of it */
@@ -1065,6 +1103,7 @@ function screenPieceRaw() {
       }
       const answered = plainPiece((((S.layerPiece || {}).answers || {})[ch.last] || {}).text || ch.piece || '');
       showPiece(answered);
+      setTimeout(function () { loadEvidence(); }, 0);
 
       writeBtn.onclick = async function () {
         const fact = String(pfact.value || '').trim();
@@ -1117,6 +1156,7 @@ function screenPieceRaw() {
           if (r && r.ok) {
             const piece = (((S.layerPiece || {}).answers || {})[ch.last] || {}).text || '';
             showPiece(piece);
+            try { await loadEvidence(); await reviewPiece(); } catch (e) { /* the screen keeps the piece */ }
             if (!piece) {
               pieceOut.innerHTML = '';
               pieceOut.appendChild(el('p', { class: 'hint bad', id: 'pieceWhy',
@@ -1139,6 +1179,34 @@ function screenPieceRaw() {
           pieceOut.appendChild(el('p', { class: 'hint bad', id: 'pieceWhy', text: 'The run failed: ' + e.message }));
         }
       };
+      /* his verdict on the draft, with the reason he gives. Kept against the job; nothing is learned
+         from one piece without his approval of the change. */
+      const verdictRow = el('div', { class: 'row' });
+      const verdictWhy = el('input', { type: 'text', id: 'pieceWhy2',
+                                       placeholder: (w.verdict_why || 'Why? (optional)') });
+      const checkBtn = el('button', { class: 'btn ghost', type: 'button', id: 'pieceCheck',
+        text: (w.review_btn || 'Check the piece'),
+        onclick: async function () { await reviewPiece(); } });
+      const okBtn = el('button', { class: 'btn ghost', type: 'button', id: 'pieceApprove',
+        text: (w.approve_btn || 'Approve'),
+        onclick: async function () {
+          await route('job', { action: 'feedback', pid: S.layerPiece.pid, verdict: 'approved',
+                               reason: verdictWhy.value });
+          toast(w.said_approved || 'Recorded: approved.');
+        } });
+      const noBtn = el('button', { class: 'btn ghost', type: 'button', id: 'pieceReject',
+        text: (w.reject_btn || 'Not usable'),
+        onclick: async function () {
+          await route('job', { action: 'feedback', pid: S.layerPiece.pid, verdict: 'rejected',
+                               reason: verdictWhy.value });
+          toast(w.said_rejected || 'Recorded: rejected, with the reason.');
+        } });
+      verdictRow.appendChild(checkBtn);
+      verdictRow.appendChild(okBtn);
+      verdictRow.appendChild(noBtn);
+      one.appendChild(verdictRow);
+      one.appendChild(field('', verdictWhy));
+
       /* the piece is the screen: the card goes above the log and the layers, not below them */
       s.insertBefore(one, s.children[0] || null);
 
@@ -1161,6 +1229,8 @@ function screenPieceRaw() {
             S.layerPiece = r.piece;
             await loadLayers();
             render();
+            /* the subject is what the library is searched for, so the brief is rebuilt with it */
+            try { await loadEvidence(); } catch (e) { /* the screen keeps what it had */ }
             toast('The subject is on the piece.');
           } else {
             toast((r && r.why) || 'The subject was not saved.');
