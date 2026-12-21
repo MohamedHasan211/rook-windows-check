@@ -5594,6 +5594,24 @@ def dispatch(path, payload):
         except Exception:  # noqa: BLE001
             return _json_passthrough({'ok': False,
                                'message': 'No file picker on this machine. Type the path.'})
+    if path == '/api/improve':
+        # Section 12.1's loop: what it may change, what it refuses, and every run it has made. A run is
+        # only started by the worker or by him; this route reports and records.
+        import improve as _im
+        action = str(payload.get('action') or 'state').strip()
+        if action == 'state':
+            return _json_passthrough({'ok': True, 'summary': _im.summary(),
+                                      'runs': _im.runs(int(payload.get('limit') or 20)),
+                                      'surface': _im.SURFACE, 'forbidden': _im.FORBIDDEN})
+        if action == 'propose':
+            return _json_passthrough(_im.propose(payload.get('kind') or '',
+                                                 payload.get('path') or '',
+                                                 payload.get('before') or '',
+                                                 payload.get('after') or '',
+                                                 payload.get('reason') or '',
+                                                 payload.get('source_ids') or []))
+        return _json_passthrough({'ok': False, 'why': 'Unknown action for the loop: %s' % action})
+
     if path == '/api/knowledge':
         # The knowledge store: one sqlite file per tool, FTS5, and an ingestion that keeps every stage.
         # Every action names the tool and the collection; nothing defaults to a global library.

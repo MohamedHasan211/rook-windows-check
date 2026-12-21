@@ -1,6 +1,6 @@
 {
  "version": "2.7.0",
- "built": "2026-12-21T15:33:52.163Z",
+ "built": "2026-12-21T15:34:56.736Z",
  "files": {
   ".gitignore": {
    "sha256": "de86a3b858432e9d86730a07d4a72df5c3b2912656831878381cabbb8005a873",
@@ -150,6 +150,10 @@
    "sha256": "9beec690797fcd2dc3465de001b56c70d9700c7978568305f0456778f1d46855",
    "bytes": 12983
   },
+  "core/improve.py": {
+   "sha256": "eaa2558d52c8b91c4e1f7158a5b8207806568403c3c7d566ff7ec04946d2bab6",
+   "bytes": 11269
+  },
   "core/ingest.py": {
    "sha256": "1ac1f8c8fe28d03cd367505fa6250f4367674fead8e5477ecf3f3c9aca0b15cc",
    "bytes": 18827
@@ -219,8 +223,8 @@
    "bytes": 19815
   },
   "core/rooklib.py": {
-   "sha256": "ac4dbc2c5258e33b9ee3f4de327ca5756d22e84f105a5da19a76f7b978092c77",
-   "bytes": 290303
+   "sha256": "4a6c3802c5cf99ef6716b15db014bd35eea23923e90570d51b107e173980b96d",
+   "bytes": 291497
   },
   "core/run_tests.py": {
    "sha256": "19dcd156f12ebb31bc775c9d58880edd9197300163760e3f8bebc33826b4f3e0",
@@ -885,6 +889,10 @@
   "tests/py/test_humanizer.py": {
    "sha256": "568285b505c344e0d5e47ed9a7e75668c3205ca1dbf848a6882af133c92b6910",
    "bytes": 8189
+  },
+  "tests/py/test_improve.py": {
+   "sha256": "802166dd0f90893b5c3dce5dac68530b49d2fbbc4429ca1521ccdc16b5614fdf",
+   "bytes": 7180
   },
   "tests/py/test_kit_topic_labels.py": {
    "sha256": "b6b44f44af167c8a5553beffabd51fe63c60edbb025543ea7409428ff0935c47",
