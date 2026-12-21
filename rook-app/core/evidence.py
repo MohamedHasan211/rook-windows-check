@@ -33,6 +33,51 @@ def _sha(text):
     return hashlib.sha256(str(text or '').encode('utf-8')).hexdigest()
 
 
+# The kinds of evidence card the spec asks for, and the words that mark each one in his language and
+# in English. A card is labelled by what it says, deterministically, so the same passage always gets the
+# same label and a test can hold it.
+CARD_KINDS = ('problem', 'context', 'trigger', 'desired_outcome', 'prior_attempt', 'objection',
+              'question', 'language_pattern')
+CUES = {
+    'problem': ('بتوقف', 'مش قادر', 'صعب', 'مشكلة', 'مفيش حد', 'بيفشل', 'stop', 'struggle', 'hard to',
+                'problem', "can't", 'nobody'),
+    'trigger': ('لما', 'أول ما', 'بعد', 'في أول', 'when ', 'after ', 'as soon as', 'once '),
+    'desired_outcome': ('عايز', 'نفسي', 'أتمنى', 'الهدف', 'want to', 'wish', 'goal', 'hoping'),
+    'prior_attempt': ('جربت', 'حاولت', 'عملت', 'tried', 'attempted', 'used to'),
+    'objection': ('بس', 'مش فاضي', 'مفيش وقت', 'غالي', 'بس مش', 'but ', 'too expensive', 'no time',
+                  "doesn't work"),
+    'question': ('؟', '?', 'إزاي', 'ليه', 'هل', 'how do', 'why ', 'what if'),
+    'context': ('في الشغل', 'في البيت', 'الصبح', 'بالليل', 'at work', 'at home', 'morning', 'evening'),
+    'language_pattern': ('دايماً', 'خلاص', 'يعني', 'كده', 'always', 'basically', 'kind of'),
+}
+
+
+def card_kind(text):
+    """Which of the spec's card kinds this passage is, by what it says. A passage that marks nothing is
+    a `context` card, which is the honest label for a passage that only says where something happens."""
+    t = ' %s ' % ' '.join(str(text or '').lower().split())
+    scored = []
+    for kind, cues in CUES.items():
+        n = sum(1 for c in cues if c in t)
+        if n:
+            scored.append((n, kind))
+    if not scored:
+        return 'context'
+    scored.sort(key=lambda x: (-x[0], CARD_KINDS.index(x[1])))
+    return scored[0][1]
+
+
+def _near_duplicate(a, b):
+    """Two passages that say the same thing: four-word overlap, the same measure the review uses."""
+    def sh(t, n=4):
+        w = str(t or '').lower().split()
+        return {' '.join(w[i:i + n]) for i in range(max(0, len(w) - n + 1))}
+    sa, sb = sh(a), sh(b)
+    if not sa or not sb:
+        return False
+    return len(sa & sb) / float(len(sa | sb)) >= 0.85
+
+
 def question(job):
     """The one question the brief answers, in the words the job used."""
     job = job or {}
@@ -97,7 +142,10 @@ def retrieve(job, store=None, limit=LIMIT, collection=COLLECTION):
                 if p.get('score') and p['score'] > seen[key]['score']:
                     seen[key]['score'] = round(float(p['score']), 3)
                 continue
+            if any(_near_duplicate(text, c['text']) for c in found):
+                continue
             card = {'card_id': 'ev-' + _sha('%s|%s' % (src.get('id'), text))[:10],
+                    'kind': card_kind(text),
                     'chunk_id': str((p or {}).get('chunk_id') or ''),
                     'text': text, 'source_id': str(src.get('id') or ''),
                     'title': str(src.get('title') or ''), 'url': str(src.get('url') or ''),
@@ -173,11 +221,35 @@ def brief(job, brand_facts=None, store=None, limit=LIMIT):
                              ['There is no evidence behind this job. Anything the piece states about '
                               'the reader is a hypothesis, and is marked as one.']),
         'status': got['status'],
+        'sampling': sampling(cards),
         'query_variants': got['query_variants'],
         'collection_ids_searched': got['collection_ids_searched'],
         'warnings': got['warnings'],
         'trace_id': _logged.get('trace_id', ''),
     }
+
+
+def sampling(cards):
+    """What the evidence rests on, said before anything is claimed from it: how many sources, over what
+    dates, of what kinds, and the limit that follows."""
+    cards = cards or []
+    days = sorted({str(c.get('read_on') or '') for c in cards if c.get('read_on')})
+    kinds = {}
+    for c in cards:
+        k = c.get('kind') or 'context'
+        kinds[k] = kinds.get(k, 0) + 1
+    sources = len({c.get('source_id') for c in cards if c.get('source_id')})
+    limits = []
+    if sources < 3:
+        limits.append('this rests on %d source%s, which is not a market: it is what the library holds'
+                      % (sources, '' if sources == 1 else 's'))
+    if len(days) <= 1:
+        limits.append('everything here was read on one day, so nothing about a trend follows from it')
+    if not cards:
+        limits.append('there is no evidence at all')
+    return {'sources': sources, 'cards': len(cards), 'by_kind': kinds,
+            'date_range': [days[0], days[-1]] if days else [],
+            'read_days': len(days), 'limitations': limits}
 
 
 def ids(brief_):
@@ -197,7 +269,8 @@ def prompt_lines(brief_):
         return out
     out.append('الدليل اللي القطعة دي مبنية عليه، وكل حاجة منه وراها مصدرها برقمه:')
     for c in cards:
-        line = '  [%s] «%s»' % (c.get('source_id'), ' '.join(str(c.get('text') or '').split())[:400])
+        line = '  [%s] (%s) «%s»' % (c.get('source_id'), c.get('kind') or 'context',
+                                     ' '.join(str(c.get('text') or '').split())[:400])
         src = [x for x in (c.get('title'), c.get('url'), ('اتقرأ %s' % c['read_on']) if c.get('read_on') else '')
                if x]
         if src:

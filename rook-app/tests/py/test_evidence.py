@@ -101,8 +101,30 @@ check(step['evidence_ids'] == evidence.ids(cb),
 other = [x for x in st['steps'] if x['id'] == 'pillar'][0]
 check(other['evidence_ids'] == [], 'a step that writes no words claims to carry evidence')
 
+# ---- every card is typed, the sample is described before anything is claimed from it, and two
+# passages that say the same thing are one card
+check(card.get('kind') in evidence.CARD_KINDS, 'a card has no kind from the set: %r' % card.get('kind'))
+check(evidence.card_kind('الناس بتوقف عن الكتابة ومش قادر يكمل') == 'problem',
+      'a passage about a problem was typed %r' % evidence.card_kind('الناس بتوقف عن الكتابة ومش قادر يكمل'))
+check(evidence.card_kind('جربت أنشر كل يوم ومفيش وقت') in ('prior_attempt', 'objection'),
+      'a passage about an attempt was typed %r' % evidence.card_kind('جربت أنشر كل يوم ومفيش وقت'))
+check(evidence.card_kind('إزاي أعمل ده؟') == 'question',
+      'a question was typed %r' % evidence.card_kind('إزاي أعمل ده؟'))
+smp = brief['sampling']
+check(smp['sources'] >= 1 and smp['cards'] >= 1, 'the sample block counts nothing: %r' % smp)
+check(smp['by_kind'], 'the sample block does not say what kinds the evidence is')
+check(any('not a market' in x for x in smp['limitations']),
+      'the sample block does not say what one source cannot support: %r' % smp['limitations'])
+check(evidence.sampling([])['limitations'], 'an empty sample has no limitation said')
+dup = [{'text': 'الناس بتوقف عن الكتابة لأن مفيش حد بيقرا أول صفحة، والأسبوع التاني هو اللي بيكسرهم'},
+       {'text': 'الناس بتوقف عن الكتابة لأن مفيش حد بيقرا أول صفحة، والأسبوع التاني هو اللي بيكسرهم'}]
+check(evidence._near_duplicate(dup[0]['text'], dup[1]['text']) is True,
+      'two identical passages were not seen as one')
+
 print('\n'.join(fails) if fails else
       'the brief is built from one question and more than one phrasing, every card carries its source '
       'id, title and read day, another tool\'s collection never comes back, no evidence abstains in '
-      'words, and the canary fact reaches the piece step\'s prompt with its id')
+      'words, the canary fact reaches the piece step\'s prompt with its id, every card is typed, the '
+      'sample is described before anything is claimed from it, and two passages that say the same thing '
+      'are one card')
 sys.exit(1 if fails else 0)
